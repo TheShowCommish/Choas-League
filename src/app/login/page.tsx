@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Wordmark } from "@/app/wordmark";
+import { Wordmark, ChaosMark } from "@/app/wordmark";
 
 function LoginForm() {
   const router = useRouter();
@@ -39,7 +39,8 @@ function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="card space-y-4">
+    <form onSubmit={onSubmit} className="card card-spine space-y-4">
+      <span className="eyebrow">Sign in</span>
       <div>
         <label className="label" htmlFor="email">
           Email
@@ -78,7 +79,7 @@ function LoginForm() {
 
       <p className="muted text-center">
         No account?{" "}
-        <Link href="/signup" className="text-accent underline">
+        <Link href="/signup" className="font-medium text-accent hover:underline">
           Sign up
         </Link>
       </p>
@@ -88,15 +89,50 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto w-full max-w-sm flex-1 px-4 py-12">
-      <Wordmark markSize={40} className="mb-2 [&_span]:text-2xl" />
-      <h1 className="sr-only">Chaos League</h1>
-      <p className="muted mb-6">
-        Every stat in the box score counts. Sign in to run your team.
-      </p>
-      <Suspense fallback={<div className="card">Loading...</div>}>
-        <LoginForm />
-      </Suspense>
+    <main className="relative grid min-h-dvh grid-rows-[auto_1fr] md:grid-cols-2 md:grid-rows-1">
+      {/* Brand side — the broadcast open. */}
+      <section className="field-grid relative flex flex-col justify-between overflow-hidden border-b border-border px-6 py-8 md:border-r md:border-b-0 md:px-10 md:py-12">
+        {/* An oversized, ghosted mark bleeding off the corner — texture, not UI. */}
+        <ChaosMark
+          size={360}
+          className="pointer-events-none absolute -right-20 -bottom-24 -z-10 rotate-6 opacity-[0.06] md:opacity-[0.08]"
+        />
+
+        <Wordmark markSize={36} className="[&_span]:text-xl" />
+
+        <div className="my-8 md:my-0">
+          <span className="eyebrow mb-4">Fantasy football, unfiltered</span>
+          <h1 className="font-display text-4xl leading-[0.95] font-bold tracking-tight text-foreground md:text-6xl">
+            EVERY STAT
+            <br />
+            IN THE BOX
+            <br />
+            SCORE{" "}
+            <span className="text-accent text-glow">COUNTS.</span>
+          </h1>
+          <p className="muted mt-5 max-w-sm text-base">
+            Deep box-score scoring, live matchups, and your franchise painted
+            in its own colors. Sign in to run your team.
+          </p>
+        </div>
+
+        <div className="hidden flex-wrap gap-2 md:flex">
+          {["Box-score scoring", "Live matchups", "Your colors"].map((t) => (
+            <span key={t} className="pill">
+              {t}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* Form side. */}
+      <section className="flex items-center justify-center px-6 py-10 md:px-10">
+        <div className="w-full max-w-sm">
+          <Suspense fallback={<div className="card">Loading...</div>}>
+            <LoginForm />
+          </Suspense>
+        </div>
+      </section>
     </main>
   );
 }

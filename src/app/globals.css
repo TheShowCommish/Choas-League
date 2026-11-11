@@ -129,7 +129,24 @@
 }
 
 body {
-  background: var(--background);
+  /* The flat token colour, lifted off "every dark SaaS template" with two
+     almost-subliminal layers that never move: a warm accent bloom thrown
+     from the top-left like stadium light, and a hairline diagonal field
+     grid. Both are built from --accent, so they re-tint per theme and stay
+     invisible enough to never fight the content on top of them. */
+  background:
+    radial-gradient(
+      120% 80% at 0% -10%,
+      color-mix(in srgb, var(--accent) 12%, transparent) 0%,
+      transparent 55%
+    ),
+    repeating-linear-gradient(
+      -24deg,
+      color-mix(in srgb, var(--foreground) 3%, transparent) 0 1px,
+      transparent 1px 64px
+    ),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   -webkit-text-size-adjust: 100%;
   /* viewport-fit=cover draws under a landscape notch; keep text off it.
@@ -163,13 +180,45 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-xl border border-border bg-surface p-4;
+    @apply relative rounded-xl border border-border p-4;
+    /* A whisper of a top-down gradient instead of a single flat fill, so the
+       surface has a light source and a card reads as a physical panel. */
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--foreground) 3%, var(--surface)) 0%,
+        var(--surface) 42%
+      );
     box-shadow: var(--elev-1);
+  }
+
+  /* A hairline highlight along the very top edge — the catch-light that
+     makes a dark panel look lit rather than printed. */
+  .card::before {
+    content: "";
+    @apply pointer-events-none absolute inset-x-0 top-0 h-px rounded-t-xl;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--foreground) 18%, transparent),
+      transparent
+    );
   }
 
   .card-tight {
     @apply rounded-xl border border-border bg-surface;
     box-shadow: var(--elev-1);
+  }
+
+  /* A card that announces itself: a solid accent spine down the left edge.
+     The signature container for a hero, a leader, a featured matchup. */
+  .card-spine {
+    @apply relative overflow-hidden pl-5;
+  }
+  .card-spine::after {
+    content: "";
+    @apply pointer-events-none absolute inset-y-0 left-0 w-1.5;
+    background: linear-gradient(180deg, var(--accent), var(--team-2, var(--accent)));
   }
 
   .btn {
@@ -182,6 +231,25 @@ body {
 
   .btn-primary {
     @apply border-transparent bg-accent text-accent-ink hover:bg-accent/85;
+    /* A faint cast of the accent under the button, so the primary action
+       glows rather than sits flat; it lifts on hover and presses on click. */
+    box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+    transition: background-color 120ms, box-shadow 160ms, transform 120ms;
+  }
+  .btn-primary:hover {
+    box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 85%, transparent);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active {
+    transform: translateY(0);
+    box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-primary,
+    .btn-primary:hover,
+    .btn-primary:active {
+      transform: none;
+    }
   }
 
   .btn-danger {
@@ -460,5 +528,45 @@ body {
   .ok-box {
     @apply rounded-md border border-positive/40 bg-positive/10 px-3 py-2
       text-sm text-positive;
+  }
+
+  /* A small uppercase kicker set over a heading — the broadcast "lower
+     third" label. Condensed, tracked out, accent-coloured, with a short
+     rule after it so it reads as a section marker, not body text. */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 font-display text-xs font-semibold
+      uppercase tracking-[0.18em] text-accent;
+  }
+  .eyebrow::after {
+    content: "";
+    @apply h-px w-8 bg-accent/50;
+  }
+
+  /* A number or word that should carry the accent's charge — a live score,
+     a headline figure. The glow is tuned to the accent so it re-tints. */
+  .text-glow {
+    text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  /* The hero field: a bolder, opt-in version of the body grid for a full
+     panel — angled yard lines plus a corner bloom, clipped to the box. */
+  .field-grid {
+    position: relative;
+    isolation: isolate;
+  }
+  .field-grid::before {
+    content: "";
+    @apply pointer-events-none absolute inset-0 -z-10;
+    background:
+      radial-gradient(
+        90% 70% at 100% 0%,
+        color-mix(in srgb, var(--accent) 16%, transparent),
+        transparent 60%
+      ),
+      repeating-linear-gradient(
+        -24deg,
+        color-mix(in srgb, var(--foreground) 5%, transparent) 0 1px,
+        transparent 1px 46px
+      );
   }
 }
