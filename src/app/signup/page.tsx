@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Wordmark } from "@/app/wordmark";
+import { AuthShell } from "@/app/auth-shell";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -46,14 +46,13 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-sm flex-1 px-4 py-12">
-      <Wordmark markSize={30} className="mb-5" />
-      <h1 className="h1 mb-1">Create an account</h1>
-      <p className="muted mb-6">
-        One login per manager. Your commissioner will give you a join code.
-      </p>
+    <AuthShell>
+      <form onSubmit={onSubmit} className="card card-spine space-y-4">
+        <span className="eyebrow">Create account</span>
+        <p className="muted">
+          One login per manager. Your commissioner will give you a join code.
+        </p>
 
-      <form onSubmit={onSubmit} className="card space-y-4">
         <div>
           <label className="label" htmlFor="name">
             Display name
@@ -108,11 +107,11 @@ export default function SignupPage() {
 
         <p className="muted text-center">
           Already have one?{" "}
-          <Link href="/login" className="text-accent underline">
+          <Link href="/login" className="font-medium text-accent hover:underline">
             Sign in
           </Link>
         </p>
       </form>
-    </main>
+    </AuthShell>
   );
 }
