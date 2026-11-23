@@ -21,6 +21,7 @@ export type NavIconName =
   | "admin"
   | "awards"
   | "watch"
+  | "history"
   | "close";
 
 const PATHS: Record<NavIconName, React.ReactNode> = {
@@ -121,6 +122,14 @@ const PATHS: Record<NavIconName, React.ReactNode> = {
   // A star: the watchlist.
   watch: (
     <path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.15 1 5.85L12 17.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9Z" />
+  ),
+  // A clock with a rewind arrow: past seasons.
+  history: (
+    <>
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9" />
+      <path d="M3.5 3.5V8h4.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
   ),
   close: (
     <>
