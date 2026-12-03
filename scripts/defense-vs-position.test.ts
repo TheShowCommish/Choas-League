@@ -116,6 +116,23 @@ describe("rankDefenses", () => {
     assert.ok(rankDefenses(rows).every((d) => d.teams === 3));
   });
 
+  test("ranks by per-game average, not season total", () => {
+    // DAL in miniature: the defense with the bigger total faced an extra
+    // (low) line, so its average is lower -- it must rank softer-but-below.
+    const rows: FacingRow[] = [
+      row({ opponent: "DAL", week: 1, points: 30 }),
+      row({ opponent: "DAL", week: 2, points: 10 }), // extra body: total 40, avg 20
+      row({ opponent: "ARI", week: 1, points: 24 }), // total 24, avg 24
+    ];
+    assert.deepEqual(
+      rankDefenses(rows).map((d) => [d.team, d.rank]),
+      [
+        ["ARI", 1],
+        ["DAL", 2],
+      ],
+    );
+  });
+
   test("ties break deterministically by average then team", () => {
     const tied: FacingRow[] = [
       // Same 20 total; CLE has the higher single-game average.

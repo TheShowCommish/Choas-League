@@ -49,7 +49,7 @@ export interface DefenseRank {
   avg: number;
   /** How many scoring games make up the total. */
   games: number;
-  /** 1 = allows the most to this position (the softest matchup). */
+  /** 1 = allows the most per game to this position (the softest matchup). */
   rank: number;
   /** Teams ranked -- the denominator, "Nth of this many". */
   teams: number;
@@ -82,10 +82,15 @@ export function pointsAllowed(
 }
 
 /**
- * Ranks every defense in the rows by how much it has allowed the
- * position, most first, so rank 1 is the softest matchup. Ties break by
- * average, then games, then team, so the ranking is total and stable --
- * no two teams share a rank.
+ * Ranks every defense in the rows by how much it allows the position *per
+ * game*, most first, so rank 1 is the softest matchup. Per-game average
+ * rather than season total is deliberate: defenses play an uneven number
+ * of scoring games here (a week where the man they faced was benched or
+ * hurt adds a second, low line), and a raw total rewards a defense simply
+ * for having faced more bodies. Average is also how ESPN and the other
+ * platforms state "points allowed to the position". Ties break by total,
+ * then games, then team, so the ranking is stable -- no two teams share a
+ * rank.
  */
 export function rankDefenses(rows: FacingRow[]): DefenseRank[] {
   const byTeam = new Map<string, { total: number; games: number }>();
@@ -109,8 +114,8 @@ export function rankDefenses(rows: FacingRow[]): DefenseRank[] {
     }))
     .sort(
       (a, b) =>
-        b.total - a.total ||
         b.avg - a.avg ||
+        b.total - a.total ||
         b.games - a.games ||
         a.team.localeCompare(b.team),
     )

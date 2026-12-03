@@ -286,13 +286,17 @@ try {
   console.log(`  transactions: ${txnRows.length}`);
 
   // matchups -------------------------------------------------------------
+  // Insert every matchup as 'scheduled' for now, even the decided ones:
+  // recompute_matchup_scores refuses to touch a 'final' row (it freezes a
+  // finished game's score), so a matchup marked final here with its 0
+  // placeholder would keep that 0 forever. We finalize the decided ones
+  // *after* the score roll-up below instead.
   for (const m of matchupRows) {
     await client.query(
       `insert into public.matchups
          (league_id, season, week, home_team_id, away_team_id, home_score, away_score, status)
-       values ($1,$2,$3,$4,$5,0,0,$6)`,
-      [leagueId, SEASON, m.week, teamIdByEspn.get(m.home), m.away ? teamIdByEspn.get(m.away) : null,
-       m.winner && m.winner !== "UNDECIDED" ? "final" : "scheduled"],
+       values ($1,$2,$3,$4,$5,0,0,'scheduled')`,
+      [leagueId, SEASON, m.week, teamIdByEspn.get(m.home), m.away ? teamIdByEspn.get(m.away) : null],
     );
   }
   console.log(`  matchups: ${matchupRows.length}`);
@@ -318,6 +322,17 @@ try {
     await client.query("select public.recompute_matchup_scores($1,$2,$3)", [leagueId, SEASON, w]);
   }
   console.log(`  scores computed for weeks 1-${MAX_WEEK}`);
+
+  // Now that the real totals are in, freeze the decided games as 'final'
+  // (the score roll-up above only runs on non-final rows).
+  for (const m of matchupRows) {
+    if (!m.winner || m.winner === "UNDECIDED") continue;
+    await client.query(
+      `update public.matchups set status = 'final'
+         where league_id = $1 and season = $2 and week = $3 and home_team_id = $4`,
+      [leagueId, SEASON, m.week, teamIdByEspn.get(m.home)],
+    );
+  }
 
   console.log(`\nDone. League ${leagueId} — /l/${leagueId}`);
 } finally {
