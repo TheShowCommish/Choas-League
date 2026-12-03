@@ -2,8 +2,9 @@
 
 import {
   Fragment,
-  useActionState,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -23,32 +24,32 @@ import {
   lockRuleText,
   type LockMode,
 } from "../lineup-lock";
-import { saveLineup, dropPlayerById, type LineupResult } from "./actions";
-
-const empty: LineupResult = {};
+import { MatchupChip, type StarterRating } from "./matchup-ratings";
+import { saveLineupSlots, dropPlayerById } from "./actions";
 
 /**
  * The lineup, as a board of slots rather than a list of players.
  *
- * Every slot the league defines is drawn whether or not anyone is in it,
- * so an empty QB spot on Sunday morning is obvious. Moving a player is a
- * swap: pick a slot, choose who should be in it, and whoever was there
- * takes the incomer's place. That is the same gesture whether you are
- * filling an empty slot, benching a starter or swapping two starters,
- * which is why there is no separate "bench" or "start" action.
+ * Forward-looking and self-saving: every slot the league defines is
+ * drawn whether or not anyone is in it, moving a player is a swap, and
+ * every swap persists the moment it is made (saveLineupSlots) -- there
+ * is no Save button and nothing to forget. A failed save (a move that
+ * straddles a kickoff, say) rolls the board back and says why.
+ *
+ * The matchup rating lives on each row rather than in a separate card:
+ * how the defense a starter faces this week fares against his position,
+ * so the start/sit call and the evidence for it are one list, not two.
  *
  * Nobody sits outside the board. A player with no saved slot is dealt
  * into one on arrival -- the best available into each empty starting
- * spot, everyone else onto the bench -- so "on the roster but nowhere"
- * is not a state anybody discovers on a Sunday morning. The only players
- * left over are the ones a full roster genuinely has no room for, and
- * they are named as exactly that.
+ * spot, everyone else onto the bench -- and that seating is saved too,
+ * so "on the roster but nowhere" is never a state anybody discovers on
+ * a Sunday morning. The only players left over are the ones a full
+ * roster genuinely has no room for, and they are named as exactly that.
  *
- * Two views over the one board (Q9): a table on desktop, with the game
- * and the points in their own columns and Swap and Drop side by side;
- * a list on phones, one 44px action per row and Drop tucked into the
- * swap panel. A locked player keeps a full-strength row in both -- his
- * controls give way to a padlock chip, not a greyed-out button.
+ * Two views over the one board: a table on desktop, a list on phones.
+ * A locked player keeps a full-strength row in both -- his controls
+ * give way to a padlock chip, not a greyed-out button.
  */
 export function LineupEditor({
   leagueId,
@@ -57,6 +58,7 @@ export function LineupEditor({
   week,
   slots,
   roster,
+  ratings,
   lockMode,
   timeZone,
 }: {
@@ -66,11 +68,12 @@ export function LineupEditor({
   week: number;
   slots: RosterSlot[];
   roster: RosterEntry[];
+  /** player id -> opponent matchup rating for the week (T-089). */
+  ratings: Record<string, StarterRating>;
   lockMode: LockMode;
   /** The league's timezone, for kickoff times. */
   timeZone: string;
 }) {
-  const [state, action, pending] = useActionState(saveLineup, empty);
   const wide = useWideScreen();
 
   const byPlayer = useMemo(
@@ -105,19 +108,61 @@ export function LineupEditor({
     return autoFill(next, spots, roster);
   });
 
-  /*
-   * Whether that dealing actually moved anybody.
-   *
-   * Only worth saying so when it did: a lineup that came back exactly as
-   * it was saved does not need a banner announcing that nothing
-   * happened. Held in state so it describes the seed rather than
-   * flickering off as soon as you touch a slot.
-   */
-  const [autoFilled] = useState(
-    () => roster.filter((entry) => !entry.slotKey).length > 0,
+  const [openSpot, setOpenSpot] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  // Whether the seed dealt anybody a seat the saved lineup did not have.
+  // When it did, that seating is persisted once on mount, so a player
+  // just added off waivers is really in the lineup, not only on screen.
+  const autoFilled = useMemo(
+    () => roster.some((entry) => !entry.slotKey),
+    [roster],
   );
 
-  const [openSpot, setOpenSpot] = useState<string | null>(null);
+  /** The player -> slot map a `placed` state saves as ("" = benched/out). */
+  function toSlots(p: Record<string, string | null>): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const entry of roster) {
+      out[entry.playerId] =
+        spots.find((s) => p[s.key] === entry.playerId)?.slotKey ?? "";
+    }
+    return out;
+  }
+
+  /**
+   * Persists `next`. On refusal the board snaps back to `prev` and the
+   * reason is shown -- the only time a swap does not stick is when the
+   * server (or the kickoff lock) says no.
+   */
+  function commit(
+    next: Record<string, string | null>,
+    prev: Record<string, string | null>,
+  ) {
+    setError(null);
+    startSaving(async () => {
+      const result = await saveLineupSlots(
+        leagueId,
+        teamId,
+        season,
+        week,
+        toSlots(next),
+      );
+      if (result.error) {
+        setError(result.error);
+        setPlaced(prev);
+      }
+    });
+  }
+
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current) return;
+    seeded.current = true;
+    if (autoFilled) commit(placed, placed);
+    // Once, on mount: persist the seed if it seated anyone new.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const placedIds = new Set(
     Object.values(placed).filter((id): id is string => id !== null),
@@ -133,32 +178,34 @@ export function LineupEditor({
 
   /**
    * Puts `playerId` in `spotKey`, moving whoever was there to wherever
-   * the incoming player came from. If he came from the unassigned pool,
-   * the outgoing player joins it.
+   * the incoming player came from, and saves. If he came from the
+   * unassigned pool, the outgoing player joins it.
    */
   function put(spotKey: string, playerId: string | null) {
-    setPlaced((prev) => {
-      const next = { ...prev };
-      const displaced = next[spotKey] ?? null;
+    const prev = placed;
+    const next = { ...prev };
+    const displaced = next[spotKey] ?? null;
 
-      if (playerId === null) {
-        next[spotKey] = null;
-        return next;
-      }
-
+    if (playerId === null) {
+      next[spotKey] = null;
+    } else {
       const from = Object.entries(prev).find(([, id]) => id === playerId)?.[0];
       next[spotKey] = playerId;
       if (from && from !== spotKey) next[from] = displaced;
+    }
 
-      return next;
-    });
+    setPlaced(next);
     setOpenSpot(null);
+    commit(next, prev);
   }
 
-  /** Seats everyone the board can still take. */
+  /** Seats everyone the board can still take, and saves. */
   function fillGaps() {
-    setPlaced((prev) => autoFill(prev, spots, roster));
+    const prev = placed;
+    const next = autoFill(prev, spots, roster);
+    setPlaced(next);
     setOpenSpot(null);
+    commit(next, prev);
   }
 
   const starterSpots = spots.filter((s) => s.isStarter);
@@ -193,6 +240,7 @@ export function LineupEditor({
     openSpot,
     setOpenSpot,
     roster,
+    ratings,
     spotOf,
     put,
     leagueId,
@@ -203,30 +251,8 @@ export function LineupEditor({
   };
 
   return (
-    <form action={action} className="space-y-4">
-      <input type="hidden" name="league_id" value={leagueId} />
-      <input type="hidden" name="team_id" value={teamId} />
-      <input type="hidden" name="season" value={season} />
-      <input type="hidden" name="week" value={week} />
-
-      {/* One field per player, carrying the slot he ended up in. The
-          server contract is unchanged: an empty value means "not in the
-          lineup this week". */}
-      {roster.map((entry) => (
-        <input
-          key={entry.playerId}
-          type="hidden"
-          name={`slot__${entry.playerId}`}
-          value={
-            spots.find((s) => placed[s.key] === entry.playerId)?.slotKey ?? ""
-          }
-        />
-      ))}
-
+    <div className="space-y-4">
       <div className="card flex flex-wrap items-center gap-2 md:gap-3">
-        <span className="pill">
-          Starters {starterSpots.length - emptyStarters}/{starterSpots.length}
-        </span>
         {emptyStarters > 0 && (
           <span className="pill border-negative text-negative">
             {emptyStarters} empty
@@ -238,6 +264,9 @@ export function LineupEditor({
             {allLocked ? "Lineup locked" : `${lockedCount} locked`}
           </span>
         )}
+        <span className="muted text-xs">
+          {saving ? "Saving…" : "Changes save automatically"}
+        </span>
         <span className="pill ml-auto">
           <span className="score">{projectedTotal.toFixed(1)}</span> pts
         </span>
@@ -252,6 +281,8 @@ export function LineupEditor({
         )}
       </div>
 
+      {error && <p className="error-box">{error}</p>}
+
       <LockRule
         mode={lockMode}
         lockedCount={lockedCount}
@@ -262,13 +293,6 @@ export function LineupEditor({
 
       {/* Once, under the lock rule it follows from -- not on every row. */}
       <DroppedNote count={droppedCount} mine />
-
-      {autoFilled && (
-        <p className="ok-box">
-          Players who had no slot have been placed for you &mdash; starters
-          first, the rest on the bench. Nothing is kept until you save.
-        </p>
-      )}
 
       <SpotList title="Starters" spots={starterSpots} {...listProps} />
 
@@ -306,18 +330,7 @@ export function LineupEditor({
           </ul>
         </section>
       )}
-
-      {state.error && <p className="error-box">{state.error}</p>}
-      {state.ok && <p className="ok-box">{state.ok}</p>}
-
-      {/* Nothing left to save once everyone is locked, and a faded
-          Save button reads as broken; the lock note already says why. */}
-      {!allLocked && (
-        <button className="btn btn-primary w-full md:w-auto" disabled={pending}>
-          {pending ? "Saving..." : `Save week ${week} lineup`}
-        </button>
-      )}
-    </form>
+    </div>
   );
 }
 
@@ -385,6 +398,7 @@ interface ListProps {
   openSpot: string | null;
   setOpenSpot: (key: string | null) => void;
   roster: RosterEntry[];
+  ratings: Record<string, StarterRating>;
   spotOf: (playerId: string) => string | null;
   put: (spotKey: string, playerId: string | null) => void;
   leagueId: string;
@@ -435,7 +449,7 @@ function SpotList({
 
 /** Desktop: a table, one column per thing worth comparing. */
 function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
-  const { setOpenSpot, lockMode, timeZone, leagueId, teamId } = props;
+  const { setOpenSpot, lockMode, timeZone, leagueId, teamId, ratings } = props;
 
   return (
     <div className="card-tight">
@@ -446,7 +460,7 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
           <tr>
             <th className="w-20 pl-3">Slot</th>
             <th>Player</th>
-            <th className="w-36">Game</th>
+            <th className="w-44">Matchup</th>
             <th className="w-20 text-right">Pts</th>
             <th className="w-44 pr-3">
               <span className="sr-only">Actions</span>
@@ -482,17 +496,24 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                       <span className="muted italic">Empty</span>
                     )}
                   </td>
-                  <td className="text-xs whitespace-nowrap">
+                  <td className="text-xs">
                     {entry &&
                       (entry.game === null ? (
                         <span className="text-negative">BYE</span>
                       ) : (
-                        <>
-                          <span className="block">{entry.opponent}</span>
-                          <span className="block text-muted tabular-nums">
-                            <GameStatusText status={status} />
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="tabular-nums">
+                            {entry.opponent}
+                            <span className="muted">
+                              {" · "}
+                              <GameStatusText status={status} />
+                            </span>
                           </span>
-                        </>
+                          <MatchupChip
+                            leagueId={leagueId}
+                            rating={ratings[entry.playerId]}
+                          />
+                        </div>
                       ))}
                   </td>
                   <td className="text-right">
@@ -563,7 +584,7 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
  * takes the Swap button's place and the game status sits under his name.
  */
 function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
-  const { setOpenSpot, lockMode, timeZone } = props;
+  const { setOpenSpot, lockMode, timeZone, leagueId, ratings } = props;
 
   return (
     <ul className="card-tight divide-y divide-border/60 overflow-hidden">
@@ -603,6 +624,12 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                 </button>
               )}
             </div>
+
+            {entry && entry.game !== null && ratings[entry.playerId] && (
+              <div className="mt-1.5 pl-14">
+                <MatchupChip leagueId={leagueId} rating={ratings[entry.playerId]} />
+              </div>
+            )}
 
             {isOpen && (
               <div className="mt-2.5 rounded-lg border border-border bg-surface-2/60 p-2">
@@ -782,10 +809,8 @@ function PlayerLine({
 }
 
 /**
- * Calls the drop action directly rather than submitting a form: these
- * buttons sit inside the lineup form, and a form per row is not an
- * option (nested forms are invalid HTML) while a shared set of hidden
- * inputs would collide on field names.
+ * Calls the drop action directly: a drop takes the player off the
+ * roster right away, the same instant-save gesture as a swap.
  *
  * Never drawn for a locked player: a disabled red button reads as an
  * error, and the padlock already says why nothing can be done.

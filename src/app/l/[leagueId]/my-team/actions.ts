@@ -10,34 +10,29 @@ export interface LineupResult {
 }
 
 /**
- * Saves a team's lineup for one week.
+ * Saves a lineup for one week from a player -> slot map ("" = out of the
+ * lineup). The editor calls this after every swap -- there is no Save
+ * button -- so a move persists the moment it is made.
  *
  * A player whose game has kicked off (or, in a weekly_kickoff league,
  * everybody once the week's first game has) cannot move into or out of
  * a starting slot. The database refuses that whatever path the write
  * takes (0042); this checks first so the message names the player, and
  * writes only the rows that changed, so a locked starter who stays put
- * is never touched. A locked player the form did not send -- his
- * controls are disabled -- simply stays where he is.
+ * is never touched. A locked player the map leaves out simply stays
+ * where he is.
  */
-export async function saveLineup(
-  _prev: LineupResult,
-  formData: FormData,
+export async function saveLineupSlots(
+  leagueId: string,
+  teamId: string,
+  season: number,
+  week: number,
+  placements: Record<string, string>,
 ): Promise<LineupResult> {
-  const leagueId = String(formData.get("league_id"));
-  const teamId = String(formData.get("team_id"));
-  const week = Number(formData.get("week"));
-  const season = Number(formData.get("season"));
-
   const supabase = await createClient();
 
-  // player_id -> slot_key, as submitted.
-  const submitted = new Map<string, string>();
-  for (const [key, value] of formData.entries()) {
-    if (key.startsWith("slot__")) {
-      submitted.set(key.slice("slot__".length), String(value));
-    }
-  }
+  // player_id -> slot_key, as submitted ("" = not in the lineup).
+  const submitted = new Map<string, string>(Object.entries(placements));
 
   const [
     { data: league },

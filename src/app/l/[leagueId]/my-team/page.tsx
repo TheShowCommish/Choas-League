@@ -3,14 +3,13 @@ import { getLeagueContext } from "@/lib/league";
 import { fetchMatchupsCoveringWeek, matchupWinner } from "@/lib/matchup-weeks";
 import { createClient } from "@/lib/supabase/server";
 import { getTeamRoster } from "@/lib/roster";
-import { byPosition, positionLabel } from "@/lib/roster-slots";
 import { lineupHealth, startersFromRoster } from "@/lib/roster-health";
 import { rankDefenses, type DefenseRank } from "@/lib/defense-vs-position";
 import { fetchFacingRowsByPosition } from "@/lib/defense-vs-position-server";
 import type { Matchup, StandingsRow, Team } from "@/lib/types";
 import { LineupHealthBanner } from "../lineup-health";
 import { LineupEditor } from "./editor";
-import { MatchupRatings, type StarterRating } from "./matchup-ratings";
+import { type StarterRating } from "./matchup-ratings";
 import { TeamSettings } from "./team-settings";
 import { matchupStatusLabel } from "../matchups/matchup-card";
 import { WeeksBadge } from "../matchups/weeks-badge";
@@ -49,72 +48,30 @@ export default async function MyTeamPage({
 
   const supabase = await createClient();
 
-  // Opponent matchup ratings (T-089): the distinct positions actually
-  // starting, so the one consolidated defense-vs-position read (below)
-  // pulls only the grain the ranking needs.
-  const starterSlotKeys = new Set(
-    rosterSlots.filter((s) => s.is_starter).map((s) => s.slot_key),
-  );
-  const starters = roster.filter(
-    (e) => e.slotKey !== null && starterSlotKeys.has(e.slotKey),
-  );
-  const starterPositions = [
+  // Opponent matchup ratings (T-089): the distinct positions anywhere on
+  // the roster, so the one consolidated defense-vs-position read (below)
+  // can rate a bench player too -- the ratings now ride on every lineup
+  // row, not a separate starters-only card.
+  const rosterPositions = [
     ...new Set(
-      starters
-        .map((e) => e.player.position)
-        .filter((p): p is string => p !== null),
+      roster.map((e) => e.player.position).filter((p): p is string => p !== null),
     ),
   ];
 
-  // Position limits count the whole roster, bench and IR included, so
-  // the summary has to be about the roster rather than the lineup. The
-  // defense-vs-position read rides along in the same wave so the ratings
-  // overlap the roster/limits/matchup/standings loads rather than trailing
+  // The defense-vs-position read rides along in the same wave so the
+  // ratings overlap the matchup and standings loads rather than trailing
   // them in a second serial round-trip.
-  const [
-    { data: limitRows },
-    matchupRows,
-    { data: standingsRows },
-    facingByPosition,
-  ] = await Promise.all([
-    supabase
-      .from("league_position_limits")
-      .select("position, max_count")
-      .eq("league_id", leagueId),
-    fetchMatchupsCoveringWeek(supabase, {
-      leagueId,
-      season: league.season,
-      week,
-      teamId: myTeam.id,
-    }),
-    supabase.from("standings").select("*").eq("league_id", leagueId),
-    fetchFacingRowsByPosition(leagueId, league.season, starterPositions),
-  ]);
-
-  // A dropped player locked into this week's lineup is drawn on the
-  // board but is not held any more, so he counts against neither the
-  // position limits nor the roster size.
-  const held = roster.filter((entry) => entry.onRoster);
-
-  const heldByPosition = new Map<string, number>();
-  for (const entry of held) {
-    const position = entry.player.position;
-    if (!position) continue;
-    heldByPosition.set(position, (heldByPosition.get(position) ?? 0) + 1);
-  }
-
-  // In the order a lineup card reads -- QB, RB, WR, TE, K, DEF -- rather
-  // than alphabetically, which put the defence first and the quarterback
-  // third.
-  const limits = (limitRows ?? [])
-    .map((row) => ({
-      position: row.position as string,
-      max: row.max_count as number,
-      held: heldByPosition.get(row.position as string) ?? 0,
-    }))
-    .sort((a, b) => byPosition(a.position, b.position));
-
-  const capacity = rosterSlots.reduce((sum, slot) => sum + slot.count, 0);
+  const [matchupRows, { data: standingsRows }, facingByPosition] =
+    await Promise.all([
+      fetchMatchupsCoveringWeek(supabase, {
+        leagueId,
+        season: league.season,
+        week,
+        teamId: myTeam.id,
+      }),
+      supabase.from("standings").select("*").eq("league_id", leagueId),
+      fetchFacingRowsByPosition(leagueId, league.season, rosterPositions),
+    ]);
 
   // Regular season plus the playoff rounds, so lineups can be set ahead.
   const lastWeek = Math.max(league.regular_season_weeks + 4, week);
@@ -131,16 +88,18 @@ export default async function MyTeamPage({
       ? lineupHealth(startersFromRoster(roster, rosterSlots))
       : null;
 
-  // Opponent matchup ratings (T-089): for each starter, how the defense he
+  // Opponent matchup ratings (T-089): for each player, how the defense he
   // faces this week fares against his position, season to date. Rank every
-  // defense once per position (not once per starter) and look each
-  // starter's opponent up from that.
+  // defense once per position (not once per player) and look each player's
+  // opponent up from that. Keyed by player id so the editor can read a
+  // rating for whoever is in a slot, bench included.
   const ranksByPosition = new Map<string, DefenseRank[]>(
-    starterPositions.map(
+    rosterPositions.map(
       (pos) => [pos, rankDefenses(facingByPosition.get(pos) ?? [])] as const,
     ),
   );
-  const ratings: StarterRating[] = starters.map((entry) => {
+  const ratings: Record<string, StarterRating> = {};
+  for (const entry of roster) {
     const position = entry.player.position;
     const teamAbbr = entry.player.team_abbr;
     const opponent =
@@ -154,7 +113,7 @@ export default async function MyTeamPage({
         ? ranksByPosition.get(position)?.find((e) => e.team === opponent) ??
           null
         : null;
-    return {
+    ratings[entry.playerId] = {
       playerId: entry.playerId,
       playerName: entry.player.full_name,
       position: position ?? "",
@@ -162,7 +121,7 @@ export default async function MyTeamPage({
       rank: rank?.rank ?? null,
       teams: rank?.teams ?? null,
     };
-  });
+  }
 
   return (
     <TeamTheme
@@ -207,8 +166,7 @@ export default async function MyTeamPage({
             </div>
             <p className="muted">
               ${myTeam.faab_remaining} FAAB left &middot; waiver priority{" "}
-              {myTeam.waiver_priority} &middot; {held.length}/{capacity}{" "}
-              players
+              {myTeam.waiver_priority}
             </p>
           </div>
 
@@ -231,26 +189,6 @@ export default async function MyTeamPage({
 
       {health && <LineupHealthBanner health={health} leagueId={leagueId} />}
 
-      {limits.length > 0 && (
-        <div className="card flex flex-wrap gap-2">
-          {limits.map(({ position, max, held }) => (
-            <span
-              key={position}
-              className={`pill ${
-                held > max
-                  ? "border-negative text-negative"
-                  : held === max
-                    ? "border-positive text-positive"
-                    : ""
-              }`}
-              title={`${held} of a maximum ${max} at ${position}`}
-            >
-              {positionLabel(position)} {held}/{max}
-            </span>
-          ))}
-        </div>
-      )}
-
       {roster.length === 0 ? (
         <div className="card">
           <p className="muted mb-3">
@@ -262,19 +200,17 @@ export default async function MyTeamPage({
           </Link>
         </div>
       ) : (
-        <>
-          <MatchupRatings leagueId={leagueId} ratings={ratings} />
-          <LineupEditor
-            leagueId={leagueId}
-            teamId={myTeam.id}
-            season={league.season}
-            week={week}
-            slots={rosterSlots}
-            roster={roster}
-            lockMode={league.lineup_lock_mode}
-            timeZone={league.timezone}
-          />
-        </>
+        <LineupEditor
+          leagueId={leagueId}
+          teamId={myTeam.id}
+          season={league.season}
+          week={week}
+          slots={rosterSlots}
+          roster={roster}
+          ratings={ratings}
+          lockMode={league.lineup_lock_mode}
+          timeZone={league.timezone}
+        />
       )}
     </TeamTheme>
   );
