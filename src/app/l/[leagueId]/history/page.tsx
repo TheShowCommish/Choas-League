@@ -1,5 +1,6 @@
 import { getLeagueContext } from "@/lib/league";
 import { createClient } from "@/lib/supabase/server";
+import HistoryExplorer from "./history-explorer";
 
 /**
  * League History — the archive of seasons the app never scored itself
@@ -47,6 +48,75 @@ interface ManagerStat {
   t: number;
   pf: number;
   best: number;
+}
+
+interface LeagueRecord {
+  icon: string;
+  label: string;
+  value: string;
+  sub: string;
+}
+
+/** The "fun stuff" — league superlatives derived from season rows. */
+function computeRecords(rows: HistRow[], managers: ManagerStat[]): LeagueRecord[] {
+  const out: LeagueRecord[] = [];
+  const pf = (r: HistRow) => Number(r.points_for);
+  const pa = (r: HistRow) => Number(r.points_against);
+
+  // Dynasty — most titles
+  const dyn = [...managers].sort((a, b) => b.titles - a.titles)[0];
+  if (dyn && dyn.titles > 0)
+    out.push({ icon: "🏆", label: "Dynasty", value: dyn.manager, sub: `${dyn.titles} championship${dyn.titles === 1 ? "" : "s"}` });
+
+  // Points king — most all-time PF
+  const king = [...managers].sort((a, b) => b.pf - a.pf)[0];
+  if (king)
+    out.push({ icon: "💰", label: "All-time points", value: king.manager, sub: `${king.pf.toFixed(0)} PF across ${king.seasons} seasons` });
+
+  // Explosion — highest single-season PF
+  const boom = [...rows].sort((a, b) => pf(b) - pf(a))[0];
+  if (boom)
+    out.push({ icon: "📈", label: "Highest-scoring season", value: `${boom.manager}`, sub: `${pf(boom).toFixed(0)} PF in ${boom.season}` });
+
+  // Deep freeze — lowest single-season PF
+  const cold = [...rows].sort((a, b) => pf(a) - pf(b))[0];
+  if (cold)
+    out.push({ icon: "🧊", label: "Coldest season", value: `${cold.manager}`, sub: `${pf(cold).toFixed(0)} PF in ${cold.season}` });
+
+  // Steady hand — best win% (min 3 seasons)
+  const eligible = managers.filter((m) => m.seasons >= 3);
+  const steady = [...eligible].sort((a, b) => winPct(b.w, b.l, b.t) - winPct(a.w, a.l, a.t))[0];
+  if (steady)
+    out.push({ icon: "🎯", label: "Best win %", value: steady.manager, sub: `${winPct(steady.w, steady.l, steady.t).toFixed(3)} over ${steady.seasons} seasons` });
+
+  // Punching bag — most single-season PA
+  const bag = [...rows].sort((a, b) => pa(b) - pa(a))[0];
+  if (bag)
+    out.push({ icon: "🛡️", label: "Most points against", value: `${bag.manager}`, sub: `${pa(bag).toFixed(0)} PA in ${bag.season}` });
+
+  // Hard luck — biggest gap between scoring rank and finish within a season
+  let hardLuck: { row: HistRow; gap: number } | null = null;
+  const bySeason = new Map<number, HistRow[]>();
+  for (const r of rows) (bySeason.get(r.season) ?? bySeason.set(r.season, []).get(r.season)!).push(r);
+  for (const [, list] of bySeason) {
+    const byPf = [...list].sort((a, b) => pf(b) - pf(a));
+    byPf.forEach((r, i) => {
+      const pfRank = i + 1;
+      const finish = r.final_rank ?? list.length;
+      const gap = finish - pfRank; // scored high, finished low
+      if (gap > 0 && (!hardLuck || gap > hardLuck.gap || (gap === hardLuck.gap && pf(r) > pf(hardLuck.row))))
+        hardLuck = { row: r, gap };
+    });
+  }
+  if (hardLuck)
+    out.push({ icon: "💔", label: "Hard-luck season", value: `${(hardLuck as { row: HistRow }).row.manager}`, sub: `${pf((hardLuck as { row: HistRow }).row).toFixed(0)} PF but ${ordinal((hardLuck as { row: HistRow }).row.final_rank ?? 0)} in ${(hardLuck as { row: HistRow }).row.season}` });
+
+  // Backdoor champ — title winner with the most points against
+  const champs = rows.filter((r) => r.final_rank === 1).sort((a, b) => pa(b) - pa(a));
+  if (champs[0])
+    out.push({ icon: "🍀", label: "Won it ugly", value: `${champs[0].manager}`, sub: `champ with ${pa(champs[0]).toFixed(0)} PA in ${champs[0].season}` });
+
+  return out;
 }
 
 export default async function HistoryPage({
@@ -125,6 +195,7 @@ export default async function HistoryPage({
       b.pf - a.pf,
   );
   const mostTitles = managers[0]?.titles ?? 0;
+  const records = computeRecords(rows, managers);
 
   return (
     <div className="space-y-8">
@@ -152,6 +223,36 @@ export default async function HistoryPage({
           ))}
         </dl>
       </header>
+
+      {/* Record book — the fun superlatives */}
+      {records.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="eyebrow">Record book</h2>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {records.map((r) => (
+              <div key={r.label} className="card-tight card-spine p-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="text-xl leading-none" aria-hidden>
+                    {r.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold tracking-wider text-muted uppercase">
+                      {r.label}
+                    </div>
+                    <div className="mt-0.5 truncate font-display font-semibold">
+                      {r.value}
+                    </div>
+                    <div className="muted mt-0.5 text-xs leading-snug">{r.sub}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Interactive explorer: franchise PF/PA + head-to-head */}
+      <HistoryExplorer rows={rows} />
 
       {/* Champions timeline */}
       <section className="space-y-3">
