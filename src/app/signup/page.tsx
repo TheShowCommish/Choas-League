@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AuthShell } from "@/app/auth-shell";
+import { PasswordInput } from "@/app/password-input";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -85,15 +86,12 @@ export default function SignupPage() {
           <label className="label" htmlFor="password">
             Password
           </label>
-          <input
+          <PasswordInput
             id="password"
-            className="input"
-            type="password"
             autoComplete="new-password"
             minLength={8}
-            required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
           />
           <p className="muted mt-1 text-xs">At least 8 characters.</p>
         </div>

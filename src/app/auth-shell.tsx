@@ -35,13 +35,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </p>
         </div>
 
-        <div className="hidden flex-wrap gap-2 md:flex">
-          {["Box-score scoring", "Live matchups", "Your colors"].map((t) => (
-            <span key={t} className="pill">
-              {t}
-            </span>
-          ))}
-        </div>
+        <span aria-hidden />
       </section>
 
       <section className="flex items-center justify-center px-6 py-10 md:px-10">

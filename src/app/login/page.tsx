@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AuthShell } from "@/app/auth-shell";
+import { PasswordInput } from "@/app/password-input";
 
 function LoginForm() {
   const router = useRouter();
@@ -13,7 +14,9 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Seeded from ?error= so a bounced auth link (expired reset, say) says
+  // why, right here on the sign-in form.
+  const [error, setError] = useState<string | null>(params.get("error"));
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
@@ -60,15 +63,20 @@ function LoginForm() {
         <label className="label" htmlFor="password">
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
-          className="input"
-          type="password"
           autoComplete="current-password"
-          required
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={setPassword}
         />
+        <div className="mt-1 text-right">
+          <Link
+            href="/forgot-password"
+            className="text-xs font-medium text-muted hover:text-accent"
+          >
+            Forgot password?
+          </Link>
+        </div>
       </div>
 
       {error && <p className="error-box">{error}</p>}
