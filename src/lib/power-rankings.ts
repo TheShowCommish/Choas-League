@@ -188,3 +188,49 @@ export function powerRankings(
     allPlayWinPct: s.allPlayWinPct,
   }));
 }
+
+/** The whole league's power ranking as it stood after one week. */
+export interface PowerRankingWeek {
+  week: number;
+  ranking: PowerRankingEntry[];
+}
+
+/**
+ * The power ranking as it stood after each finalized week -- the series
+ * behind a "rankings over the season" graph.
+ *
+ * For every week that has any finalized single-week score, the ranking is
+ * recomputed from scratch using only the games through that week: cumulative
+ * season points-for and games-played, and the per-week scores up to and
+ * including it. So week 5's entry is the ranking a reader would have seen on
+ * the standings page that week, not a slice of the final one. Weeks come back
+ * in ascending order.
+ *
+ * `teams` is the full league, so a team yet to score still holds a rank every
+ * week; `weekScores` is the same per-week list powerRankings takes.
+ */
+export function powerRankingHistory(
+  teams: { teamId: string }[],
+  weekScores: TeamWeekScore[],
+): PowerRankingWeek[] {
+  const weeks = [...new Set(weekScores.map((s) => s.week))].sort(
+    (a, b) => a - b,
+  );
+
+  return weeks.map((week) => {
+    const through = weekScores.filter((s) => s.week <= week);
+    const agg = new Map<string, { pf: number; games: number }>();
+    for (const s of through) {
+      const a = agg.get(s.teamId) ?? { pf: 0, games: 0 };
+      a.pf += s.points;
+      a.games += 1;
+      agg.set(s.teamId, a);
+    }
+    const inputs: PowerTeamInput[] = teams.map((t) => ({
+      teamId: t.teamId,
+      pointsFor: agg.get(t.teamId)?.pf ?? 0,
+      gamesPlayed: agg.get(t.teamId)?.games ?? 0,
+    }));
+    return { week, ranking: powerRankings(inputs, through) };
+  });
+}

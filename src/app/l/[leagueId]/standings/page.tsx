@@ -1,11 +1,16 @@
 import Link from "next/link";
 import { getLeagueContext } from "@/lib/league";
 import { DEFAULT_SEEDING_TIEBREAKERS } from "@/lib/playoff-bracket";
-import { powerRankings, type TeamWeekScore } from "@/lib/power-rankings";
+import {
+  powerRankings,
+  powerRankingHistory,
+  type TeamWeekScore,
+} from "@/lib/power-rankings";
 import { makesPlayoffs, orderStandings } from "@/lib/standings-order";
 import { createClient } from "@/lib/supabase/server";
 import type { Matchup, Profile, StandingsRow } from "@/lib/types";
 import { seedingTiebreakCaption } from "../seeding-copy";
+import { PowerGraph } from "./power-graph";
 
 /**
  * Win percentage, ESPN-style: wins plus half of ties over games played,
@@ -131,6 +136,11 @@ export default async function StandingsPage({
   // power list can show how far its opinion departs from the real order.
   const seedRank = new Map(standings.map((row, i) => [row.team_id, i + 1]));
   const teamName = new Map(standings.map((row) => [row.team_id, row.team_name]));
+  // The ranking after every finalized week, for the season-trajectory graph.
+  const powerHistory = powerRankingHistory(
+    standings.map((row) => ({ teamId: row.team_id })),
+    weekScores,
+  );
 
   return (
     <div className="space-y-4">
@@ -320,6 +330,23 @@ export default async function StandingsPage({
                 the official standings.
               </p>
             </div>
+
+            {/* Season trajectory: where every team's power rank has sat week
+                to week, yours in the accent line. Hidden until there are at
+                least two finalized weeks, since one week is just a dot. */}
+            {powerHistory.length > 1 && (
+              <div className="card-tight overflow-x-auto p-3">
+                <p className="mb-2 text-[10px] font-semibold tracking-wider text-muted uppercase">
+                  Season trajectory &mdash; rank by week
+                </p>
+                <PowerGraph
+                  history={powerHistory}
+                  teamName={teamName}
+                  myTeamId={myTeam?.id ?? null}
+                />
+              </div>
+            )}
+
             <ol className="space-y-2">
               {power.map((p) => {
                 const delta = (seedRank.get(p.teamId) ?? p.rank) - p.rank;
