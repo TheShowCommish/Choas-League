@@ -279,17 +279,21 @@ export function mapTeamDefense(
     dst_pa_0: flag(pa === 0),
     dst_pa_1_6: flag(pa >= 1 && pa <= 6),
     dst_pa_7_13: flag(pa >= 7 && pa <= 13),
-    dst_pa_14_20: flag(pa >= 14 && pa <= 20),
-    dst_pa_21_27: flag(pa >= 21 && pa <= 27),
+    dst_pa_14_17: flag(pa >= 14 && pa <= 17),
+    dst_pa_18_27: flag(pa >= 18 && pa <= 27),
     dst_pa_28_34: flag(pa >= 28 && pa <= 34),
-    dst_pa_35_plus: flag(pa >= 35),
+    dst_pa_35_45: flag(pa >= 35 && pa <= 45),
+    dst_pa_46_plus: flag(pa >= 46),
 
     dst_ya_under_100: flag(totalYards < 100),
     dst_ya_100_199: flag(totalYards >= 100 && totalYards <= 199),
     dst_ya_200_299: flag(totalYards >= 200 && totalYards <= 299),
-    dst_ya_300_399: flag(totalYards >= 300 && totalYards <= 399),
+    dst_ya_300_349: flag(totalYards >= 300 && totalYards <= 349),
+    dst_ya_350_399: flag(totalYards >= 350 && totalYards <= 399),
     dst_ya_400_449: flag(totalYards >= 400 && totalYards <= 449),
-    dst_ya_450_plus: flag(totalYards >= 450),
+    dst_ya_450_499: flag(totalYards >= 450 && totalYards <= 499),
+    dst_ya_500_549: flag(totalYards >= 500 && totalYards <= 549),
+    dst_ya_550_plus: flag(totalYards >= 550),
   });
 }
 

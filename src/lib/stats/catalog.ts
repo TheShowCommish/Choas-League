@@ -452,6 +452,7 @@ const TEAM_DEFENSE = group("Team Defense / ST", "team_defense", [
   ["dst_forced_fumbles", "Forced Fumbles", "Fumbles forced by the defense.", "count", 0],
   ["dst_safeties", "Safeties", "Safeties scored.", "count", 2],
   ["dst_tds", "Defensive/ST TDs", "Any defensive or special teams touchdown.", "count", 6],
+  ["dst_2pt_return", "2PT Returns", "Defensive two-point conversion returns.", "count", 2],
   ["dst_blocked_kicks", "Blocked Kicks", "Kicks blocked.", "count", 2],
   ["dst_tackles_for_loss", "Tackles For Loss", "Team tackles behind the line.", "count", 0],
   ["dst_qb_hits", "QB Hits", "Team hits on the quarterback.", "count", 0],
@@ -467,19 +468,28 @@ const TEAM_DEFENSE = group("Team Defense / ST", "team_defense", [
   ["dst_fourth_down_stops", "Fourth Down Stops", "Opponent fourth down attempts stopped.", "count", 0],
   ["dst_turnovers", "Total Turnovers", "Interceptions plus fumble recoveries.", "count", 0],
   ["dst_shutout", "Shutout", "Opponent held to zero points.", "flag", 0],
-  ["dst_pa_0", "Points Allowed: 0", "Bonus tier when the opponent is shut out.", "flag", 10],
-  ["dst_pa_1_6", "Points Allowed: 1-6", "Bonus tier for 1-6 points allowed.", "flag", 7],
-  ["dst_pa_7_13", "Points Allowed: 7-13", "Bonus tier for 7-13 points allowed.", "flag", 4],
-  ["dst_pa_14_20", "Points Allowed: 14-20", "Bonus tier for 14-20 points allowed.", "flag", 1],
-  ["dst_pa_21_27", "Points Allowed: 21-27", "Bonus tier for 21-27 points allowed.", "flag", 0],
+  // Points-allowed tiers follow standard ESPN D/ST boundaries so a league
+  // imported from ESPN scores identically. 14-17 and 18-27 are distinct
+  // tiers (ESPN splits them), and 35-45 / 46+ are separate.
+  ["dst_pa_0", "Points Allowed: 0", "Bonus tier when the opponent is shut out.", "flag", 5],
+  ["dst_pa_1_6", "Points Allowed: 1-6", "Bonus tier for 1-6 points allowed.", "flag", 4],
+  ["dst_pa_7_13", "Points Allowed: 7-13", "Bonus tier for 7-13 points allowed.", "flag", 3],
+  ["dst_pa_14_17", "Points Allowed: 14-17", "Bonus tier for 14-17 points allowed.", "flag", 1],
+  ["dst_pa_18_27", "Points Allowed: 18-27", "Bonus tier for 18-27 points allowed.", "flag", 0],
   ["dst_pa_28_34", "Points Allowed: 28-34", "Bonus tier for 28-34 points allowed.", "flag", -1],
-  ["dst_pa_35_plus", "Points Allowed: 35+", "Bonus tier for 35 or more points allowed.", "flag", -4],
-  ["dst_ya_under_100", "Yards Allowed: <100", "Bonus tier for under 100 total yards allowed.", "flag", 0],
-  ["dst_ya_100_199", "Yards Allowed: 100-199", "Bonus tier for 100-199 yards allowed.", "flag", 0],
-  ["dst_ya_200_299", "Yards Allowed: 200-299", "Bonus tier for 200-299 yards allowed.", "flag", 0],
-  ["dst_ya_300_399", "Yards Allowed: 300-399", "Bonus tier for 300-399 yards allowed.", "flag", 0],
-  ["dst_ya_400_449", "Yards Allowed: 400-449", "Bonus tier for 400-449 yards allowed.", "flag", 0],
-  ["dst_ya_450_plus", "Yards Allowed: 450+", "Bonus tier for 450 or more yards allowed.", "flag", 0],
+  ["dst_pa_35_45", "Points Allowed: 35-45", "Bonus tier for 35-45 points allowed.", "flag", -3],
+  ["dst_pa_46_plus", "Points Allowed: 46+", "Bonus tier for 46 or more points allowed.", "flag", -5],
+  // Yards-allowed tiers, likewise on ESPN boundaries (split at 349, 449,
+  // 499 and 549 rather than a single 450+ bucket).
+  ["dst_ya_under_100", "Yards Allowed: <100", "Bonus tier for under 100 total yards allowed.", "flag", 5],
+  ["dst_ya_100_199", "Yards Allowed: 100-199", "Bonus tier for 100-199 yards allowed.", "flag", 3],
+  ["dst_ya_200_299", "Yards Allowed: 200-299", "Bonus tier for 200-299 yards allowed.", "flag", 2],
+  ["dst_ya_300_349", "Yards Allowed: 300-349", "Bonus tier for 300-349 yards allowed.", "flag", 0],
+  ["dst_ya_350_399", "Yards Allowed: 350-399", "Bonus tier for 350-399 yards allowed.", "flag", -1],
+  ["dst_ya_400_449", "Yards Allowed: 400-449", "Bonus tier for 400-449 yards allowed.", "flag", -3],
+  ["dst_ya_450_499", "Yards Allowed: 450-499", "Bonus tier for 450-499 yards allowed.", "flag", -5],
+  ["dst_ya_500_549", "Yards Allowed: 500-549", "Bonus tier for 500-549 yards allowed.", "flag", -6],
+  ["dst_ya_550_plus", "Yards Allowed: 550+", "Bonus tier for 550 or more yards allowed.", "flag", -7],
 ]);
 
 // ---------------------------------------------------------------------------
