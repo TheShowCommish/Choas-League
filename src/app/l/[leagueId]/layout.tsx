@@ -26,14 +26,18 @@ export default async function LeagueLayout({
   const { leagueId } = await params;
   const { league, isCommissioner, myTeam } = await getLeagueContext(leagueId);
 
-  // The draft room stays out of the nav until there is a draft to go to,
-  // so nobody has a dead link sitting there for eleven months of the
-  // year. The commissioner always sees it, to set it up.
+  // The draft room is a once-a-year module, so it stays out of the nav
+  // except around the draft itself -- nobody wants a dead tab sitting
+  // there for eleven months. It shows while a draft is live or paused
+  // (go straight to the board), in the week leading up to a scheduled
+  // one, and once it is complete (where the page is now a recap, not a
+  // live board). A commissioner also sees a scheduled draft early, to
+  // set it up; before any draft row exists they reach setup from Admin.
   const supabase = await createClient();
   const [{ data: draft }, { data: memberships }, unread] = await Promise.all([
     supabase
       .from("drafts")
-      .select("status")
+      .select("status, scheduled_at")
       .eq("league_id", leagueId)
       .maybeSingle(),
     // Every league this manager is in, for the header switcher. RLS
@@ -46,8 +50,25 @@ export default async function LeagueLayout({
     getUnreadCount(leagueId),
   ]);
 
+  // A scheduled draft counts as "this week" from seven days out until a
+  // day after its slot, so the tab appears in the run-up and lingers
+  // through draft day itself.
+  const draftWeek = (() => {
+    if (!draft || draft.status !== "scheduled" || !draft.scheduled_at) {
+      return false;
+    }
+    const at = new Date(draft.scheduled_at).getTime();
+    const now = Date.now();
+    const day = 86_400_000;
+    return at <= now + 7 * day && at >= now - day;
+  })();
+
   const showDraft =
-    isCommissioner || (draft !== null && draft.status !== "complete");
+    draft !== null &&
+    (draft.status === "live" ||
+      draft.status === "paused" ||
+      draft.status === "complete" ||
+      (draft.status === "scheduled" && (isCommissioner || draftWeek)));
 
   const leagues: LeagueOption[] = (memberships ?? [])
     .filter((m) => m.leagues !== null)

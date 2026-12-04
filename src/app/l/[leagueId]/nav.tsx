@@ -48,13 +48,17 @@ export function LeagueNav({
   const pathname = usePathname();
   const base = `/l/${leagueId}`;
 
+  // Phone order follows where a manager actually goes: their matchup
+  // first, then their team, then the player pool. Home carries nothing a
+  // phone needs in a hurry, so it drops out of the thumb bar (into More)
+  // while keeping its desktop tab. Watchlist is gone -- it lives inside
+  // Players now, as watched rows pinned to the top.
   const items: NavItem[] = [
-    { href: base, label: "Home", icon: "home", phoneTab: true },
-    { href: `${base}/my-team`, label: "My Team", icon: "team", phoneTab: true },
+    { href: base, label: "Home", icon: "home" },
     { href: `${base}/matchups`, label: "Matchups", icon: "matchups", phoneTab: true },
+    { href: `${base}/my-team`, label: "My Team", icon: "team", phoneTab: true },
     { href: `${base}/players`, label: "Players", icon: "players", phoneTab: true },
-    { href: `${base}/watchlist`, label: "Watchlist", icon: "watch" },
-    { href: `${base}/trades`, label: "Trades", icon: "trades" },
+    { href: `${base}/trades`, label: "Trade Center", icon: "trades" },
     { href: `${base}/standings`, label: "Standings", icon: "standings" },
     { href: `${base}/awards`, label: "Awards", icon: "awards" },
     { href: `/wrapped/${leagueId}`, label: "Wrapped", icon: "wrapped" },
@@ -64,6 +68,8 @@ export function LeagueNav({
   ];
 
   if (showDraft) {
+    // On draft day the room is where everyone is heading, so it leads the
+    // list -- first desktop tab after Home, first card in the phone sheet.
     items.splice(1, 0, { href: `${base}/draft`, label: "Draft", icon: "draft" });
   }
   if (isCommissioner) {
@@ -77,8 +83,8 @@ export function LeagueNav({
     icon: item.icon,
   });
   const phonePrimary = items.filter((item) => item.phoneTab).map(toPhone);
-  // Draft sits first in More when it is showing: on draft day it is the
-  // one place everybody is heading. Otherwise the desktop order holds.
+  // Everything without a thumb tab -- Home included now -- lives in the
+  // More sheet, in the same order it takes on desktop.
   const phoneSecondary = items.filter((item) => !item.phoneTab).map(toPhone);
 
   const isActive = (href: string) =>
@@ -86,7 +92,7 @@ export function LeagueNav({
 
   return (
     <>
-      {/* Phones: four tabs and a More sheet, within thumb reach. */}
+      {/* Phones: the day-to-day tabs and a More sheet, within thumb reach. */}
       <MobileNav
         primary={phonePrimary}
         secondary={phoneSecondary}

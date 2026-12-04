@@ -102,7 +102,12 @@ export function MobileNav({
         aria-label="League"
         className="bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface md:hidden"
       >
-        <ul className="grid h-(--bottom-nav-h) grid-cols-5">
+        <ul
+          className="grid h-(--bottom-nav-h)"
+          style={{
+            gridTemplateColumns: `repeat(${primary.length + 1}, minmax(0, 1fr))`,
+          }}
+        >
           {primary.map((item) => {
             const active = isActive(item.href);
             return (

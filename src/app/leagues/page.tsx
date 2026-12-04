@@ -53,7 +53,15 @@ export default async function LeaguesPage() {
           {rows.map(({ role, leagues: league }) => (
             <li key={league!.id}>
               <Link
-                href={`/l/${league!.id}`}
+                href={
+                  // Open straight onto this week's games -- the matchup is
+                  // what a manager comes to see. A league still in setup is
+                  // the exception: its home page carries the commissioner's
+                  // finish-setup card, so land there instead.
+                  league!.status === "setup"
+                    ? `/l/${league!.id}`
+                    : `/l/${league!.id}/matchups`
+                }
                 className="card flex items-center justify-between gap-3 hover:border-accent"
               >
                 <div className="min-w-0">
