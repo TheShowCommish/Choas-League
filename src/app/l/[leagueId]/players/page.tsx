@@ -108,6 +108,14 @@ export default async function PlayersPage({
 
   const watched = new Set(watchedIds);
   const rows = (pool ?? []) as PoolRow[];
+  // Watched players float to the top of whatever page they are on, their
+  // row highlighted -- the watchlist folded into the pool rather than
+  // living behind its own button. Array.sort is stable, so the pool's own
+  // order (the chosen sort) is kept within the watched and unwatched groups.
+  const sortedRows = [...rows].sort(
+    (a, b) =>
+      (watched.has(a.player_id) ? 0 : 1) - (watched.has(b.player_id) ? 0 : 1),
+  );
   const totalCount = rows[0]?.total_count ?? 0;
   const pageCount = Math.max(Math.ceil(Number(totalCount) / PAGE_SIZE), 1);
 
@@ -151,9 +159,6 @@ export default async function PlayersPage({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="h1">Players</h1>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/l/${leagueId}/watchlist`} className="btn btn-sm">
-              Watchlist
-            </Link>
             <Link href={`/l/${leagueId}/compare`} className="btn btn-sm">
               Compare players
             </Link>
@@ -219,8 +224,15 @@ export default async function PlayersPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.player_id}>
+                {sortedRows.map((row) => (
+                  <tr
+                    key={row.player_id}
+                    className={
+                      watched.has(row.player_id)
+                        ? "bg-accent/[0.06]"
+                        : undefined
+                    }
+                  >
                     <td>
                       <div className="flex items-center gap-2">
                         <WatchToggle
@@ -308,7 +320,7 @@ export default async function PlayersPage({
           {/* Mobile: a card per player. Read-first -- tap through to the
               player page; adding is the FAB's job. */}
           <ul className="space-y-2 md:hidden">
-            {rows.map((row) => (
+            {sortedRows.map((row) => (
               <li key={row.player_id} className="relative">
                 {/* A sibling of the Link, not a child: tapping the star must
                     toggle the watch, never open the player page. Sat in the
@@ -325,7 +337,11 @@ export default async function PlayersPage({
                 </div>
                 <Link
                   href={`/l/${leagueId}/players/${row.player_id}`}
-                  className="card-tight flex items-center gap-3 p-3 pr-12"
+                  className={`card-tight flex items-center gap-3 p-3 pr-12 ${
+                    watched.has(row.player_id)
+                      ? "border-accent/50 bg-accent/[0.06]"
+                      : ""
+                  }`}
                 >
                   <Headshot url={row.headshot_url} name={row.full_name} size={40} />
 
