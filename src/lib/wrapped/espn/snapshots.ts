@@ -1,0 +1,29 @@
+import type { ShowSnapshot } from "./types";
+import { buildRecap, type ShowRecap } from "./compute";
+import theShow2026 from "./the-show-2026.json";
+
+/**
+ * Which app leagues have a frozen ESPN snapshot, and therefore a full
+ * ESPN-sourced recap. Keyed by the app's league id (the same ids
+ * public-leagues.ts opens to the public). Everything else falls back to the
+ * "not yet" placeholder -- the rich recap is ESPN's numbers, so it only
+ * exists for a league we actually pulled from ESPN.
+ */
+const SNAPSHOTS: Record<string, ShowSnapshot> = {
+  "10f6b4dd-cc0a-4833-bcb0-2427dc48c06a": theShow2026 as ShowSnapshot,
+};
+
+export function hasSnapshot(appLeagueId: string): boolean {
+  return appLeagueId in SNAPSHOTS;
+}
+
+// The snapshot is immutable, so the recap is too -- build each once.
+const cache = new Map<string, ShowRecap>();
+
+export function getShowRecap(appLeagueId: string): ShowRecap | null {
+  const snap = SNAPSHOTS[appLeagueId];
+  if (!snap) return null;
+  let r = cache.get(appLeagueId);
+  if (!r) cache.set(appLeagueId, (r = buildRecap(snap)));
+  return r;
+}

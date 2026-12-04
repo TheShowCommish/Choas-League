@@ -1,0 +1,268 @@
+/**
+ * The ESPN "Wrapped" engine, pinned on hand-built snapshots.
+ *
+ *   npm test
+ *
+ * The contract these fixtures hold:
+ *   - optimal lineup fills restrictive slots first, flex takes the best left;
+ *   - draft value counts ONLY points a player scored while STARTED for the
+ *     team that drafted him -- a drafted player who rode the bench is worth
+ *     nothing, and a late pick who started and produced is the steal;
+ *   - a waiver pickup is graded by the marginal points it actually added to
+ *     the best lineup, and "was it a mistake" compares that to what the guy
+ *     you dropped would have added -- so dropping a buried QB2 is fine even
+ *     when the QB2 out-scores your flex, but dropping a startable back hurts;
+ *   - a trade's winner is the side whose best lineup gained more than it
+ *     would have had the deal been reversed;
+ *   - management review surfaces points left on the bench and the single
+ *     worst start/sit of the year.
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  buildRecap,
+  draftValues,
+  waiverMoves,
+  trades,
+  optimalTotal,
+  Index,
+} from "../src/lib/wrapped/espn/compute.ts";
+import type { ShowSnapshot, SnapSlot } from "../src/lib/wrapped/espn/types.ts";
+
+const SLOTS: SnapSlot[] = [
+  { slotId: 0, label: "QB", count: 1, eligible: ["QB"] },
+  { slotId: 2, label: "RB", count: 1, eligible: ["RB"] },
+  { slotId: 23, label: "FLEX", count: 1, eligible: ["RB", "WR", "TE"] },
+];
+
+function blank(): ShowSnapshot {
+  return {
+    pulledAt: "t",
+    league: { espnId: 1, name: "Test", season: 2026, regularSeasonWeeks: 2, completedThroughWeek: 2, rosterThroughWeek: 2 },
+    starterSlots: SLOTS,
+    teams: [
+      { id: 1, name: "Alpha", abbrev: "ALP", logo: null, manager: "Ana", color: "#f00", secondary: "#900" },
+      { id: 2, name: "Bravo", abbrev: "BRV", logo: null, manager: "Bo", color: "#00f", secondary: "#009" },
+    ],
+    players: {},
+    schedule: [
+      { week: 1, homeId: 1, homePts: 55, awayId: 2, awayPts: 44, winner: "home" },
+      { week: 2, homeId: 1, homePts: 57, awayId: 2, awayPts: 47, winner: "home" },
+    ],
+    weeks: [],
+    draft: [],
+    moves: [],
+  };
+}
+
+describe("optimal lineup", () => {
+  test("flex takes the best leftover", () => {
+    const total = optimalTotal(
+      [
+        { pos: "QB", points: 20 },
+        { pos: "QB", points: 30 },
+        { pos: "RB", points: 10 },
+        { pos: "WR", points: 25 },
+      ],
+      SLOTS,
+    );
+    // QB 30, RB 10, FLEX best of {WR 25, leftover QB not flex-eligible} = 25.
+    assert.equal(total, 65);
+  });
+});
+
+describe("draft values (started-only)", () => {
+  const snap = blank();
+  Object.assign(snap.players, {
+    RBa: { name: "RB A", pos: "RB", proTeam: null },
+    QBa: { name: "QB A", pos: "QB", proTeam: null },
+    WRa: { name: "WR A (benched)", pos: "WR", proTeam: null },
+    lateWR: { name: "Late WR", pos: "WR", proTeam: null },
+    QBb: { name: "QB B", pos: "QB", proTeam: null },
+    RBb: { name: "RB B", pos: "RB", proTeam: null },
+    WRb: { name: "WR B", pos: "WR", proTeam: null },
+  });
+  snap.draft = [
+    { overall: 1, round: 1, roundPick: 1, teamId: 1, playerId: "RBa" },
+    { overall: 2, round: 1, roundPick: 2, teamId: 1, playerId: "QBa" },
+    { overall: 3, round: 1, roundPick: 3, teamId: 2, playerId: "RBb" },
+    { overall: 4, round: 1, roundPick: 4, teamId: 2, playerId: "QBb" },
+    { overall: 5, round: 1, roundPick: 5, teamId: 2, playerId: "WRb" },
+    { overall: 6, round: 1, roundPick: 6, teamId: 1, playerId: "WRa" },
+    { overall: 40, round: 5, roundPick: 4, teamId: 1, playerId: "lateWR" },
+  ];
+  snap.weeks = [
+    { week: 1, teamId: 1, entries: [
+      { playerId: "QBa", slotId: 0, started: true, points: 20 },
+      { playerId: "RBa", slotId: 2, started: true, points: 10 },
+      { playerId: "lateWR", slotId: 23, started: true, points: 25 },
+      { playerId: "WRa", slotId: 20, started: false, points: 99 }, // benched: must not count
+    ] },
+    { week: 2, teamId: 1, entries: [
+      { playerId: "QBa", slotId: 0, started: true, points: 22 },
+      { playerId: "RBa", slotId: 2, started: true, points: 11 },
+      { playerId: "lateWR", slotId: 23, started: true, points: 24 },
+      { playerId: "WRa", slotId: 20, started: false, points: 99 },
+    ] },
+    { week: 1, teamId: 2, entries: [
+      { playerId: "QBb", slotId: 0, started: true, points: 18 },
+      { playerId: "RBb", slotId: 2, started: true, points: 12 },
+      { playerId: "WRb", slotId: 23, started: true, points: 14 },
+    ] },
+    { week: 2, teamId: 2, entries: [
+      { playerId: "QBb", slotId: 0, started: true, points: 19 },
+      { playerId: "RBb", slotId: 2, started: true, points: 13 },
+      { playerId: "WRb", slotId: 23, started: true, points: 15 },
+    ] },
+  ];
+
+  test("late productive pick is the steal; benched pick counts nothing", () => {
+    const ix = new Index(snap);
+    const values = draftValues(ix);
+    const lateWR = values.find((v) => v.playerId === "lateWR")!;
+    const wrA = values.find((v) => v.playerId === "WRa")!;
+    assert.equal(values[0].playerId, "lateWR"); // best value overall
+    assert.equal(lateWR.startedPoints, 49); // 25 + 24, NOT the bench 99s
+    assert.equal(wrA.startedPoints, 0); // drafted, never started -> worthless
+    assert.ok(lateWR.valueScore > 0);
+
+    const recap = buildRecap(snap);
+    assert.equal(recap.league.steal?.playerId, "lateWR");
+    assert.equal(recap.league.bust?.playerId, "RBa"); // early pick, worst value
+  });
+});
+
+describe("waivers: value, and position-aware mistakes", () => {
+  function waiverSnap(): ShowSnapshot {
+    const snap = blank();
+    Object.assign(snap.players, {
+      QB1: { name: "Stud QB", pos: "QB", proTeam: null },
+      WR1: { name: "Stud WR", pos: "WR", proTeam: null },
+      RB1: { name: "Stud RB", pos: "RB", proTeam: null },
+      flexWR: { name: "Flex WR pickup", pos: "WR", proTeam: null },
+      QB2: { name: "Buried QB2", pos: "QB", proTeam: null },
+      startRB: { name: "Startable RB (dropped)", pos: "RB", proTeam: null },
+    });
+    // Team 1 starts QB1/RB1/WR1 every week. It picked up flexWR in week 1 and
+    // dropped startRB to do it. In the SAME move elsewhere we also test a
+    // buried QB2 drop. startRB lands on team 2, so his points are known.
+    const t1 = (wk: number, flex: number) => ({
+      week: wk, teamId: 1, entries: [
+        { playerId: "QB1", slotId: 0, started: true, points: 25 },
+        { playerId: "RB1", slotId: 2, started: true, points: 20 },
+        { playerId: "WR1", slotId: 23, started: true, points: 18 },
+        { playerId: "flexWR", slotId: 20, started: false, points: flex },
+        { playerId: "QB2", slotId: 20, started: false, points: 40 }, // huge but buried
+      ],
+    });
+    const t2 = (wk: number, rb: number) => ({
+      week: wk, teamId: 2, entries: [
+        { playerId: "startRB", slotId: 2, started: true, points: rb },
+      ],
+    });
+    snap.weeks = [t1(1, 2), t1(2, 3), t2(1, 30), t2(2, 28)];
+    return snap;
+  }
+
+  test("buried QB2 drop is not a mistake; startable RB drop is", () => {
+    // Move A: drop the startable RB for the flex WR (a real mistake).
+    const a = waiverSnap();
+    a.moves = [
+      { week: 1, kind: "add", playerId: "flexWR", teamId: 1 },
+      { week: 1, kind: "drop", playerId: "startRB", teamId: 1 },
+    ];
+    const ixA = new Index(a);
+    const mvA = waiverMoves(ixA).find((m) => m.playerId === "flexWR")!;
+    assert.equal(mvA.dropped?.playerId, "startRB");
+    // flexWR never cracks the lineup (WR1 is better) -> ~0 value added.
+    assert.ok(mvA.valueAdded <= 0.1);
+    // startRB would have started in the flex -> keeping him was better.
+    assert.ok(mvA.droppedValue > 10);
+    assert.ok(mvA.regret > 10);
+
+    // Move B: drop a buried QB2 for the same flex WR -> NOT a mistake.
+    const b = waiverSnap();
+    b.moves = [
+      { week: 1, kind: "add", playerId: "flexWR", teamId: 1 },
+      { week: 1, kind: "drop", playerId: "QB2", teamId: 1 },
+    ];
+    const ixB = new Index(b);
+    const mvB = waiverMoves(ixB).find((m) => m.playerId === "flexWR")!;
+    assert.equal(mvB.dropped?.playerId, "QB2");
+    // QB2 sits behind QB1 forever -> dropping him costs nothing.
+    assert.ok(mvB.droppedValue <= 0.1);
+    assert.ok(mvB.regret <= 0.1);
+  });
+});
+
+describe("trades", () => {
+  test("winner is the side whose best lineup gained more", () => {
+    const snap = blank();
+    Object.assign(snap.players, {
+      star: { name: "Star", pos: "RB", proTeam: null },
+      scrub: { name: "Scrub", pos: "RB", proTeam: null },
+      aQB: { name: "A QB", pos: "QB", proTeam: null },
+      aWR: { name: "A WR", pos: "WR", proTeam: null },
+      bQB: { name: "B QB", pos: "QB", proTeam: null },
+      bWR: { name: "B WR", pos: "WR", proTeam: null },
+    });
+    // Week 1 trade: team 1 sends star, gets scrub; team 2 gets star.
+    snap.moves = [
+      { week: 1, kind: "trade", playerId: "scrub", teamId: 1, fromTeamId: 2 },
+      { week: 1, kind: "trade", playerId: "star", teamId: 2, fromTeamId: 1 },
+    ];
+    const tw = (wk: number, team: number, ids: [string, number][]) => ({
+      week: wk, teamId: team,
+      entries: ids.map(([playerId, points], i) => ({ playerId, slotId: i === 0 ? 0 : i === 1 ? 2 : 23, started: true, points })),
+    });
+    snap.weeks = [
+      tw(1, 1, [["aQB", 20], ["scrub", 3], ["aWR", 12]]),
+      tw(2, 1, [["aQB", 21], ["scrub", 4], ["aWR", 13]]),
+      tw(1, 2, [["bQB", 18], ["star", 30], ["bWR", 10]]),
+      tw(2, 2, [["bQB", 19], ["star", 32], ["bWR", 11]]),
+    ];
+    const ix = new Index(snap);
+    const all = trades(ix);
+    assert.equal(all.length, 1);
+    const t = all[0];
+    assert.equal(t.winnerTeamId, 2);
+    assert.equal(t.loserTeamId, 1);
+    assert.ok(t.margin > 0);
+    const bSide = t.sides.find((s) => s.teamId === 2)!;
+    assert.deepEqual(bSide.received.map((p) => p.playerId), ["star"]);
+    assert.ok(bSide.swing > 0);
+  });
+});
+
+describe("management review", () => {
+  test("left-on-bench and the worst start/sit", () => {
+    const snap = blank();
+    Object.assign(snap.players, {
+      QB: { name: "QB", pos: "QB", proTeam: null },
+      RBs: { name: "Started RB", pos: "RB", proTeam: null },
+      WRs: { name: "Started WR", pos: "WR", proTeam: null },
+      RBbench: { name: "Bench RB", pos: "RB", proTeam: null },
+    });
+    snap.weeks = [
+      { week: 1, teamId: 1, entries: [
+        { playerId: "QB", slotId: 0, started: true, points: 20 },
+        { playerId: "RBs", slotId: 2, started: true, points: 5 },
+        { playerId: "WRs", slotId: 23, started: true, points: 10 },
+        { playerId: "RBbench", slotId: 20, started: false, points: 25 }, // should've started
+      ] },
+      { week: 2, teamId: 1, entries: [
+        { playerId: "QB", slotId: 0, started: true, points: 22 },
+        { playerId: "RBs", slotId: 2, started: true, points: 15 },
+        { playerId: "WRs", slotId: 23, started: true, points: 12 },
+        { playerId: "RBbench", slotId: 20, started: false, points: 1 },
+      ] },
+    ];
+    const recap = buildRecap(snap);
+    const t1 = recap.teams.find((t) => t.team.id === 1)!;
+    // Week 1: started 35, optimal swaps RBbench(25) in for RBs(5) -> 55; left 20.
+    assert.equal(t1.management.leftOnBench, 20);
+    assert.equal(t1.blunder?.benched.playerId, "RBbench");
+    assert.ok(t1.blunder!.gap >= 19);
+  });
+});

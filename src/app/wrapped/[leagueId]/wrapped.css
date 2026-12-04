@@ -241,3 +241,189 @@
 @media (prefers-reduced-motion: reduce) {
   .scroll-cue { animation: none; }
 }
+
+/* ---- misc type -------------------------------------------------------- */
+
+.muted-fine {
+  color: var(--scene-dim);
+  font-size: clamp(0.82rem, 2vw, 0.95rem);
+  line-height: 1.4;
+}
+
+/* position-tinted badge */
+.player-pos { color: #fff; }
+.pos-qb { background: #e64980; }
+.pos-rb { background: #2f9e44; }
+.pos-wr { background: #1971c2; }
+.pos-te { background: #f08c00; }
+.pos-k  { background: #7048e8; }
+.pos-def { background: #495057; }
+
+/* ---- race bars (points by owner, by week) ----------------------------- */
+
+.racebars { width: 100%; }
+.racebars-head {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.78rem;
+  color: var(--scene-dim);
+  margin-bottom: 0.5rem;
+}
+.racebars-track {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(2px, 1vw, 8px);
+  height: clamp(150px, 26vh, 240px);
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.racecol {
+  flex: 1 1 0;
+  min-width: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+}
+.racecol-total {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(0.6rem, 1.6vw, 0.82rem);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 2px;
+  min-height: 1em;
+}
+.racecol-bar {
+  width: clamp(14px, 3vw, 30px);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+.raceseg {
+  width: 100%;
+  transition: height 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.4s ease;
+  border-bottom: 1px solid rgba(6, 7, 10, 0.55);
+}
+.racecol-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(0.55rem, 1.5vw, 0.72rem);
+  letter-spacing: 0.02em;
+  color: var(--scene-dim);
+  margin-top: 0.4rem;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .raceseg { transition: none; }
+}
+
+/* ---- season line graphic ---------------------------------------------- */
+
+.seasonline { width: 100%; }
+.seasonline svg { width: 100%; height: auto; display: block; }
+.seasonline .draw {
+  stroke-dasharray: 2000;
+  stroke-dashoffset: 2000;
+  animation: draw 1.6s ease forwards;
+}
+.seasonline .draw:nth-of-type(odd) { animation-delay: 0.1s; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .seasonline .draw { stroke-dashoffset: 0; animation: none; }
+}
+.seasonline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.1rem;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--scene-dim);
+}
+.seasonline-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.seasonline-legend i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+.seasonline-legend i.dash { background: repeating-linear-gradient(to right, rgba(255,255,255,0.6) 0 4px, transparent 4px 8px); }
+
+/* ---- scoring ladder --------------------------------------------------- */
+
+.ladder { display: flex; flex-direction: column; gap: 0.4rem; }
+.ladder-row {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 8rem) 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ladder-rank { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: right; }
+.ladder-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ladder-bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.ladder-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.9s cubic-bezier(0.2,0.7,0.2,1); }
+.scene:not(.in) .ladder-bar > span { width: 0 !important; }
+.ladder-val { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+
+/* ---- team grid -------------------------------------------------------- */
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+@media (min-width: 640px) { .team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.team-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 4px solid var(--tc, var(--accent));
+  text-decoration: none;
+  color: var(--scene-ink);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.team-card:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.1); }
+.team-card.is-current { outline: 2px solid var(--tc); }
+.team-card-abbr { font-family: var(--font-display); font-weight: 700; font-size: 0.72rem; color: var(--tc); letter-spacing: 0.05em; }
+.team-card-name { font-weight: 600; font-size: 0.92rem; line-height: 1.15; }
+.team-card-mgr { font-size: 0.74rem; color: var(--scene-dim); }
+
+/* ---- trade card ------------------------------------------------------- */
+
+.trade-card { width: 100%; }
+.trade-sides {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+@media (min-width: 640px) { .trade-sides { grid-template-columns: 1fr 1fr; } }
+.trade-side {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 3px solid var(--tc, var(--accent));
+  border-radius: 0.8rem;
+  padding: 0.85rem 0.95rem;
+}
+.trade-side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.trade-team { font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; line-height: 1.1; }
+.trade-win {
+  font-family: var(--font-display); font-weight: 700; font-size: 0.66rem; letter-spacing: 0.08em;
+  background: #2fc478; color: #04130b; padding: 0.15rem 0.45rem; border-radius: 999px;
+}
+.trade-got { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.68rem; color: var(--scene-dim); margin-top: 0.6rem; }
+.trade-swing { font-family: var(--font-display); font-weight: 700; font-size: 0.9rem; margin-top: 0.7rem; }
+.trade-verdict {
+  margin-top: 0.7rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.7rem;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.trade-verdict.tone-good { border-color: rgba(47, 196, 120, 0.4); }
+.trade-verdict.tone-bad { border-color: rgba(240, 70, 70, 0.4); }

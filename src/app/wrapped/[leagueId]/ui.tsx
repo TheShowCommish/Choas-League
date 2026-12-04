@@ -1,5 +1,4 @@
-import { positionLabel } from "@/lib/roster-slots";
-import type { PlayerRef } from "@/lib/wrapped/compute";
+import type { PlayerRef } from "@/lib/wrapped/espn/compute";
 
 /**
  * Presentational pieces of the recap, shared by the league and team
@@ -68,7 +67,7 @@ export function Reveal({
 }
 
 export function PosChip({ position }: { position: string | null }) {
-  return <span className="player-pos">{positionLabel(position)}</span>;
+  return <span className={`player-pos pos-${(position ?? "NA").toLowerCase()}`}>{position ?? "—"}</span>;
 }
 
 /** One player row: position badge, name + NFL team, trailing value. */
@@ -83,13 +82,11 @@ export function PlayerLine({
 }) {
   return (
     <div className="player-line">
-      <PosChip position={player.position} />
+      <PosChip position={player.pos} />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-semibold leading-tight">
-          {player.fullName}
-        </div>
+        <div className="truncate font-semibold leading-tight">{player.name}</div>
         <div className="text-xs" style={{ color: "var(--scene-dim)" }}>
-          {player.teamAbbr ?? "FA"}
+          {player.proTeam ?? "FA"}
           {sub ? <> · {sub}</> : null}
         </div>
       </div>
