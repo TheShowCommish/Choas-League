@@ -17,7 +17,7 @@ export function TradeCard({
   teamsById: Record<number, SnapTeam>;
   focusTeamId?: number;
 }) {
-  const name = (id: number) => teamsById[id]?.name ?? "—";
+  const name = (id: number) => teamsById[id]?.nickname ?? "—";
   const color = (id: number) => teamsById[id]?.color ?? "var(--accent)";
 
   const verdict = (() => {
@@ -46,9 +46,11 @@ export function TradeCard({
               <p className="trade-got">received</p>
               {s.received.map((p) => (
                 <div className="mt-2" key={p.playerId}>
-                  <PlayerLine player={p} trailing={pts(p.seasonPoints)} sub={`${pts(p.sinceSeasonPoints)} since`} />
+                  <PlayerLine player={p} face trailing={pts(p.seasonPoints)} sub={`${pts(p.sinceSeasonPoints)} since`} />
                 </div>
               ))}
+              {s.faabReceived && <p className="trade-faab">+ FAAB budget</p>}
+              {s.received.length === 0 && !s.faabReceived && <p className="trade-got" style={{ marginTop: "0.4rem" }}>cash considerations</p>}
               {!trade.tooFresh && (
                 <p className="trade-swing" style={{ color: s.swing >= 0 ? "#2fc478" : "#f04646" }}>
                   {s.swing >= 0 ? "+" : ""}{pts(s.swing)} lineup swing

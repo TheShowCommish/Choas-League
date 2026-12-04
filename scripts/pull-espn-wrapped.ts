@@ -25,6 +25,7 @@ import type {
   SnapGame,
   SnapPick,
   SnapMove,
+  SnapFaabMove,
   SnapSlot,
   Pos,
 } from "../src/lib/wrapped/espn/types.ts";
@@ -41,12 +42,33 @@ const SEASON = Number(flag("--season", "2026"));
 
 const BASE = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${SEASON}/segments/0/leagues/${LEAGUE}`;
 
-async function get(url: string): Promise<any> {
-  const r = await fetch(url, {
-    headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (chaos-league recap builder)" },
-  });
+async function get(url: string, filter?: unknown): Promise<any> {
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "user-agent": "Mozilla/5.0 (chaos-league recap builder)",
+  };
+  if (filter) headers["x-fantasy-filter"] = JSON.stringify(filter);
+  const r = await fetch(url, { headers });
   if (!r.ok) throw new Error(`ESPN ${r.status} ${url}\n${(await r.text()).slice(0, 300)}`);
   return r.json();
+}
+
+// Owner-first-name -> the league's nickname for them, the label we show
+// everywhere in place of team abbreviations.
+const NICKNAME: Record<string, string> = {
+  James: "Don", Andrew: "Prince Andrew", Travis: "Tringus", Brad: "Bingus",
+  Kyle: "Karl", Jack: "Daddy6k", Carson: "Coos", Brandon: "Jetpack Joyride",
+  Baroner: "Jetpack Joyride", Mike: "Dirty Mig", Anthony: "Pointous",
+};
+function nicknameFor(manager: string): string {
+  const parts = manager.trim().split(/\s+/);
+  const first = (parts[0] ?? "").replace(/^\w/, (c) => c.toUpperCase());
+  if (/^Matt$/i.test(first)) {
+    const last = parts[1] ?? "";
+    if (/^Cas/i.test(last)) return "Caswoli"; // Matt Cascioli
+    if (/^Vet/i.test(last)) return "Martavious"; // Matt Vetter
+  }
+  return NICKNAME[first] ?? (first || manager);
 }
 
 // ---- ESPN enum maps -----------------------------------------------------
@@ -105,10 +127,11 @@ function remember(pl: any): string | null {
   return id;
 }
 
-// Applied actual points for a player in one scoring period.
-function applied(pl: any, week: number): number {
+// Applied points for a player in one scoring period, by source: 0 = actual,
+// 1 = ESPN's projection for that week.
+function appliedBy(pl: any, week: number, src: 0 | 1): number {
   const s = (pl?.stats ?? []).find(
-    (x: any) => x.scoringPeriodId === week && x.statSourceId === 0 && x.statSplitTypeId === 1,
+    (x: any) => x.scoringPeriodId === week && x.statSourceId === src && x.statSplitTypeId === 1,
   );
   return typeof s?.appliedTotal === "number" ? Math.round(s.appliedTotal * 100) / 100 : 0;
 }
@@ -137,6 +160,8 @@ const teams: SnapTeam[] = espnTeams.map((t, i) => {
     abbrev: (t.abbrev ?? `T${t.id}`).toUpperCase(),
     logo: t.logo ?? null,
     manager: memberName.get(owner) ?? "Manager",
+    nickname: nicknameFor(memberName.get(owner) ?? "Manager"),
+    iconUrl: null,
     color,
     secondary,
   };
@@ -165,9 +190,35 @@ const draft: SnapPick[] = (core.draftDetail?.picks ?? [])
       roundPick: p.roundPickNumber,
       teamId: p.teamId,
       playerId: pid,
+      adp: null,
+      projPoints: null,
     };
   })
   .filter(Boolean) as SnapPick[];
+
+// Draft-day expectation: ESPN's average draft position and preseason season
+// projection for every drafted player. This is the "post-draft recap" read,
+// the baseline the hindsight grade is compared against.
+{
+  const ids = [...new Set(draft.map((p) => Number(p.playerId)).filter((n) => Number.isFinite(n) && n > 0))];
+  const adp = new Map<string, number | null>();
+  const proj = new Map<string, number | null>();
+  for (let i = 0; i < ids.length; i += 60) {
+    const chunk = ids.slice(i, i + 60);
+    const info = await get(`${BASE}?view=kona_player_info`, { players: { filterIds: { value: chunk } } });
+    for (const p of info.players ?? []) {
+      const pp = p.player;
+      const a = pp?.ownership?.averageDraftPosition;
+      const pr = (pp?.stats ?? []).find((s: any) => s.statSourceId === 1 && s.statSplitTypeId === 0)?.appliedTotal;
+      adp.set(String(pp.id), typeof a === "number" && a > 0 ? Math.round(a * 10) / 10 : null);
+      proj.set(String(pp.id), typeof pr === "number" ? Math.round(pr * 10) / 10 : null);
+    }
+  }
+  for (const p of draft) {
+    p.adp = adp.get(p.playerId) ?? null;
+    p.projPoints = proj.get(p.playerId) ?? null;
+  }
+}
 
 // ---- weekly boxscores: lineups + applied points -------------------------
 // Pull every week ESPN has a roster for (including the in-progress one), so
@@ -193,7 +244,8 @@ for (let w = 1; w <= latest; w++) {
           playerId: pid,
           slotId,
           started: !BENCH_SLOTS.has(slotId),
-          points: applied(e.playerPoolEntry?.player, w),
+          points: appliedBy(e.playerPoolEntry?.player, w, 0),
+          proj: appliedBy(e.playerPoolEntry?.player, w, 1),
         });
       }
       weeks.push({ week: w, teamId: s.teamId, entries });
@@ -226,16 +278,49 @@ completedThroughWeek = schedule.reduce(
 );
 const rosterThroughWeek = weeks.reduce((m, w) => Math.max(m, w.week), 1);
 
+// ---- trade proposals (for FAAB-for-player trades the roster diff can't tell
+// from a waiver claim) ----------------------------------------------------
+// The per-scoring-period transactions endpoint DOES give history. We read
+// every proposal's player and budget legs; a proposal counts as executed
+// only when the roster diff below confirms all its players actually moved,
+// which also throws out the declined / vetoed / canceled ones.
+const resolvePid = (n: number): string => (n < 0 ? dstFromId(n) ?? String(n) : String(n));
+interface Proposal { playerLegs: { pid: string; from: number; to: number }[]; faabLegs: { from: number; to: number }[]; }
+// Each per-period query returns transactions cumulatively, so collect every
+// proposal we see and dedupe by id; execution is confirmed by roster movement
+// below, which discards the canceled / declined / vetoed ones anyway.
+const proposalById = new Map<string, Proposal>();
+for (let w = 1; w <= latest; w++) {
+  const tx = await get(`${BASE}?view=mTransactions2&scoringPeriodId=${w}`);
+  for (const t of tx.transactions ?? []) {
+    if (!String(t.type).startsWith("TRADE_PROPOSAL") || proposalById.has(t.id)) continue;
+    const playerLegs: Proposal["playerLegs"] = [];
+    const faabLegs: Proposal["faabLegs"] = [];
+    for (const it of t.items ?? []) {
+      if (it.type === "TRADE" && it.fromTeamId && it.toTeamId) {
+        playerLegs.push({ pid: resolvePid(it.playerId), from: it.fromTeamId, to: it.toTeamId });
+      } else if (it.type === "ACQUISITION_BUDGET_TRADE" && it.fromTeamId && it.toTeamId) {
+        faabLegs.push({ from: it.fromTeamId, to: it.toTeamId });
+      }
+    }
+    if (playerLegs.length) proposalById.set(t.id, { playerLegs, faabLegs });
+  }
+}
+const proposals = [...proposalById.values()];
+
 // ---- reconstruct adds / drops / trades from week-to-week roster diffs ----
-// The public endpoint won't give season-long transaction history, but every
-// week's full roster is public, so diffing consecutive weeks recovers who
-// each team added, dropped and traded -- all from ESPN's own numbers.
+// Every week's full roster is public, so diffing consecutive weeks recovers
+// who each team added, dropped and traded -- all from ESPN's own numbers.
 const rosterOf = (teamId: number, week: number): Set<string> => {
   const tw = weeks.find((w) => w.teamId === teamId && w.week === week);
   return new Set(tw ? tw.entries.map((e) => e.playerId) : []);
 };
 const weekNums = [...new Set(weeks.map((w) => w.week))].sort((a, b) => a - b);
-const moves: SnapMove[] = [];
+
+// First pass: where did each player actually move (team -> team), and when.
+const movedAt = new Map<string, number>(); // `${pid}:${from}:${to}` -> week
+const crossByWeek = new Map<number, { playerId: string; from: number; to: number }[]>();
+const soloMoves: SnapMove[] = [];
 for (let i = 1; i < weekNums.length; i++) {
   const prev = weekNums[i - 1];
   const cur = weekNums[i];
@@ -245,26 +330,44 @@ for (let i = 1; i < weekNums.length; i++) {
     for (const p of rosterOf(t.id, prev)) ownerPrev.set(p, t.id);
     for (const p of rosterOf(t.id, cur)) ownerCur.set(p, t.id);
   }
-  const crossMoves: { playerId: string; from: number; to: number }[] = [];
+  const cross: { playerId: string; from: number; to: number }[] = [];
   for (const [p, to] of ownerCur) {
     const from = ownerPrev.get(p);
-    if (from == null) moves.push({ week: cur, kind: "add", playerId: p, teamId: to });
-    else if (from !== to) crossMoves.push({ playerId: p, from, to });
+    if (from == null) soloMoves.push({ week: cur, kind: "add", playerId: p, teamId: to });
+    else if (from !== to) { cross.push({ playerId: p, from, to }); movedAt.set(`${p}:${from}:${to}`, cur); }
   }
   for (const [p, from] of ownerPrev) {
-    if (!ownerCur.has(p)) moves.push({ week: cur, kind: "drop", playerId: p, teamId: from });
+    if (!ownerCur.has(p)) soloMoves.push({ week: cur, kind: "drop", playerId: p, teamId: from });
   }
-  // A team->team move is a trade only when the same pair swapped in both
-  // directions this week; a one-way move is a waiver claim of a dropped guy.
-  const byPair = new Map<string, typeof crossMoves>();
-  for (const m of crossMoves) {
+  crossByWeek.set(cur, cross);
+}
+
+// A proposal executed iff every one of its player legs actually moved as
+// specified. Those legs are trades (even one-sided FAAB-for-player deals),
+// and the budget legs ride along.
+const executedLeg = new Set<string>(); // `${pid}:${from}:${to}`
+const faabMoves: SnapFaabMove[] = [];
+for (const prop of proposals) {
+  if (!prop.playerLegs.every((l) => movedAt.has(`${l.pid}:${l.from}:${l.to}`))) continue;
+  const week = Math.max(...prop.playerLegs.map((l) => movedAt.get(`${l.pid}:${l.from}:${l.to}`)!));
+  for (const l of prop.playerLegs) executedLeg.add(`${l.pid}:${l.from}:${l.to}`);
+  for (const f of prop.faabLegs) faabMoves.push({ week, fromTeamId: f.from, toTeamId: f.to });
+}
+
+const moves: SnapMove[] = [...soloMoves];
+for (const [cur, cross] of crossByWeek) {
+  // Reciprocal swaps between a pair are trades; so is any leg a trade
+  // proposal confirms (that catches player-for-FAAB, which is one-way).
+  const byPair = new Map<string, typeof cross>();
+  for (const m of cross) {
     const k = [m.from, m.to].sort((a, b) => a - b).join("-");
     (byPair.get(k) ?? byPair.set(k, []).get(k)!).push(m);
   }
   for (const group of byPair.values()) {
     const bidirectional = new Set(group.map((m) => `${m.from}>${m.to}`)).size >= 2;
     for (const m of group) {
-      if (bidirectional) moves.push({ week: cur, kind: "trade", playerId: m.playerId, teamId: m.to, fromTeamId: m.from });
+      const isTrade = bidirectional || executedLeg.has(`${m.playerId}:${m.from}:${m.to}`);
+      if (isTrade) moves.push({ week: cur, kind: "trade", playerId: m.playerId, teamId: m.to, fromTeamId: m.from });
       else {
         moves.push({ week: cur, kind: "drop", playerId: m.playerId, teamId: m.from });
         moves.push({ week: cur, kind: "add", playerId: m.playerId, teamId: m.to });
@@ -294,15 +397,17 @@ const snapshot: ShowSnapshot = {
   weeks,
   draft,
   moves,
+  faabMoves,
 };
 
 const out = join(here, "..", "src", "lib", "wrapped", "espn", "the-show-2026.json");
 writeFileSync(out, JSON.stringify(snapshot));
 console.log(`\nWrote ${out}`);
 const tradeLegs = moves.filter((m) => m.kind === "trade").length;
+const withAdp = draft.filter((p) => p.adp != null).length;
 console.log(
   `  teams ${teams.length} | players ${Object.keys(players).length} | scored wk1-${completedThroughWeek} ` +
-    `(rosters to wk${rosterThroughWeek}) | games ${schedule.length} | picks ${draft.length} | ` +
-    `moves ${moves.length} (adds ${moves.filter((m) => m.kind === "add").length}, drops ${moves.filter((m) => m.kind === "drop").length}, trade legs ${tradeLegs})`,
+    `(rosters to wk${rosterThroughWeek}) | games ${schedule.length} | picks ${draft.length} (adp ${withAdp}) | ` +
+    `moves ${moves.length} (adds ${moves.filter((m) => m.kind === "add").length}, drops ${moves.filter((m) => m.kind === "drop").length}, trade legs ${tradeLegs}, faab ${faabMoves.length})`,
 );
 console.log(`  starter slots: ${starterSlots.map((s) => `${s.label}x${s.count}`).join(" ")}`);

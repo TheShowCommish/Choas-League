@@ -27,6 +27,10 @@ export interface SnapTeam {
   abbrev: string;
   logo: string | null;
   manager: string;
+  /** League nickname for the owner -- the primary label everywhere. */
+  nickname: string;
+  /** Optional team icon the commissioner supplies later; null for now. */
+  iconUrl: string | null;
   color: string;
   secondary: string;
 }
@@ -38,6 +42,12 @@ export interface SnapEntry {
   slotId: number;
   started: boolean;
   points: number;
+  /**
+   * ESPN's projected points for the player that week (powers hero starts).
+   * Optional only so hand-built test fixtures can omit it; the pull script
+   * always sets it and the engine treats a missing value as 0.
+   */
+  proj?: number;
 }
 
 export interface SnapTeamWeek {
@@ -61,6 +71,14 @@ export interface SnapPick {
   roundPick: number;
   teamId: number;
   playerId: string;
+  /**
+   * ESPN average draft position -- the draft-day market read. Optional only
+   * for hand-built fixtures; the pull script always sets it (null when ESPN
+   * has no ADP, e.g. most D/ST), and the engine treats missing as null.
+   */
+  adp?: number | null;
+  /** ESPN preseason projected season points -- the draft-day expectation. */
+  projPoints?: number | null;
 }
 
 /** A starting slot in the lineup: its ESPN id, label, count and who fits. */
@@ -87,6 +105,13 @@ export interface SnapMove {
   fromTeamId?: number;
 }
 
+/** A FAAB-budget leg of a trade: `amount` of budget moved from -> to. */
+export interface SnapFaabMove {
+  week: number;
+  fromTeamId: number;
+  toTeamId: number;
+}
+
 export interface ShowSnapshot {
   pulledAt: string;
   league: {
@@ -108,4 +133,6 @@ export interface ShowSnapshot {
   draft: SnapPick[];
   /** Adds / drops / trades, reconstructed from week-to-week roster diffs. */
   moves: SnapMove[];
+  /** FAAB-for-player trade legs, recovered from ESPN trade proposals. */
+  faabMoves: SnapFaabMove[];
 }

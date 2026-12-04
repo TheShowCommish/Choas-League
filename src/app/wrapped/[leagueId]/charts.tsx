@@ -45,9 +45,17 @@ export interface BarSeries {
   id: number;
   name: string;
   abbrev: string;
+  nickname: string;
   manager: string;
   color: string;
   weekly: (number | null)[];
+}
+
+/** A single-week score flagged as a league high/low, to ring on the bars. */
+export interface OutlierMark {
+  teamId: number;
+  week: number;
+  kind: "high" | "low";
 }
 
 /**
@@ -60,13 +68,18 @@ export function RaceBars({
   series,
   weeks,
   accent,
+  outliers = [],
 }: {
   series: BarSeries[];
   weeks: number[];
   accent: string;
+  outliers?: OutlierMark[];
 }) {
   const { ref, step } = useStepOnView(weeks.length);
   const shown = Math.max(step, 0);
+
+  const outKind = new Map<string, "high" | "low">();
+  for (const o of outliers) outKind.set(`${o.teamId}:${o.week}`, o.kind);
 
   const cume = (s: BarSeries) =>
     s.weekly.slice(0, shown).reduce<number>((a, b) => a + (b ?? 0), 0);
@@ -85,7 +98,7 @@ export function RaceBars({
         {ordered.map((s) => {
           const total = cume(s);
           return (
-            <div className="racecol" key={s.id} title={`${s.name} — ${s.manager}`}>
+            <div className="racecol" key={s.id} title={`${s.name} — ${s.nickname}`}>
               <div className="racecol-total" style={{ color: accent }}>
                 {total > 0 ? Math.round(total) : ""}
               </div>
@@ -94,21 +107,113 @@ export function RaceBars({
                   const v = s.weekly[i] ?? 0;
                   const revealed = i < shown;
                   const h = revealed ? (v / maxTotal) * 100 : 0;
+                  const kind = outKind.get(`${s.id}:${w}`);
                   return (
                     <div
                       key={w}
-                      className="raceseg"
+                      className={`raceseg${kind && revealed ? ` is-out-${kind}` : ""}`}
                       style={{
                         height: `${h}%`,
                         background: s.color,
                         opacity: revealed ? 0.45 + 0.55 * (i / Math.max(1, weeks.length - 1)) : 0,
                       }}
-                      title={`Week ${w}: ${v.toFixed(1)}`}
+                      title={`Week ${w}: ${v.toFixed(1)}${kind ? (kind === "high" ? " — league-high outlier" : " — league-low outlier") : ""}`}
                     />
                   );
                 })}
               </div>
-              <div className="racecol-label">{s.abbrev}</div>
+              <div className="racecol-label">{s.nickname}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** ESPN headshot (or a position-tinted fallback for D/ST and misses). */
+export function Headshot({
+  playerId,
+  pos,
+  name,
+  size = 64,
+}: {
+  playerId: string;
+  pos: string | null;
+  name: string;
+  size?: number;
+}) {
+  const [failed, setFailed] = useState(false);
+  const isDst = playerId.startsWith("DST_") || pos === "DEF";
+  const url = isDst
+    ? null
+    : `https://a.espncdn.com/i/headshots/nfl/players/full/${encodeURIComponent(playerId)}.png`;
+  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  return (
+    <span
+      className={`headshot pos-${(pos ?? "na").toLowerCase()}`}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      {url && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      ) : (
+        <span className="headshot-fallback">{isDst ? pos : initials}</span>
+      )}
+    </span>
+  );
+}
+
+export interface RaceTeam {
+  id: number;
+  nickname: string;
+  color: string;
+  iconUrl: string | null;
+}
+export interface StandingWk {
+  week: number;
+  rows: { teamId: number; rank: number; wins: number; losses: number; ties: number; pointsFor: number }[];
+}
+
+/**
+ * The standings, animated through the season. Each team is a persistent row
+ * keyed by id; as the week steps forward the rows slide to their new rank, so
+ * you watch the table shuffle out in real time. Little round icons stand in
+ * for the team crests the commissioner will drop in later.
+ */
+export function StandingsRace({ standings, teams }: { standings: StandingWk[]; teams: RaceTeam[] }) {
+  const { ref, step } = useStepOnView(standings.length, 460);
+  const idx = Math.min(step, standings.length - 1);
+  const shown = standings[idx];
+  const teamById = new Map(teams.map((t) => [t.id, t]));
+  const ROW = 44;
+  const maxPf = Math.max(1, ...shown.rows.map((r) => r.pointsFor));
+
+  return (
+    <div className="standrace" ref={ref}>
+      <div className="racebars-head"><span>Through Week {shown.week}</span></div>
+      <div className="standrace-track" style={{ height: teams.length * ROW }}>
+        {shown.rows.map((r) => {
+          const t = teamById.get(r.teamId)!;
+          return (
+            <div
+              key={r.teamId}
+              className="standrow"
+              style={{ transform: `translateY(${(r.rank - 1) * ROW}px)`, ["--tc" as string]: t.color }}
+            >
+              <span className="standrank">{r.rank}</span>
+              <span className="standicon" style={{ ["--tc" as string]: t.color }}>
+                {t.iconUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={t.iconUrl} alt="" />
+                ) : (
+                  <span>{t.nickname.slice(0, 2).toUpperCase()}</span>
+                )}
+              </span>
+              <span className="standname">{t.nickname}</span>
+              <span className="standbar"><span style={{ width: `${(r.pointsFor / maxPf) * 100}%`, background: t.color }} /></span>
+              <span className="standrec">{r.wins}&ndash;{r.losses}{r.ties ? `-${r.ties}` : ""}</span>
             </div>
           );
         })}

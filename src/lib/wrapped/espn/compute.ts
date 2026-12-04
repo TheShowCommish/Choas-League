@@ -43,6 +43,104 @@ export interface WeekPerf {
   points: number;
   /** Started players that week, best first. */
   starters: Contributor[];
+  /** Who they played that week, and the result. */
+  opponentId: number | null;
+  opponentPoints: number;
+  result: "W" | "L" | "T" | "-";
+  /** Optimal-lineup points they left on the bench that week. */
+  benchLeft: number;
+}
+
+/** A started player who smashed a low projection -- a "hero start". */
+export interface HeroStart extends Contributor {
+  teamId: number;
+  week: number;
+  proj: number;
+  /** points - proj. */
+  over: number;
+}
+
+/** A manager's coaching line plus their single worst start of the year. */
+export interface CoachLine {
+  line: ManagerLine;
+  worstStart: Blunder | null;
+}
+
+/** One pick, graded on the draft-day market (ADP) AND full hindsight. */
+export interface DraftReportRow extends PlayerRef {
+  teamId: number;
+  overall: number;
+  round: number;
+  roundPick: number;
+  /** ESPN average draft position -- the draft-day market read. */
+  adp: number | null;
+  /** ESPN preseason projected season points -- the draft-day expectation. */
+  projPoints: number | null;
+  /** Points scored while started for the drafting team (hindsight). */
+  startedPoints: number;
+  gamesStarted: number;
+  /** orderRank - productionRank among all picks. Positive => beat the slot. */
+  valueScore: number;
+  productionRank: number;
+  /** adp - overall. Positive => got him later than the market expected. */
+  adpDelta: number | null;
+  /** Short hindsight grade: STEAL / SOLID / BUST / REACH ... */
+  grade: string;
+  verdict: string;
+}
+
+/** The margin story for one week across the whole league. */
+export interface MarginWeek {
+  week: number;
+  avgMargin: number;
+  maxMargin: number;
+  winnerTeamId: number;
+  loserTeamId: number;
+  winnerScore: number;
+  loserScore: number;
+}
+
+/** Where each team stood after a given week. */
+export interface StandingRow {
+  teamId: number;
+  rank: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+}
+export interface StandingsWeek {
+  week: number;
+  rows: StandingRow[];
+}
+
+/** A single-week score flagged as a league-wide high or low outlier. */
+export interface ScoreOutlier {
+  teamId: number;
+  week: number;
+  points: number;
+  kind: "high" | "low";
+}
+
+/** The full story behind the league's lowest single week. */
+export interface LowWeekDetail {
+  teamId: number;
+  week: number;
+  points: number;
+  opponentId: number | null;
+  opponentPoints: number;
+  result: "W" | "L" | "T" | "-";
+  benchLeft: number;
+  starters: Contributor[];
+  /** The team's best players all season, and what they managed THAT week. */
+  coreThatWeek: {
+    player: PlayerRef;
+    seasonStarted: number;
+    thisWeek: number;
+    started: boolean;
+  }[];
+  /** Starters who laid an egg -- bye, injury, or benched-in-spirit. */
+  goose: Contributor[];
 }
 
 export interface DraftValue extends PlayerRef {
@@ -81,6 +179,8 @@ export interface TradeSide {
   positionsGained: Pos[];
   /** Optimal-lineup swing since the trade: best-with minus best-without. */
   swing: number;
+  /** This side also took on FAAB budget as part of the deal. */
+  faabReceived: boolean;
 }
 
 export interface Trade {
@@ -115,10 +215,19 @@ export interface ManagerLine {
 
 export interface TeamWeekLine {
   week: number;
+  opponentId: number | null;
   pointsFor: number;
   pointsAgainst: number;
   margin: number;
   result: "W" | "L" | "T" | "-";
+}
+
+/** A player's points, week by week across the league season. */
+export interface MvpLine extends PlayerRef {
+  teamId: number;
+  points: number;
+  /** Per-league-week started points (null = didn't start that week). */
+  weekly: (number | null)[];
 }
 
 export interface TeamRecap {
@@ -132,7 +241,7 @@ export interface TeamRecap {
   weekly: TeamWeekLine[];
   bestWeek: WeekPerf | null;
   worstWeek: WeekPerf | null;
-  mvp: (PlayerRef & { points: number }) | null;
+  mvp: MvpLine | null;
   steal: DraftValue | null;
   bust: DraftValue | null;
   draftPickCount: number;
@@ -162,9 +271,13 @@ export interface LeagueRecap {
   scoreboard: ScoreSeries[];
   topWeek: WeekPerf | null;
   lowWeek: WeekPerf | null;
-  biggestBlowout: { winnerTeamId: number; loserTeamId: number; winnerScore: number; loserScore: number; margin: number; week: number } | null;
-  closestGame: { winnerTeamId: number; loserTeamId: number; winnerScore: number; loserScore: number; margin: number; week: number } | null;
-  mvp: (PlayerRef & { teamId: number; points: number }) | null;
+  /** Full story behind the lowest single week. */
+  lowWeekDetail: LowWeekDetail | null;
+  biggestBlowout: { winnerTeamId: number; loserTeamId: number; winnerScore: number; loserScore: number; margin: number; total: number; week: number } | null;
+  closestGame: { winnerTeamId: number; loserTeamId: number; winnerScore: number; loserScore: number; margin: number; total: number; week: number } | null;
+  /** Winning margin, week by week. */
+  marginByWeek: MarginWeek[];
+  mvp: MvpLine | null;
   steal: DraftValue | null;
   bust: DraftValue | null;
   bestWaiver: WaiverMove | null;
@@ -174,6 +287,16 @@ export interface LeagueRecap {
   bestManager: ManagerLine | null;
   worstManager: ManagerLine | null;
   biggestBlunder: Blunder | null;
+  /** Coaching leaderboard: every team, efficiency + worst start. */
+  coaching: CoachLine[];
+  /** Started players who smashed low projections, best first. */
+  heroStarts: HeroStart[];
+  /** Full draft report, graded on market + hindsight. */
+  draftReport: DraftReportRow[];
+  /** Cumulative standings after each week, for the animated race. */
+  standingsByWeek: StandingsWeek[];
+  /** Single-week high/low outlier scores to flag on the bars. */
+  scoreOutliers: ScoreOutlier[];
   scoringRanks: { teamId: number; pointsFor: number }[];
 }
 
@@ -199,12 +322,21 @@ class Index {
   tw = new Map<string, ShowSnapshot["weeks"][number]>();
   /** playerId -> week -> points (known whenever the player was rostered). */
   ptsByWeek = new Map<string, Map<number, number>>();
+  /** teamId:week -> opponent + result for that matchup. */
+  oppByWeek = new Map<string, { oppId: number | null; myPts: number; oppPts: number; result: "W" | "L" | "T" | "-" }>();
 
   constructor(snap: ShowSnapshot) {
     this.snap = snap;
     this.lastWeek = snap.league.completedThroughWeek;
     this.weeks = Array.from({ length: this.lastWeek }, (_, i) => i + 1);
     for (const t of snap.teams) this.teamById.set(t.id, t);
+    for (const g of snap.schedule) {
+      if (g.week > this.lastWeek || g.awayId == null) continue;
+      const hr: "W" | "L" | "T" = g.homePts > g.awayPts ? "W" : g.awayPts > g.homePts ? "L" : "T";
+      const ar: "W" | "L" | "T" = hr === "W" ? "L" : hr === "L" ? "W" : "T";
+      this.oppByWeek.set(`${g.homeId}:${g.week}`, { oppId: g.awayId, myPts: g.homePts, oppPts: g.awayPts, result: hr });
+      this.oppByWeek.set(`${g.awayId}:${g.week}`, { oppId: g.homeId, myPts: g.awayPts, oppPts: g.homePts, result: ar });
+    }
     for (const w of snap.weeks) {
       this.tw.set(`${w.teamId}:${w.week}`, w);
       for (const e of w.entries) {
@@ -311,8 +443,8 @@ function standings(ix: Index) {
     if (g.homePts > g.awayPts) { h.wins++; a.losses++; hr = "W"; ar = "L"; }
     else if (g.awayPts > g.homePts) { a.wins++; h.losses++; ar = "W"; hr = "L"; }
     else { h.ties++; a.ties++; }
-    weekly.get(g.homeId)!.push({ week: g.week, pointsFor: r2(g.homePts), pointsAgainst: r2(g.awayPts), margin: r2(g.homePts - g.awayPts), result: hr });
-    weekly.get(g.awayId)!.push({ week: g.week, pointsFor: r2(g.awayPts), pointsAgainst: r2(g.homePts), margin: r2(g.awayPts - g.homePts), result: ar });
+    weekly.get(g.homeId)!.push({ week: g.week, opponentId: g.awayId, pointsFor: r2(g.homePts), pointsAgainst: r2(g.awayPts), margin: r2(g.homePts - g.awayPts), result: hr });
+    weekly.get(g.awayId)!.push({ week: g.week, opponentId: g.homeId, pointsFor: r2(g.awayPts), pointsAgainst: r2(g.homePts), margin: r2(g.awayPts - g.homePts), result: ar });
   }
   for (const r of recs.values()) { r.pointsFor = r2(r.pointsFor); r.pointsAgainst = r2(r.pointsAgainst); }
   for (const list of weekly.values()) list.sort((x, y) => x.week - y.week);
@@ -324,12 +456,21 @@ function standings(ix: Index) {
 // ---------------------------------------------------------------------------
 
 function weekPerf(ix: Index, teamId: number, week: number): WeekPerf {
-  const entries = ix.entries(teamId, week).filter((e) => e.started);
-  const starters: Contributor[] = entries
+  const all = ix.entries(teamId, week);
+  const starters: Contributor[] = all
+    .filter((e) => e.started)
     .map((e) => ({ ...ix.player(e.playerId), points: r2(e.points), slot: slotLabel(ix, e.slotId) }))
     .sort((a, b) => b.points - a.points);
   const points = r2(starters.reduce((s, c) => s + c.points, 0));
-  return { teamId, week, points, starters };
+  const optimal = optimalTotal(all.map((e) => ({ pos: ix.posOf(e.playerId), points: e.points })), ix.snap.starterSlots);
+  const opp = ix.oppByWeek.get(`${teamId}:${week}`);
+  return {
+    teamId, week, points, starters,
+    opponentId: opp?.oppId ?? null,
+    opponentPoints: opp ? r2(opp.oppPts) : 0,
+    result: opp?.result ?? "-",
+    benchLeft: r2(Math.max(0, optimal - points)),
+  };
 }
 
 function slotLabel(ix: Index, slotId: number): string {
@@ -477,7 +618,10 @@ export function trades(ix: Index): Trade[] {
         sinceSeasonPoints: r1(scoringWeeks.reduce((s, w) => s + ix.pointsOf(id, w), 0)),
       }));
       const positionsGained = [...new Set(receivedRefs.map((r) => r.pos))];
-      return { teamId, received: receivedRefs, positionsGained, swing: r1(swing) };
+      const faabReceived = ix.snap.faabMoves.some(
+        (f) => f.toTeamId === teamId && teamIds.includes(f.fromTeamId),
+      );
+      return { teamId, received: receivedRefs, positionsGained, swing: r1(swing), faabReceived };
     });
 
     const sorted = [...sides].sort((a, b) => b.swing - a.swing);
@@ -581,15 +725,212 @@ function teamHeadline(ix: Index, t: TeamRecap): string {
 
 function teamRoast(ix: Index, t: TeamRecap): string {
   const s = t.team.id;
-  const mgr = t.team.manager;
+  const mgr = t.team.nickname;
+  const teamCount = ix.snap.teams.length;
   const lines: string[] = [];
   if (t.management.leftOnBench > 60) lines.push(`${mgr} left ${r1(t.management.leftOnBench)} points stapled to the bench — a whole extra player's season, wasted.`);
   if (t.blunder && t.blunder.gap > 12) lines.push(`Week ${t.blunder.week}: started ${t.blunder.started.name} (${t.blunder.started.points}) over ${t.blunder.benched.name} (${t.blunder.benched.points}). Bold. Wrong, but bold.`);
   if (t.bust) lines.push(`Spent pick ${t.bust.overall} on ${t.bust.name} and got ${t.bust.startedPoints} startable points for the trouble.`);
   if (t.worstPickup && t.worstPickup.regret > 10 && t.worstPickup.dropped) lines.push(`Dropped ${t.worstPickup.dropped.name} to grab ${t.worstPickup.name}. ${t.worstPickup.dropped.name} would've helped more. Oops.`);
-  if (t.losses > t.wins && t.pointsRank <= 4) lines.push(`Top-${t.pointsRank} in scoring and still losing — a special kind of unlucky, or a special kind of scheduling karma.`);
-  if (!lines.length) lines.push(`${mgr} ran a tidy ship this year. Suspiciously tidy. We're watching.`);
+  if (t.losses > t.wins && t.pointsRank <= 4) lines.push(`Top-${t.pointsRank} in scoring and still under .500 — a special kind of unlucky, or a special kind of scheduling karma.`);
+  if (t.wins > t.losses && t.pointsRank > Math.ceil(teamCount / 2)) lines.push(`A winning record on #${t.pointsRank} scoring. ${mgr} is winning the weeks that matter and daring you to call it luck.`);
+
+  // Always have a pointed, fact-driven close -- never a limp "tidy ship".
+  if (t.pointsRank === 1) lines.push(`Led the whole league in scoring (${r1(t.pointsFor)}). ${mgr} wasn't quiet about it, and frankly, shouldn't have been.`);
+  else if (t.pointsRank === teamCount) lines.push(`Dead last in scoring (${r1(t.pointsFor)}). ${mgr}, the offense never showed up — and the bench wasn't hiding the answer.`);
+  else if (t.management.efficiency >= 0.92) lines.push(`${(t.management.efficiency * 100).toFixed(0)}% lineup efficiency — ${mgr} set a nearly perfect card all year. The roster, not the coach, is the excuse.`);
+  else lines.push(`${mgr}: ${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}, #${t.pointsRank} in scoring, ${r1(t.management.leftOnBench)} points left on the bench. The receipts are below.`);
+
   return pick(lines, s);
+}
+
+// ---------------------------------------------------------------------------
+// Hero starts, margins, standings race, outliers, low-week story, draft report.
+// ---------------------------------------------------------------------------
+
+/** Points a player scored while started for anyone, week by week. */
+function playerWeeklyStarted(ix: Index, playerId: string): (number | null)[] {
+  return ix.weeks.map((w) => {
+    for (const t of ix.snap.teams) {
+      const e = ix.entries(t.id, w).find((x) => x.playerId === playerId && x.started);
+      if (e) return r2(e.points);
+    }
+    return null;
+  });
+}
+
+/** Started players who blew past a low projection. Friendly "nobody saw it". */
+function heroStarts(ix: Index): HeroStart[] {
+  const out: HeroStart[] = [];
+  for (const t of ix.snap.teams) for (const w of ix.weeks) {
+    for (const e of ix.entries(t.id, w)) {
+      if (!e.started) continue;
+      const pos = ix.posOf(e.playerId);
+      if (pos === "DEF" || pos === "K") continue; // skill-position heroes read best
+      const proj = e.proj ?? 0;
+      const over = e.points - proj;
+      if (proj > 0 && proj <= 9 && e.points >= 15 && over >= 8) {
+        out.push({
+          ...ix.player(e.playerId),
+          points: r2(e.points), slot: slotLabel(ix, e.slotId),
+          teamId: t.id, week: w, proj: r2(proj), over: r2(over),
+        });
+      }
+    }
+  }
+  return out.sort((a, b) => b.over - a.over);
+}
+
+/** Winning margin, week by week, with that week's biggest beatdown. */
+function marginByWeek(ix: Index): MarginWeek[] {
+  const out: MarginWeek[] = [];
+  for (const w of ix.weeks) {
+    const games = ix.snap.schedule.filter(
+      (g) => g.week === w && g.awayId != null && g.homePts !== g.awayPts,
+    );
+    if (!games.length) continue;
+    let sum = 0;
+    let best: MarginWeek | null = null;
+    for (const g of games) {
+      const m = Math.abs(g.homePts - g.awayPts);
+      sum += m;
+      const homeWon = g.homePts > g.awayPts;
+      const row: MarginWeek = {
+        week: w, avgMargin: 0, maxMargin: r2(m),
+        winnerTeamId: homeWon ? g.homeId : g.awayId!,
+        loserTeamId: homeWon ? g.awayId! : g.homeId,
+        winnerScore: r2(Math.max(g.homePts, g.awayPts)),
+        loserScore: r2(Math.min(g.homePts, g.awayPts)),
+      };
+      if (!best || m > best.maxMargin) best = row;
+    }
+    best!.avgMargin = r2(sum / games.length);
+    out.push(best!);
+  }
+  return out;
+}
+
+/** Cumulative standings after each week, for the animated race. */
+function standingsByWeek(ix: Index): StandingsWeek[] {
+  const cum = new Map<number, { wins: number; losses: number; ties: number; pf: number }>();
+  for (const t of ix.snap.teams) cum.set(t.id, { wins: 0, losses: 0, ties: 0, pf: 0 });
+  const out: StandingsWeek[] = [];
+  for (const w of ix.weeks) {
+    for (const g of ix.snap.schedule) {
+      if (g.week !== w || g.awayId == null) continue;
+      const h = cum.get(g.homeId)!;
+      const a = cum.get(g.awayId)!;
+      h.pf += g.homePts; a.pf += g.awayPts;
+      if (g.homePts > g.awayPts) { h.wins++; a.losses++; }
+      else if (g.awayPts > g.homePts) { a.wins++; h.losses++; }
+      else { h.ties++; a.ties++; }
+    }
+    const rows = [...ix.snap.teams]
+      .map((t) => ({ teamId: t.id, ...cum.get(t.id)! }))
+      .sort((x, y) => y.wins - x.wins || y.pf - x.pf)
+      .map((r, i): StandingRow => ({
+        teamId: r.teamId, rank: i + 1,
+        wins: r.wins, losses: r.losses, ties: r.ties, pointsFor: r2(r.pf),
+      }));
+    out.push({ week: w, rows });
+  }
+  return out;
+}
+
+/** Flag single-week scores that sit well above or below the league pack. */
+function scoreOutliers(perfs: WeekPerf[]): ScoreOutlier[] {
+  const vals = perfs.map((p) => p.points);
+  if (vals.length < 6) return [];
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const std = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+  if (std <= 0) return [];
+  const out: ScoreOutlier[] = [];
+  for (const p of perfs) {
+    if (p.points >= mean + 1.4 * std) out.push({ teamId: p.teamId, week: p.week, points: p.points, kind: "high" });
+    else if (p.points <= mean - 1.4 * std) out.push({ teamId: p.teamId, week: p.week, points: p.points, kind: "low" });
+  }
+  return out;
+}
+
+/** The full autopsy of the league's lowest single week. */
+function lowWeekDetail(ix: Index, perf: WeekPerf): LowWeekDetail {
+  const { teamId, week } = perf;
+  const totals = new Map<string, number>();
+  for (const w of ix.weeks) for (const e of ix.entries(teamId, w)) {
+    if (e.started) totals.set(e.playerId, (totals.get(e.playerId) ?? 0) + e.points);
+  }
+  const thisWeekEntries = ix.entries(teamId, week);
+  const coreThatWeek = [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([id, seasonStarted]) => {
+      const e = thisWeekEntries.find((x) => x.playerId === id);
+      return {
+        player: ix.player(id),
+        seasonStarted: r1(seasonStarted),
+        thisWeek: r2(ix.pointsOf(id, week)),
+        started: !!e?.started,
+      };
+    });
+  const goose = perf.starters.filter((s) => s.points <= 3 && s.pos !== "K" && s.pos !== "DEF");
+  return {
+    teamId, week, points: perf.points,
+    opponentId: perf.opponentId, opponentPoints: perf.opponentPoints, result: perf.result,
+    benchLeft: perf.benchLeft, starters: perf.starters, coreThatWeek, goose,
+  };
+}
+
+/** One pick's hindsight grade, balancing the draft-day market vs production. */
+function gradePick(
+  p: PlayerRef,
+  startedPoints: number,
+  gamesStarted: number,
+  valueScore: number,
+  round: number,
+  adpDelta: number | null,
+): { grade: string; verdict: string } {
+  const market =
+    adpDelta == null ? "" :
+    adpDelta >= 18 ? ` ESPN's board had him ~${Math.round(adpDelta)} picks earlier — a steal on draft day too.` :
+    adpDelta <= -18 ? ` Reached ~${Math.round(-adpDelta)} picks ahead of the room.` : "";
+  const prod = gamesStarted > 0 ? `${startedPoints} pts over ${gamesStarted} start${gamesStarted === 1 ? "" : "s"}` : "never cracked the lineup";
+
+  let grade: string;
+  if (valueScore >= 55) grade = "STEAL";
+  else if (valueScore >= 18) grade = "GOOD";
+  else if (round <= 9 && (valueScore <= -55 || gamesStarted <= 1)) grade = "BUST";
+  else if (valueScore <= -18) grade = "MEH";
+  else grade = "FINE";
+
+  const verdict =
+    grade === "STEAL" ? `Outkicked the slot hard — ${prod}.${market}` :
+    grade === "GOOD" ? `Paid off his pick — ${prod}.${market}` :
+    grade === "BUST" ? `A premium pick that ${gamesStarted <= 1 ? "barely saw the field" : `only gave ${prod}`}.${market}` :
+    grade === "MEH" ? `Underwhelmed the slot — ${prod}.${market}` :
+    `About what the pick should return — ${prod}.${market}`;
+  return { grade, verdict };
+}
+
+/** Full draft board, each pick graded on market (ADP) and hindsight. */
+function draftReport(ix: Index, values: DraftValue[]): DraftReportRow[] {
+  const byOverall = new Map(values.map((v) => [v.overall, v]));
+  return ix.snap.draft
+    .map((p): DraftReportRow => {
+      const v = byOverall.get(p.overall);
+      const pr = ix.player(p.playerId);
+      const startedPoints = v?.startedPoints ?? 0;
+      const gamesStarted = v?.gamesStarted ?? 0;
+      const valueScore = v?.valueScore ?? 0;
+      const productionRank = v?.productionRank ?? 0;
+      const adpDelta = p.adp != null ? r1(p.adp - p.overall) : null;
+      const { grade, verdict } = gradePick(pr, startedPoints, gamesStarted, valueScore, p.round, adpDelta);
+      return {
+        ...pr, teamId: p.teamId, overall: p.overall, round: p.round, roundPick: p.roundPick,
+        adp: p.adp ?? null, projPoints: p.projPoints ?? null, startedPoints, gamesStarted, valueScore, productionRank,
+        adpDelta, grade, verdict,
+      };
+    })
+    .sort((a, b) => a.overall - b.overall);
 }
 
 // ---------------------------------------------------------------------------
@@ -641,7 +982,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
       for (const w of ix.weeks) for (const e of ix.entries(team.id, w)) if (e.started) totals.set(e.playerId, (totals.get(e.playerId) ?? 0) + e.points);
       let bestId: string | null = null, best = -Infinity;
       for (const [id, pts] of totals) if (pts > best) { best = pts; bestId = id; }
-      if (bestId) mvp = { ...ix.player(bestId), points: r1(best) };
+      if (bestId) mvp = { ...ix.player(bestId), teamId: team.id, points: r1(best), weekly: playerWeeklyStarted(ix, bestId) };
     }
 
     const partial: TeamRecap = {
@@ -690,6 +1031,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
       winnerScore: r2(Math.max(g.homePts, g.awayPts)),
       loserScore: r2(Math.min(g.homePts, g.awayPts)),
       margin: r2(Math.abs(g.homePts - g.awayPts)),
+      total: r2(g.homePts + g.awayPts),
       week: g.week,
     };
     if (!biggestBlowout || line.margin > biggestBlowout.margin) biggestBlowout = line;
@@ -708,7 +1050,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     }
     let bestId: string | null = null, best = -Infinity, bestTeam = 0;
     for (const [id, v] of totals) if (v.pts > best) { best = v.pts; bestId = id; bestTeam = v.teamId; }
-    if (bestId) mvp = { ...ix.player(bestId), teamId: bestTeam, points: r1(best) };
+    if (bestId) mvp = { ...ix.player(bestId), teamId: bestTeam, points: r1(best), weekly: playerWeeklyStarted(ix, bestId) };
   }
 
   const bestWaiver = allWaivers.length ? allWaivers[0] : null;
@@ -721,6 +1063,18 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
   const blunders = [...managers.values()].map((m) => m.worstBlunder).filter((b): b is Blunder => !!b);
   const biggestBlunder = blunders.length ? blunders.reduce((b, x) => (x.gap > b.gap ? x : b)) : null;
 
+  // Coaching leaderboard: efficiency + each team's single worst start.
+  const coaching: CoachLine[] = [...managers.values()]
+    .map((m) => ({ line: m.line, worstStart: m.worstBlunder }))
+    .sort((a, b) => b.line.efficiency - a.line.efficiency);
+
+  const heroes = heroStarts(ix).slice(0, 6);
+  const report = draftReport(ix, values);
+  const margins = marginByWeek(ix);
+  const race = standingsByWeek(ix);
+  const outliers = scoreOutliers(allWeekPerf);
+  const lowDetail = lowWeek ? lowWeekDetail(ix, lowWeek) : null;
+
   const league: LeagueRecap = {
     name: snap.league.name,
     season: snap.league.season,
@@ -729,7 +1083,9 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     totalPoints: r1([...recs.values()].reduce((s, r) => s + r.pointsFor, 0)),
     scoreboard,
     topWeek, lowWeek,
+    lowWeekDetail: lowDetail,
     biggestBlowout, closestGame,
+    marginByWeek: margins,
     mvp,
     steal: skillOnly(values)[0] ?? null,
     bust: biggestBust(values),
@@ -738,6 +1094,11 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     trades: allTrades,
     headlineTrade,
     bestManager, worstManager, biggestBlunder,
+    coaching,
+    heroStarts: heroes,
+    draftReport: report,
+    standingsByWeek: race,
+    scoreOutliers: outliers,
     scoringRanks: [...snap.teams].map((t) => ({ teamId: t.id, pointsFor: recs.get(t.id)!.pointsFor })).sort((a, b) => b.pointsFor - a.pointsFor),
   };
 

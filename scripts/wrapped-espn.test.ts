@@ -42,8 +42,8 @@ function blank(): ShowSnapshot {
     league: { espnId: 1, name: "Test", season: 2026, regularSeasonWeeks: 2, completedThroughWeek: 2, rosterThroughWeek: 2 },
     starterSlots: SLOTS,
     teams: [
-      { id: 1, name: "Alpha", abbrev: "ALP", logo: null, manager: "Ana", color: "#f00", secondary: "#900" },
-      { id: 2, name: "Bravo", abbrev: "BRV", logo: null, manager: "Bo", color: "#00f", secondary: "#009" },
+      { id: 1, name: "Alpha", abbrev: "ALP", logo: null, manager: "Ana", nickname: "Ana", iconUrl: null, color: "#f00", secondary: "#900" },
+      { id: 2, name: "Bravo", abbrev: "BRV", logo: null, manager: "Bo", nickname: "Bo", iconUrl: null, color: "#00f", secondary: "#009" },
     ],
     players: {},
     schedule: [
@@ -53,6 +53,7 @@ function blank(): ShowSnapshot {
     weeks: [],
     draft: [],
     moves: [],
+    faabMoves: [],
   };
 }
 

@@ -1,4 +1,5 @@
 import type { PlayerRef } from "@/lib/wrapped/espn/compute";
+import { Headshot } from "./charts";
 
 /**
  * Presentational pieces of the recap, shared by the league and team
@@ -70,27 +71,74 @@ export function PosChip({ position }: { position: string | null }) {
   return <span className={`player-pos pos-${(position ?? "NA").toLowerCase()}`}>{position ?? "—"}</span>;
 }
 
-/** One player row: position badge, name + NFL team, trailing value. */
+/** One player row: position badge (or headshot), name + NFL team, value. */
 export function PlayerLine({
   player,
   trailing,
   sub,
+  face = false,
 }: {
   player: PlayerRef;
   trailing?: React.ReactNode;
   sub?: React.ReactNode;
+  /** Show the player's headshot instead of just the position chip. */
+  face?: boolean;
 }) {
   return (
     <div className="player-line">
-      <PosChip position={player.pos} />
+      {face ? (
+        <Headshot playerId={player.playerId} pos={player.pos} name={player.name} size={44} />
+      ) : (
+        <PosChip position={player.pos} />
+      )}
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold leading-tight">{player.name}</div>
         <div className="text-xs" style={{ color: "var(--scene-dim)" }}>
+          {face ? (
+            <>
+              <span className={`pill-pos pos-${(player.pos ?? "na").toLowerCase()}`}>{player.pos}</span>{" "}
+            </>
+          ) : null}
           {player.proTeam ?? "FA"}
           {sub ? <> · {sub}</> : null}
         </div>
       </div>
       {trailing != null && <div className="pts text-right">{trailing}</div>}
+    </div>
+  );
+}
+
+/** A compact weekly bar sparkline (MVP weekly performances, etc.). */
+export function WeekSpark({
+  weekly,
+  weeks,
+  color,
+}: {
+  weekly: (number | null)[];
+  weeks: number[];
+  color: string;
+}) {
+  const max = Math.max(1, ...weekly.map((v) => v ?? 0));
+  return (
+    <div className="spark" aria-hidden="true">
+      {weeks.map((w, i) => {
+        const v = weekly[i] ?? null;
+        const h = v == null ? 0 : (v / max) * 100;
+        return (
+          <div className="spark-col" key={w} title={`Week ${w}: ${v == null ? "—" : v.toFixed(1)}`}>
+            <span className="spark-val">{v == null ? "" : Math.round(v)}</span>
+            <span
+              className="spark-bar"
+              style={{
+                height: `${h}%`,
+                background: v == null ? "rgba(255,255,255,0.12)" : color,
+                ["--sd" as string]: `${i * 55}ms`,
+              }}
+            />
+            <span className="spark-wk">{w}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
