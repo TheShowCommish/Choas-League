@@ -13,6 +13,7 @@ import { STAT_BY_KEY } from "@/lib/stats/catalog";
 import type { NflPlayer, ScoreBreakdownEntry } from "@/lib/types";
 import { positionLabel } from "@/lib/roster-slots";
 import { WatchToggle } from "../watch-toggle";
+import { PlayerWeeklyChart } from "../weekly-chart";
 
 interface WeekRow {
   week: number;
@@ -197,6 +198,27 @@ export default async function PlayerPage({
     }
   }
 
+  // Data for the weekly graph: points by week, the raw stat line by week,
+  // and the stats he actually recorded (for the metric picker), labelled
+  // and ordered the way the stat table below is.
+  const chartWeeks = weeks.map((w) => ({
+    week: w.week,
+    value: Number(w.points),
+  }));
+  const chartStatRows = [...rawByWeek.entries()].map(([week, stats]) => ({
+    week,
+    stats,
+  }));
+  // Real box-score stats only -- carries, targets, yards, TDs. The milestone
+  // bonuses (flag-type: "100+ Rushing Yards") are league scoring quirks, not
+  // things worth a trend line, so they stay out of the picker.
+  const chartStatOptions = [...seasonTotals.entries()]
+    .filter(
+      ([key, value]) => value !== 0 && STAT_BY_KEY[key]?.valueType !== "flag",
+    )
+    .map(([key]) => ({ key, label: STAT_BY_KEY[key]?.label ?? key }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
   return (
     <div className="space-y-5">
       <header>
@@ -343,24 +365,33 @@ export default async function PlayerPage({
             </section>
           )}
 
-          <section>
-            <h2 className="h2 mb-2">Week by week</h2>
-            {weeks.length === 0 ? (
+          <section className="space-y-3">
+            <h2 className="h2">Week by week</h2>
+            {weeks.length === 0 && chartStatRows.length === 0 ? (
               <p className="card muted">
                 {isLeagueSeason
                   ? "No scored games yet this season."
                   : `No scored games for ${season}.`}
               </p>
             ) : (
-              <div className="space-y-2">
-                {weeks.map((w) => (
-                  <WeekCard
-                    key={w.week}
-                    week={w}
-                    rawStats={rawByWeek.get(w.week) ?? {}}
-                  />
-                ))}
-              </div>
+              <>
+                <PlayerWeeklyChart
+                  weeks={chartWeeks}
+                  statRows={chartStatRows}
+                  statOptions={chartStatOptions}
+                />
+                {weeks.length > 0 && (
+                  <div className="space-y-2">
+                    {weeks.map((w) => (
+                      <WeekCard
+                        key={w.week}
+                        week={w}
+                        rawStats={rawByWeek.get(w.week) ?? {}}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </section>
         </div>

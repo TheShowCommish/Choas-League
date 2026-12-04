@@ -7,8 +7,10 @@ import {
   parsePlayerParam,
   type ComparePlayer,
 } from "@/lib/compare";
+import { STAT_BY_KEY } from "@/lib/stats/catalog";
 import { Headshot } from "../players/player-bits";
 import { ComparePicker, type PickerPlayer } from "./compare-picker";
+import { CompareChart, type CompareSeries } from "./compare-chart";
 
 /** How many pool matches the picker offers for a search. */
 const RESULT_LIMIT = 12;
@@ -25,6 +27,12 @@ interface ScoreRow {
   player_id: string;
   week: number;
   points: number;
+}
+
+interface RawStatRow {
+  player_id: string;
+  week: number;
+  stats: Record<string, number>;
 }
 
 export default async function ComparePage({
@@ -47,8 +55,12 @@ export default async function ComparePage({
   // each; the per-player projection RPC is the player page's sibling read,
   // so each number lines up with that page. Everything is scoped to this
   // league-season, like the Players tab.
-  const [{ data: playerRows }, { data: scoreRows }, { data: poolMatches }] =
-    await Promise.all([
+  const [
+    { data: playerRows },
+    { data: scoreRows },
+    { data: rawStatRows },
+    { data: poolMatches },
+  ] = await Promise.all([
       ids.length
         ? supabase
             .from("nfl_players")
@@ -63,6 +75,15 @@ export default async function ComparePage({
             .eq("season", league.season)
             .in("player_id", ids)
         : Promise.resolve({ data: [] as ScoreRow[] }),
+      // Raw stat lines by week, so the trend graph can plot attempts,
+      // targets, yards and the rest -- not only fantasy points.
+      ids.length
+        ? supabase
+            .from("player_game_stats")
+            .select("player_id, week, stats")
+            .eq("season", league.season)
+            .in("player_id", ids)
+        : Promise.resolve({ data: [] as RawStatRow[] }),
       // The picker's search over the pool: availability 'all' because a
       // compare is research, not a pickup -- you compare rostered players too.
       search
@@ -148,6 +169,45 @@ export default async function ComparePage({
     });
 
   const rows = buildCompareRows(players);
+
+  // Weekly series for the trend graph: points (already loaded) and the raw
+  // stat line, per player, in the order the ids were given.
+  const rawByPlayer = new Map<string, RawStatRow[]>();
+  for (const r of (rawStatRows ?? []) as RawStatRow[]) {
+    const list = rawByPlayer.get(r.player_id) ?? [];
+    list.push(r);
+    rawByPlayer.set(r.player_id, list);
+  }
+  const compareSeries: CompareSeries[] = players.map((p) => ({
+    id: p.id,
+    name: p.name,
+    weeks: (scoresByPlayer.get(p.id) ?? []).map((r) => ({
+      week: r.week,
+      points: Number(r.points),
+    })),
+    statRows: (rawByPlayer.get(p.id) ?? []).map((r) => ({
+      week: r.week,
+      stats: r.stats,
+    })),
+  }));
+  const statTotals = new Map<string, number>();
+  for (const list of rawByPlayer.values()) {
+    for (const r of list) {
+      for (const [key, value] of Object.entries(r.stats)) {
+        if (typeof value === "number") {
+          statTotals.set(key, (statTotals.get(key) ?? 0) + value);
+        }
+      }
+    }
+  }
+  // Real box-score stats only; the milestone bonuses (flag-type) are not
+  // worth a trend line.
+  const compareStatOptions = [...statTotals.entries()]
+    .filter(
+      ([key, value]) => value !== 0 && STAT_BY_KEY[key]?.valueType !== "flag",
+    )
+    .map(([key]) => ({ key, label: STAT_BY_KEY[key]?.label ?? key }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   const selected: PickerPlayer[] = players.map((p) => ({
     id: p.id,
@@ -313,6 +373,11 @@ export default async function ComparePage({
               </tbody>
             </table>
           </div>
+
+          <CompareChart
+            players={compareSeries}
+            statOptions={compareStatOptions}
+          />
         </>
       )}
     </div>
