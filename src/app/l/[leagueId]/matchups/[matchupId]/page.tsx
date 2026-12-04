@@ -60,7 +60,8 @@ export default async function MatchupPage({
 }) {
   const { leagueId, matchupId } = await params;
   const { week: weekParam } = await searchParams;
-  const { league, teams, rosterSlots } = await getLeagueContext(leagueId);
+  const { league, teams, myTeam, rosterSlots } =
+    await getLeagueContext(leagueId);
   const supabase = await createClient();
 
   const { data } = await supabase
@@ -249,6 +250,14 @@ export default async function MatchupPage({
   const backWeek = view === "total" ? matchup.week : view;
   const matchupHref = `/l/${leagueId}/matchups/${matchup.id}`;
 
+  // When this is my own game and the week can still be set, offer a direct
+  // jump to my lineup for it -- the editor lives on My Team, and a locked
+  // past week has nothing to change.
+  const mineSide =
+    myTeam != null && (home.id === myTeam.id || away?.id === myTeam.id);
+  const editWeek = view === "total" ? matchup.week : view;
+  const canEditLineup = mineSide && editWeek >= league.current_week;
+
   // A single-week matchup keeps its "WK 15". A multi-week one says
   // which view the header's scores belong to; the badge under it carries
   // the span, or the picked week's place in it.
@@ -262,12 +271,23 @@ export default async function MatchupPage({
 
   return (
     <div className="space-y-4">
-      <Link
-        href={`/l/${leagueId}/matchups?week=${backWeek}`}
-        className="muted text-sm"
-      >
-        &larr; Week {backWeek}
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href={`/l/${leagueId}/matchups?week=${backWeek}`}
+          className="muted text-sm"
+        >
+          &larr; Week {backWeek}
+        </Link>
+        {canEditLineup && (
+          <Link
+            href={`/l/${leagueId}/my-team?week=${editWeek}`}
+            className="btn btn-sm btn-primary shrink-0"
+          >
+            Set your lineup
+            {editWeek > league.current_week ? ` · wk ${editWeek}` : ""} &rarr;
+          </Link>
+        )}
+      </div>
 
       {/*
         Each manager gets their own half of the scoreboard, in their own

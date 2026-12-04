@@ -240,7 +240,7 @@ export default async function TradesPage({
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="h1">Trades</h1>
+        <h1 className="h1">Trade Center</h1>
         <p className="muted">
           Nothing moves until the other manager accepts. Every completed trade
           lands in the transaction log.

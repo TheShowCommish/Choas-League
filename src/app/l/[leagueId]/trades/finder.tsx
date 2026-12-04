@@ -4,13 +4,24 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Team } from "@/lib/types";
 import { findTrades, type ValuedPlayer } from "@/lib/trade-finder";
+import {
+  NEED_POSITIONS,
+  needsSummary,
+  teamPositionNeeds,
+} from "@/lib/roster-needs";
 import { proposeTrade, setTradingBlock } from "./actions";
 
 /**
  * The trade finder.
  *
- * Pick who you would part with, say how even you want the deal, and it
- * searches every other roster for a package worth about the same.
+ * It opens with what the rest of the league has put on the block, so a
+ * deal can start from "I want him" rather than a blank roster: tap a
+ * listed player and the finder targets his team and narrows to packages
+ * that bring him back. Otherwise, pick who you would part with, say how
+ * even you want the deal, and it searches every other roster for a
+ * package worth about the same. Position filters cut the search to the
+ * spot you are shopping for or shopping from, and a one-line read of
+ * each side's needs says where a trade is likely to click.
  *
  * The value model is weak on purpose and the page says so: a player's
  * own average so far, times the weeks left. It knows nothing about
@@ -35,32 +46,67 @@ export function TradeFinder({
   const [giving, setGiving] = useState<string[]>([]);
   const [tolerance, setTolerance] = useState(0.15);
   const [maxIncoming, setMaxIncoming] = useState(2);
-  const [blockOnly, setBlockOnly] = useState(false);
   const [partner, setPartner] = useState<string>(initialPartner ?? "");
+  // The two position filters: what you want back, what you'll give.
+  const [wantPos, setWantPos] = useState<string>("");
+  const [givePos, setGivePos] = useState<string>("");
+  // A specific player tapped off the block: narrows the hunt to him.
+  const [target, setTarget] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   // No useMemo anywhere in here: the React Compiler memoizes these
   // itself, and hand-written memos on derived arrays defeat it.
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
+  const matchPos = (p: ValuedPlayer, pos: string) =>
+    pos === "" || (p.position ?? "").toUpperCase().startsWith(pos);
+
+  // What the rest of the league has listed, best first. The owner's name
+  // rides along so the strip reads without a second lookup.
+  const block = values
+    .filter((v) => v.onBlock && v.ownerTeamId !== myTeam.id)
+    .sort((a, b) => b.value - a.value);
+
+  const targeted = target ? values.find((v) => v.playerId === target) : null;
 
   const myPlayers = values
     .filter((v) => v.ownerTeamId === myTeam.id)
     .sort((a, b) => b.value - a.value);
+  const givePool = myPlayers.filter((p) => matchPos(p, givePos));
 
   const give = myPlayers.filter((p) => giving.includes(p.playerId));
 
+  // A tapped target pins the partner to his team; otherwise the dropdown
+  // rules. The want-position filter trims the incoming pool.
+  const effectivePartner = targeted ? targeted.ownerTeamId : partner;
   const candidates = values.filter(
     (v) =>
       v.ownerTeamId !== myTeam.id &&
-      (partner === "" || v.ownerTeamId === partner),
+      (effectivePartner === "" || v.ownerTeamId === effectivePartner) &&
+      matchPos(v, wantPos),
   );
 
-  const suggestions = findTrades(give, candidates, {
-    tolerance,
-    maxIncoming,
-    blockOnly,
-  });
+  let suggestions = findTrades(give, candidates, { tolerance, maxIncoming });
+  // When a player is targeted, keep only packages that actually bring him.
+  if (target) {
+    suggestions = suggestions.filter((s) =>
+      s.receive.some((p) => p.playerId === target),
+    );
+  }
+
+  // Needs read: my team always, and whoever is on the other side.
+  const teamCount = teams.length;
+  const myNeeds = needsSummary(
+    teamPositionNeeds(myTeam.id, values, teamCount),
+  );
+  const partnerNeeds =
+    effectivePartner !== ""
+      ? needsSummary(teamPositionNeeds(effectivePartner, values, teamCount))
+      : null;
+
+  function clearTarget() {
+    setTarget(null);
+  }
 
   function propose(receive: ValuedPlayer[], toTeamId: string) {
     setMessage(null);
@@ -82,45 +128,47 @@ export function TradeFinder({
 
   return (
     <div className="space-y-4">
-      <section className="card space-y-4">
-        <div>
-          <h2 className="h2">What would you give up?</h2>
-          <p className="muted text-sm">
-            Pick one or more of your own players.
-          </p>
+      {/* The league-wide block, front and centre: start from who you want. */}
+      <section className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="h2">On the block around the league</h2>
+          {target && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={clearTarget}
+            >
+              Clear target
+            </button>
+          )}
         </div>
-
-        {myPlayers.length === 0 ? (
-          <p className="muted text-sm">Your roster is empty.</p>
+        {block.length === 0 ? (
+          <p className="card muted text-sm">
+            Nobody is listed right now. Anyone your rivals put up shows here.
+          </p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {myPlayers.map((player) => {
-              const on = giving.includes(player.playerId);
+          <ul className="flex flex-wrap gap-2">
+            {block.map((player) => {
+              const on = target === player.playerId;
               return (
                 <li key={player.playerId}>
                   <button
                     type="button"
-                    className={`card flex w-full items-center gap-3 text-left ${
-                      on ? "border-accent" : "hover:border-accent"
-                    }`}
                     onClick={() =>
-                      setGiving((prev) =>
-                        on
-                          ? prev.filter((id) => id !== player.playerId)
-                          : [...prev, player.playerId],
-                      )
+                      setTarget(on ? null : player.playerId)
                     }
+                    className={`flex flex-col items-start rounded-lg border px-3 py-1.5 text-left transition-colors ${
+                      on
+                        ? "border-accent bg-accent/10"
+                        : "border-border bg-surface-2 hover:border-accent"
+                    }`}
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {player.fullName}
-                      </span>
-                      <span className="muted block text-xs">
-                        {player.position} &middot; {player.teamAbbr ?? "FA"}
-                        {player.games === 0 && " · no games yet"}
-                      </span>
+                    <span className="text-sm font-medium">
+                      {player.fullName}
                     </span>
-                    <span className="shrink-0 text-sm tabular-nums">
+                    <span className="muted text-xs">
+                      {player.position} &middot;{" "}
+                      {teamName.get(player.ownerTeamId) ?? "?"} &middot;{" "}
                       {player.value.toFixed(0)}
                     </span>
                   </button>
@@ -128,6 +176,87 @@ export function TradeFinder({
               );
             })}
           </ul>
+        )}
+      </section>
+
+      {/* Needs read, so a deal starts where both sides are short. */}
+      <section className="card-tight flex flex-wrap gap-x-6 gap-y-1 p-3 text-sm">
+        <span>
+          <span className="muted">You: </span>
+          {myNeeds ?? "balanced across positions"}
+        </span>
+        {partnerNeeds !== null && (
+          <span>
+            <span className="muted">
+              {teamName.get(effectivePartner) ?? "Them"}:{" "}
+            </span>
+            {partnerNeeds ?? "balanced across positions"}
+          </span>
+        )}
+      </section>
+
+      <section className="card space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="h2">What would you give up?</h2>
+          {give.length > 0 && (
+            <span className="muted text-xs">
+              {give.length} selected &middot;{" "}
+              {give.reduce((n, p) => n + p.value, 0).toFixed(0)} pts
+            </span>
+          )}
+        </div>
+
+        {targeted && (
+          <p className="text-sm">
+            <span className="muted">Chasing </span>
+            <span className="font-medium">{targeted.fullName}</span>
+            <span className="muted">
+              {" "}
+              from {teamName.get(targeted.ownerTeamId) ?? "their team"} — pick
+              who you&rsquo;d send.
+            </span>
+          </p>
+        )}
+
+        {givePos !== "" && (
+          <p className="muted text-xs">Showing your {givePos}s only.</p>
+        )}
+
+        {givePool.length === 0 ? (
+          <p className="muted text-sm">
+            {myPlayers.length === 0
+              ? "Your roster is empty."
+              : "No one at that position. Clear the give filter."}
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {givePool.map((player) => {
+              const on = giving.includes(player.playerId);
+              return (
+                <button
+                  key={player.playerId}
+                  type="button"
+                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                    on
+                      ? "border-accent bg-accent/10 text-accent"
+                      : "border-border bg-surface-2 hover:border-accent"
+                  }`}
+                  onClick={() =>
+                    setGiving((prev) =>
+                      on
+                        ? prev.filter((id) => id !== player.playerId)
+                        : [...prev, player.playerId],
+                    )
+                  }
+                >
+                  <span className="font-medium">{player.fullName}</span>
+                  <span className="muted tabular-nums">
+                    {player.position} &middot; {player.value.toFixed(0)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </section>
 
@@ -152,7 +281,7 @@ export function TradeFinder({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="label" htmlFor="partner">
               Trade with
@@ -161,6 +290,7 @@ export function TradeFinder({
               id="partner"
               className="input"
               value={partner}
+              disabled={target !== null}
               onChange={(e) => setPartner(e.target.value)}
             >
               <option value="">Anyone</option>
@@ -171,6 +301,44 @@ export function TradeFinder({
                     {t.name}
                   </option>
                 ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="label" htmlFor="want-pos">
+              Position wanted
+            </label>
+            <select
+              id="want-pos"
+              className="input"
+              value={wantPos}
+              onChange={(e) => setWantPos(e.target.value)}
+            >
+              <option value="">Any</option>
+              {NEED_POSITIONS.map((pos) => (
+                <option key={pos} value={pos}>
+                  {pos}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="label" htmlFor="give-pos">
+              Position to give
+            </label>
+            <select
+              id="give-pos"
+              className="input"
+              value={givePos}
+              onChange={(e) => setGivePos(e.target.value)}
+            >
+              <option value="">Any</option>
+              {NEED_POSITIONS.map((pos) => (
+                <option key={pos} value={pos}>
+                  {pos}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -188,18 +356,6 @@ export function TradeFinder({
               <option value={2}>One or two</option>
             </select>
           </div>
-
-          <div className="flex items-end">
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4"
-                checked={blockOnly}
-                onChange={(e) => setBlockOnly(e.target.checked)}
-              />
-              Only players on the block
-            </label>
-          </div>
         </div>
       </section>
 
@@ -210,11 +366,18 @@ export function TradeFinder({
       )}
 
       {give.length === 0 ? (
-        <p className="card muted">Choose someone to offer.</p>
+        <p className="card muted">
+          {target
+            ? "Pick who you'd send to land your target."
+            : "Choose someone to offer, or tap a player off the block above."}
+        </p>
       ) : suggestions.length === 0 ? (
         <p className="card muted">
-          Nothing within {Math.round(tolerance * 100)}%. Widen the slider, or
-          offer a different package.
+          {target
+            ? "No even package brings him back. Widen the slider, or add to your offer."
+            : `Nothing within ${Math.round(
+                tolerance * 100,
+              )}%. Widen the slider, or offer a different package.`}
         </p>
       ) : (
         <ul className="space-y-2">
