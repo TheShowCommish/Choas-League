@@ -14,6 +14,11 @@ export const PUBLIC_PATHS = [
   "/reset-password",
   "/auth",
   "/api/cron",
+  // Season recaps ("Wrapped"). The proxy lets them through so a signed-out
+  // visitor can open a public league's recap; the recap loader still gates
+  // every non-public league behind the normal membership check, so this
+  // opens nothing that isn't on the public allowlist.
+  "/wrapped",
 ];
 
 /** Whether `pathname` is one of PUBLIC_PATHS or beneath one. */

@@ -57,6 +57,7 @@ export function LeagueNav({
     { href: `${base}/trades`, label: "Trades", icon: "trades" },
     { href: `${base}/standings`, label: "Standings", icon: "standings" },
     { href: `${base}/awards`, label: "Awards", icon: "awards" },
+    { href: `/wrapped/${leagueId}`, label: "Wrapped", icon: "wrapped" },
     { href: `${base}/history`, label: "History", icon: "history" },
     { href: `${base}/transactions`, label: "Transactions", icon: "log" },
     { href: `${base}/chat`, label: "Chat", icon: "chat" },

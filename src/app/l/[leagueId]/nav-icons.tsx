@@ -22,6 +22,7 @@ export type NavIconName =
   | "awards"
   | "watch"
   | "history"
+  | "wrapped"
   | "close";
 
 const PATHS: Record<NavIconName, React.ReactNode> = {
@@ -129,6 +130,16 @@ const PATHS: Record<NavIconName, React.ReactNode> = {
       <path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9" />
       <path d="M3.5 3.5V8h4.5" />
       <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  // A wrapped gift: the season recap.
+  wrapped: (
+    <>
+      <path d="M4 9h16v11H4z" />
+      <path d="M12 9v11" />
+      <path d="M4 9v-.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5V9" />
+      <path d="M12 6C10.5 3.5 7 3.5 7 6c0 0 2.5.5 5 0Z" />
+      <path d="M12 6c1.5-2.5 5-2.5 5 0 0 0-2.5.5-5 0Z" />
     </>
   ),
   close: (

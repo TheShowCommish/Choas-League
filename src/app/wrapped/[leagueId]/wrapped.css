@@ -1,0 +1,243 @@
+/*
+ * The Wrapped experience's own look -- deliberately NOT the app chrome.
+ *
+ * A full-bleed, scroll-snapped story: each "scene" fills the viewport, the
+ * eye lands on one giant number at a time, and content slides up as its
+ * scene comes into view. Everything is scoped under .wrap so it never
+ * leaks into the rest of the app, and it rides on the same design tokens
+ * (--accent, --font-display) so it still reads as Chaos.
+ */
+
+.wrap {
+  --scene-ink: #f4f6f9;
+  --scene-dim: color-mix(in srgb, var(--scene-ink) 62%, transparent);
+  color: var(--scene-ink);
+  background: #06070a;
+}
+
+/* The scroll container: one viewport tall, snapping scene to scene. */
+.wrap-scroll {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.scene {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1.5rem, 5vw, 5rem);
+  padding-top: max(5.5rem, env(safe-area-inset-top));
+  padding-bottom: max(4rem, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+/* Each scene paints its own full-bleed gradient wash behind the content. */
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(130% 90% at 12% 0%, var(--wash-1, rgba(255, 122, 47, 0.33)) 0%, transparent 55%),
+    radial-gradient(120% 90% at 100% 100%, var(--wash-2, rgba(20, 30, 60, 0.6)) 0%, transparent 60%),
+    linear-gradient(160deg, #0a0c12 0%, #06070a 100%);
+}
+
+/* A faint field-grid, so the dark never reads as a blank SaaS panel. */
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: clamp(60px, 9vw, 120px) 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 70%, transparent);
+  pointer-events: none;
+}
+
+.scene > .scene-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+/* ---- type ------------------------------------------------------------- */
+
+.kicker {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: clamp(0.72rem, 1.8vw, 0.9rem);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.scene-title {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  font-size: clamp(2.1rem, 8vw, 4.75rem);
+}
+
+.mega {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  font-size: clamp(4rem, 22vw, 11rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.lede {
+  color: var(--scene-dim);
+  font-size: clamp(1rem, 2.6vw, 1.35rem);
+  line-height: 1.4;
+}
+
+/* ---- reveal-on-enter --------------------------------------------------- */
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 110ms);
+  will-change: opacity, transform;
+}
+.scene.in [data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .wrap-scroll {
+    scroll-behavior: auto;
+  }
+}
+
+/* ---- bits -------------------------------------------------------------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1rem;
+  backdrop-filter: blur(6px);
+}
+
+.player-line {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.player-pos {
+  flex: none;
+  width: 2.75rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0.25rem 0;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.1);
+}
+.pts {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- progress rail ----------------------------------------------------- */
+
+.rail {
+  position: fixed;
+  right: clamp(0.6rem, 2vw, 1.4rem);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.rail button {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+.rail button[aria-current="true"] {
+  background: var(--accent);
+  height: 22px;
+}
+
+/* ---- top bar ----------------------------------------------------------- */
+
+.wrap-top {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: max(0.9rem, env(safe-area-inset-top)) clamp(1rem, 4vw, 2rem) 0.9rem;
+  background: linear-gradient(to bottom, rgba(6, 7, 10, 0.85), transparent);
+  pointer-events: none;
+}
+.wrap-top > * {
+  pointer-events: auto;
+}
+
+/* The downward scroll cue on the opening scene. */
+.scroll-cue {
+  position: absolute;
+  bottom: clamp(1.5rem, 5vh, 3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  color: var(--scene-dim);
+  animation: cue 1.8s ease-in-out infinite;
+}
+@keyframes cue {
+  0%, 100% { transform: translate(-50%, 0); opacity: 0.5; }
+  50% { transform: translate(-50%, 8px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue { animation: none; }
+}
