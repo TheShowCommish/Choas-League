@@ -18,6 +18,19 @@ export interface StatOption {
   label: string;
 }
 
+/** Where the player ranks at his position in a stat, across the NFL. */
+export interface StatRankInfo {
+  rank: number;
+  pool: number;
+}
+
+/** 1st, 2nd, 3rd, 4th -- including the 11th-to-13th exceptions. */
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
 /**
  * A player's season as a bar per week, for whichever metric you pick:
  * fantasy points by default, or any stat he actually recorded -- pass
@@ -34,10 +47,16 @@ export function PlayerWeeklyChart({
   weeks,
   statRows,
   statOptions,
+  ranks = {},
+  positionLabel,
 }: {
   weeks: WeekPoint[];
   statRows: WeeklyStatRow[];
   statOptions: StatOption[];
+  /** stat_key -> where he ranks at his position in it, NFL-wide (0037). */
+  ranks?: Record<string, StatRankInfo>;
+  /** His position, for the rank chip ("WR rank"). */
+  positionLabel?: string;
 }) {
   // "points" is the built-in metric; everything else is a recorded stat.
   const [metric, setMetric] = useState<string>("points");
@@ -61,6 +80,11 @@ export function PlayerWeeklyChart({
     metric === "points"
       ? "Fantasy points"
       : (statOptions.find((o) => o.key === metric)?.label ?? metric);
+
+  // The NFL-wide rank at his position for the stat on screen. Fantasy
+  // points has no cross-player rank here, so the chip only shows for a
+  // real stat he has a ranking in.
+  const rank = metric === "points" ? undefined : ranks[metric];
 
   if (allWeeks.length === 0) {
     return <p className="card muted text-sm">No weekly data yet.</p>;
@@ -89,6 +113,27 @@ export function PlayerWeeklyChart({
             </optgroup>
           )}
         </select>
+
+        {/* The headline number: where this season's total ranks at his
+            position across the NFL. Sits in the graph's empty top-right. */}
+        {rank && (
+          <span
+            className={`ml-auto inline-flex items-baseline gap-1 rounded-md border px-2 py-1 text-xs ${
+              rank.rank <= 10
+                ? "border-accent/40 bg-accent/10 text-accent"
+                : "border-border bg-surface-2 text-muted"
+            }`}
+            title={`${ordinal(rank.rank)} of ${rank.pool} at ${positionLabel ?? "the position"} in ${metricLabel}, NFL-wide this season`}
+          >
+            <span className="font-semibold tabular-nums">
+              {ordinal(rank.rank)}
+            </span>
+            <span>
+              of {rank.pool}
+              {positionLabel ? ` ${positionLabel}` : ""} · NFL
+            </span>
+          </span>
+        )}
       </div>
 
       <div className="overflow-x-auto">

@@ -43,11 +43,15 @@ export default async function MyTeamPage({
     );
   }
 
-  const week = Number(weekParam) || league.current_week;
-  // The current week and any week ahead of it can still be set; a week
-  // already played is view-only. The current week is the only one whose
-  // auto-filled seed is persisted -- see the editor's persistSeed.
-  const editable = week >= league.current_week;
+  // My Team always opens on the live week and never goes back: a lineup
+  // already played cannot be rewritten, so a stale or hand-typed ?week=
+  // in the past is pulled forward to now rather than shown read-only.
+  // Only the current week and the weeks ahead (planning) are reachable.
+  const requested = Number(weekParam) || league.current_week;
+  const week = Math.max(requested, league.current_week);
+  // Everything reachable here is now editable; the current week is the
+  // only one whose auto-filled seed is persisted -- see persistSeed.
+  const editable = true;
   const isFuture = week > league.current_week;
   const persistSeed = week === league.current_week;
 
@@ -213,10 +217,9 @@ export default async function MyTeamPage({
             week={week}
             lastWeek={lastWeek}
             currentWeek={league.current_week}
+            minWeek={league.current_week}
           />
-          {!editable ? (
-            <span className="muted text-xs">Past week &middot; view only</span>
-          ) : isFuture ? (
+          {isFuture ? (
             <span className="muted text-xs">
               Planning ahead &middot; defaults to your current lineup
             </span>

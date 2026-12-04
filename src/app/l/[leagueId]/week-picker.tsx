@@ -11,21 +11,34 @@ export function WeekPicker({
   week,
   lastWeek,
   currentWeek,
+  minWeek = 1,
 }: {
   week: number;
   lastWeek: number;
   /** The league's live week, marked so it is easy to get back to. */
   currentWeek: number;
+  /**
+   * The earliest week that can be chosen. Defaults to 1, so the matchup
+   * and scoring views still reach any week in the season. My Team passes
+   * the current week: a lineup already played cannot be rewritten, so
+   * there is nothing to go back to -- only the live week and the weeks
+   * ahead you are still setting.
+   */
+  minWeek?: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
-  const weeks = Array.from({ length: lastWeek }, (_, i) => i + 1);
+  const weeks = Array.from(
+    { length: Math.max(0, lastWeek - minWeek + 1) },
+    (_, i) => minWeek + i,
+  );
 
   function go(next: number) {
+    const clamped = Math.min(lastWeek, Math.max(minWeek, next));
     const query = new URLSearchParams(params);
-    query.set("week", String(next));
+    query.set("week", String(clamped));
     router.push(`${pathname}?${query}`);
   }
 
@@ -34,7 +47,7 @@ export function WeekPicker({
       <button
         className="btn btn-sm"
         onClick={() => go(week - 1)}
-        disabled={week <= 1}
+        disabled={week <= minWeek}
         aria-label="Previous week"
       >
         &larr;

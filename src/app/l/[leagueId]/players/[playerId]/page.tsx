@@ -379,6 +379,13 @@ export default async function PlayerPage({
                   weeks={chartWeeks}
                   statRows={chartStatRows}
                   statOptions={chartStatOptions}
+                  ranks={Object.fromEntries(
+                    [...rankByStat.entries()].map(([key, r]) => [
+                      key,
+                      { rank: r.rank, pool: r.pool },
+                    ]),
+                  )}
+                  positionLabel={positionLabel(p.position)}
                 />
                 {weeks.length > 0 && (
                   <div className="space-y-2">
