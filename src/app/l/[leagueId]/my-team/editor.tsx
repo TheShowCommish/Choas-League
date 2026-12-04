@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   Fragment,
   useEffect,
@@ -12,6 +13,7 @@ import type { RosterEntry } from "@/lib/roster";
 import type { RosterSlot } from "@/lib/types";
 import { expandSlots, positionLabel, slotAccepts } from "@/lib/roster-slots";
 import { autoFill, type LineupSpot } from "@/lib/lineup";
+import { STAT_BY_KEY } from "@/lib/stats/catalog";
 import { useWideScreen } from "@/lib/use-wide-screen";
 import {
   DroppedBadge,
@@ -61,6 +63,8 @@ export function LineupEditor({
   ratings,
   lockMode,
   timeZone,
+  editable,
+  persistSeed,
 }: {
   leagueId: string;
   teamId: string;
@@ -73,6 +77,21 @@ export function LineupEditor({
   lockMode: LockMode;
   /** The league's timezone, for kickoff times. */
   timeZone: string;
+  /**
+   * Whether this week can still be changed. The current week and any week
+   * ahead of it are editable; a week already in the past is view-only --
+   * no swaps, no drops, no auto-save. You cannot rewrite a week that has
+   * been played.
+   */
+  editable: boolean;
+  /**
+   * Whether to persist the auto-filled seed on mount. True only for the
+   * current week, where a just-added waiver pickup must really land in the
+   * lineup. A future week is seeded from the current lineup for display
+   * and left unsaved until the manager edits it, so an untouched future
+   * week keeps mirroring "now" rather than freezing a snapshot.
+   */
+  persistSeed: boolean;
 }) {
   const wide = useWideScreen();
 
@@ -109,6 +128,9 @@ export function LineupEditor({
   });
 
   const [openSpot, setOpenSpot] = useState<string | null>(null);
+  // Which spot's scoring breakdown is expanded. Independent of the swap
+  // panel: you read how a score was earned without opening the swap list.
+  const [openBreakdown, setOpenBreakdown] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -159,7 +181,12 @@ export function LineupEditor({
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
-    if (autoFilled) commit(placed, placed);
+    // Persist the seed only where it is this week's real lineup. A future
+    // week is shown seeded from "now" but not saved until it is edited.
+    // One deliberate write on mount, guarded by the ref above so it runs
+    // once; the transition keeps it off the render path.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (persistSeed && autoFilled) commit(placed, placed);
     // Once, on mount: persist the seed if it seated anyone new.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -239,6 +266,8 @@ export function LineupEditor({
     byPlayer,
     openSpot,
     setOpenSpot,
+    openBreakdown,
+    setOpenBreakdown,
     roster,
     ratings,
     spotOf,
@@ -248,29 +277,34 @@ export function LineupEditor({
     lockMode,
     timeZone,
     wide,
+    editable,
   };
 
   return (
     <div className="space-y-4">
       <div className="card flex flex-wrap items-center gap-2 md:gap-3">
-        {emptyStarters > 0 && (
+        {editable && emptyStarters > 0 && (
           <span className="pill border-negative text-negative">
             {emptyStarters} empty
           </span>
         )}
-        {lockedCount > 0 && (
+        {editable && lockedCount > 0 && (
           <span className="badge-locked">
             <LockIcon />
             {allLocked ? "Lineup locked" : `${lockedCount} locked`}
           </span>
         )}
         <span className="muted text-xs">
-          {saving ? "Saving…" : "Changes save automatically"}
+          {!editable
+            ? "View only — this week has been played"
+            : saving
+              ? "Saving…"
+              : "Changes save automatically"}
         </span>
         <span className="pill ml-auto">
           <span className="score">{projectedTotal.toFixed(1)}</span> pts
         </span>
-        {canFill && (
+        {editable && canFill && (
           <button
             type="button"
             className={`btn ${wide ? "btn-sm" : "w-full"}`}
@@ -283,16 +317,18 @@ export function LineupEditor({
 
       {error && <p className="error-box">{error}</p>}
 
-      <LockRule
-        mode={lockMode}
-        lockedCount={lockedCount}
-        allLocked={allLocked}
-        week={week}
-        wide={wide}
-      />
+      {editable && (
+        <LockRule
+          mode={lockMode}
+          lockedCount={lockedCount}
+          allLocked={allLocked}
+          week={week}
+          wide={wide}
+        />
+      )}
 
       {/* Once, under the lock rule it follows from -- not on every row. */}
-      <DroppedNote count={droppedCount} mine />
+      {editable && <DroppedNote count={droppedCount} mine />}
 
       <SpotList title="Starters" spots={starterSpots} {...listProps} />
 
@@ -313,8 +349,8 @@ export function LineupEditor({
           <ul className="card-tight divide-y divide-border/60">
             {unassigned.map((entry) => (
               <li key={entry.playerId} className="flex items-center gap-3 p-3">
-                <PlayerLine entry={entry} timeZone={timeZone} />
-                {entry.locked ? (
+                <PlayerLine entry={entry} timeZone={timeZone} leagueId={leagueId} />
+                {!editable ? null : entry.locked ? (
                   <LockBadge mode={lockMode} />
                 ) : (
                   <DropButton
@@ -397,6 +433,8 @@ interface ListProps {
   byPlayer: Map<string, RosterEntry>;
   openSpot: string | null;
   setOpenSpot: (key: string | null) => void;
+  openBreakdown: string | null;
+  setOpenBreakdown: (key: string | null) => void;
   roster: RosterEntry[];
   ratings: Record<string, StarterRating>;
   spotOf: (playerId: string) => string | null;
@@ -406,6 +444,8 @@ interface ListProps {
   lockMode: LockMode;
   timeZone: string;
   wide: boolean;
+  /** View-only (a past week): no swap, fill, drop or auto-save. */
+  editable: boolean;
 }
 
 /** Everything one spot's row needs, worked out once for both views. */
@@ -449,7 +489,17 @@ function SpotList({
 
 /** Desktop: a table, one column per thing worth comparing. */
 function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
-  const { setOpenSpot, lockMode, timeZone, leagueId, teamId, ratings } = props;
+  const {
+    setOpenSpot,
+    openBreakdown,
+    setOpenBreakdown,
+    lockMode,
+    timeZone,
+    leagueId,
+    teamId,
+    ratings,
+    editable,
+  } = props;
 
   return (
     <div className="card-tight">
@@ -474,6 +524,9 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
             const status = entry
               ? gameStatus(entry.game, entry.player.team_abbr, timeZone)
               : null;
+            const rating = entry ? ratings[entry.playerId] : undefined;
+            const showBreakdown =
+              entry != null && openBreakdown === spot.key;
 
             return (
               <Fragment key={spot.key}>
@@ -484,9 +537,12 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                   <td>
                     {entry ? (
                       <>
-                        <span className="block truncate font-medium">
+                        <Link
+                          href={`/l/${leagueId}/players/${entry.playerId}`}
+                          className="block truncate font-medium hover:text-accent"
+                        >
                           {entry.player.full_name}
-                        </span>
+                        </Link>
                         <span className="muted block truncate text-xs">
                           {positionLabel(entry.player.position)} &middot;{" "}
                           {entry.player.team_abbr ?? "FA"}
@@ -503,31 +559,36 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                       ) : (
                         <div className="flex flex-col items-start gap-1">
                           <span className="tabular-nums">
-                            {entry.opponent}
+                            <OpponentLink
+                              leagueId={leagueId}
+                              opponent={entry.opponent}
+                              oppAbbr={rating?.opponent ?? null}
+                              position={entry.player.position}
+                            />
                             <span className="muted">
                               {" · "}
                               <GameStatusText status={status} />
                             </span>
                           </span>
-                          <MatchupChip
-                            leagueId={leagueId}
-                            rating={ratings[entry.playerId]}
-                          />
+                          <MatchupChip leagueId={leagueId} rating={rating} />
                         </div>
                       ))}
                   </td>
                   <td className="text-right">
                     {entry && (
-                      <span className="score">
-                        {entry.points.toFixed(1)}
-                        {!entry.isFinal && entry.points !== 0 && " *"}
-                      </span>
+                      <PointsButton
+                        entry={entry}
+                        open={showBreakdown}
+                        onToggle={() =>
+                          setOpenBreakdown(showBreakdown ? null : spot.key)
+                        }
+                      />
                     )}
                   </td>
                   <td className="pr-3">
                     <div className="flex flex-wrap items-center justify-end gap-1.5 whitespace-nowrap">
                       {dropped && <DroppedBadge />}
-                      {locked ? (
+                      {!editable ? null : locked ? (
                         <span title={`Locked: ${lockReason(lockMode)}`}>
                           <LockBadge mode={lockMode} />
                         </span>
@@ -556,6 +617,13 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                     </div>
                   </td>
                 </tr>
+                {showBreakdown && entry && (
+                  <tr>
+                    <td colSpan={5} className="bg-surface-2/40 px-3 py-2">
+                      <ScoreBreakdown entry={entry} />
+                    </td>
+                  </tr>
+                )}
                 {isOpen && (
                   <tr>
                     <td colSpan={5} className="bg-surface-2/40 p-3">
@@ -584,7 +652,16 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
  * takes the Swap button's place and the game status sits under his name.
  */
 function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
-  const { setOpenSpot, lockMode, timeZone, leagueId, ratings } = props;
+  const {
+    setOpenSpot,
+    openBreakdown,
+    setOpenBreakdown,
+    lockMode,
+    timeZone,
+    leagueId,
+    ratings,
+    editable,
+  } = props;
 
   return (
     <ul className="card-tight divide-y divide-border/60 overflow-hidden">
@@ -593,6 +670,7 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
           spot,
           props,
         );
+        const showBreakdown = entry != null && openBreakdown === spot.key;
 
         return (
           <li
@@ -605,17 +683,33 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
               </span>
 
               {entry ? (
-                <PlayerLine entry={entry} timeZone={timeZone} stacked />
+                <PlayerLine
+                  entry={entry}
+                  timeZone={timeZone}
+                  stacked
+                  leagueId={leagueId}
+                  showPoints={false}
+                />
               ) : (
                 <span className="muted flex-1 text-sm italic">Empty</span>
               )}
 
-              {locked ? (
+              {entry && (
+                <PointsButton
+                  entry={entry}
+                  open={showBreakdown}
+                  onToggle={() =>
+                    setOpenBreakdown(showBreakdown ? null : spot.key)
+                  }
+                />
+              )}
+
+              {!editable ? null : locked ? (
                 <LockBadge mode={lockMode} />
               ) : (
                 <button
                   type="button"
-                  className="btn min-w-18 shrink-0 px-3"
+                  className="btn min-w-16 shrink-0 px-3"
                   aria-expanded={isOpen}
                   onClick={() => setOpenSpot(isOpen ? null : spot.key)}
                 >
@@ -628,6 +722,12 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
             {entry && entry.game !== null && ratings[entry.playerId] && (
               <div className="mt-1.5 pl-14">
                 <MatchupChip leagueId={leagueId} rating={ratings[entry.playerId]} />
+              </div>
+            )}
+
+            {showBreakdown && entry && (
+              <div className="mt-2 pl-14">
+                <ScoreBreakdown entry={entry} />
               </div>
             )}
 
@@ -738,22 +838,168 @@ function SwapPanel({
   );
 }
 
+/** The abbreviation of the NFL team a rostered player faces this week. */
+function opponentAbbr(entry: RosterEntry): string | null {
+  if (!entry.game || !entry.player.team_abbr) return null;
+  return entry.game.home_team === entry.player.team_abbr
+    ? entry.game.away_team
+    : entry.game.home_team;
+}
+
+/**
+ * The player's NFL opponent for the week, linked to that defense's page
+ * (how it has handled his position all year) -- so "who does he play"
+ * and "is that a good matchup" are one tap apart. Plain text when there
+ * is nowhere useful to point (no league, no opponent).
+ */
+function OpponentLink({
+  leagueId,
+  opponent,
+  oppAbbr,
+  position,
+}: {
+  leagueId: string;
+  opponent: string | null;
+  oppAbbr: string | null;
+  position: string | null;
+}) {
+  if (!opponent) return null;
+  if (!oppAbbr) return <>{opponent}</>;
+  const query = position ? `?team=${oppAbbr}&pos=${position}` : `?team=${oppAbbr}`;
+  return (
+    <Link
+      href={`/l/${leagueId}/defense${query}`}
+      className="underline decoration-dotted underline-offset-2 hover:text-accent"
+    >
+      {opponent}
+    </Link>
+  );
+}
+
+/**
+ * A player's fantasy points for the week, as a button that opens the
+ * scoring breakdown -- the stats that earned (or cost) each point, so
+ * "where did that come from" is answerable in place. A live score keeps
+ * its asterisk.
+ */
+function PointsButton({
+  entry,
+  open,
+  onToggle,
+}: {
+  entry: RosterEntry;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const hasBreakdown = Object.keys(entry.breakdown).length > 0;
+  const label = (
+    <span className="score">
+      {entry.points.toFixed(1)}
+      {!entry.isFinal && entry.points !== 0 && " *"}
+    </span>
+  );
+
+  if (!hasBreakdown) {
+    return <span className="shrink-0 text-right tabular-nums">{label}</span>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      title="Scoring breakdown"
+      className={`shrink-0 rounded-md px-1.5 py-0.5 text-right tabular-nums hover:bg-surface-2 hover:text-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
+        open ? "bg-surface-2 text-accent" : ""
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+/**
+ * How a week's score was earned: each scored stat, the amount, and the
+ * points it was worth -- positive in green, negative in red. The same
+ * breakdown the player page shows, read in place off the lineup.
+ */
+function ScoreBreakdown({ entry }: { entry: RosterEntry }) {
+  const rows = Object.entries(entry.breakdown).sort(
+    (a, b) => Math.abs(b[1].points) - Math.abs(a[1].points),
+  );
+
+  if (rows.length === 0) {
+    return (
+      <p className="muted text-sm">
+        Nothing scored {entry.isFinal ? "this week" : "yet"}.
+      </p>
+    );
+  }
+
+  return (
+    <div className="overflow-hidden rounded-md border border-border bg-surface">
+      <table className="table">
+        <tbody>
+          {rows.map(([key, item]) => (
+            <tr key={key}>
+              <td className="py-1.5">{STAT_BY_KEY[key]?.label ?? key}</td>
+              <td className="py-1.5 text-right tabular-nums">
+                {Number.isInteger(item.value)
+                  ? item.value
+                  : item.value.toFixed(2)}
+              </td>
+              <td
+                className={`py-1.5 text-right tabular-nums ${
+                  item.points < 0 ? "text-negative" : "text-positive"
+                }`}
+              >
+                {item.points > 0 ? "+" : ""}
+                {item.points.toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /**
  * Name over a line of detail. `stacked` (the phone row) splits the
  * detail in two -- who he plays, then how it is going -- so neither is
- * truncated away on a narrow screen.
+ * truncated away on a narrow screen. With `leagueId` the name links to
+ * the player's page and the opponent to that defense; without it (inside
+ * a candidate button, where an anchor would be invalid) both are plain.
  */
 function PlayerLine({
   entry,
   timeZone,
   stacked = false,
+  leagueId,
+  showPoints = true,
 }: {
   entry: RosterEntry;
   timeZone: string;
   stacked?: boolean;
+  /** When set, the name and opponent become links. */
+  leagueId?: string;
+  /** Hide the points here when a separate control shows them. */
+  showPoints?: boolean;
 }) {
   const onBye = entry.game === null;
   const status = gameStatus(entry.game, entry.player.team_abbr, timeZone);
+
+  const opponent =
+    leagueId && !onBye ? (
+      <OpponentLink
+        leagueId={leagueId}
+        opponent={entry.opponent}
+        oppAbbr={opponentAbbr(entry)}
+        position={entry.player.position}
+      />
+    ) : (
+      entry.opponent
+    );
 
   const who = (
     <>
@@ -762,7 +1008,7 @@ function PlayerLine({
       {onBye ? (
         <span className="text-negative"> &middot; BYE</span>
       ) : (
-        <> {entry.opponent}</>
+        <> {opponent}</>
       )}
     </>
   );
@@ -774,21 +1020,33 @@ function PlayerLine({
     </>
   );
 
+  const name = leagueId ? (
+    <Link
+      href={`/l/${leagueId}/players/${entry.playerId}`}
+      className="block truncate text-sm font-medium hover:text-accent"
+    >
+      {entry.player.full_name}
+    </Link>
+  ) : (
+    <span className="block truncate text-sm font-medium">
+      {entry.player.full_name}
+    </span>
+  );
+
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-medium">
-        {entry.player.full_name}
-      </span>
+      {name}
       {stacked ? (
         <>
           <span className="muted block truncate text-xs">{who}</span>
           <span className="muted block truncate text-xs tabular-nums">
             {status && (
               <>
-                <GameStatusText status={status} /> &middot;{" "}
+                <GameStatusText status={status} />
+                {showPoints && <> &middot; </>}
               </>
             )}
-            {points}
+            {showPoints && points}
           </span>
         </>
       ) : (
@@ -800,8 +1058,12 @@ function PlayerLine({
               <GameStatusText status={status} />
             </>
           )}
-          {" · "}
-          {points}
+          {showPoints && (
+            <>
+              {" · "}
+              {points}
+            </>
+          )}
         </span>
       )}
     </span>

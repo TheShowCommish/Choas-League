@@ -44,9 +44,42 @@ export default async function MyTeamPage({
   }
 
   const week = Number(weekParam) || league.current_week;
-  const roster = await getTeamRoster(leagueId, myTeam.id, league.season, week);
+  // The current week and any week ahead of it can still be set; a week
+  // already played is view-only. The current week is the only one whose
+  // auto-filled seed is persisted -- see the editor's persistSeed.
+  const editable = week >= league.current_week;
+  const isFuture = week > league.current_week;
+  const persistSeed = week === league.current_week;
+
+  let roster = await getTeamRoster(leagueId, myTeam.id, league.season, week);
 
   const supabase = await createClient();
+
+  // A future week nobody has set yet defaults to the current lineup rather
+  // than showing blank: copy this week's slot assignments onto the same
+  // players. The copy is for display only -- it is not saved until the
+  // manager actually edits that week (persistSeed is false ahead) -- so an
+  // untouched future week keeps mirroring "now".
+  if (isFuture && !roster.some((entry) => entry.slotKey !== null)) {
+    const { data: seedRows } = await supabase
+      .from("lineup_entries")
+      .select("player_id, slot_key")
+      .eq("team_id", myTeam.id)
+      .eq("season", league.season)
+      .eq("week", league.current_week);
+    const seedSlot = new Map(
+      ((seedRows ?? []) as { player_id: string; slot_key: string }[]).map(
+        (r) => [r.player_id, r.slot_key],
+      ),
+    );
+    if (seedSlot.size > 0) {
+      roster = roster.map((entry) =>
+        seedSlot.has(entry.playerId)
+          ? { ...entry, slotKey: seedSlot.get(entry.playerId)! }
+          : entry,
+      );
+    }
+  }
 
   // Opponent matchup ratings (T-089): the distinct positions anywhere on
   // the roster, so the one consolidated defense-vs-position read (below)
@@ -129,28 +162,31 @@ export default async function MyTeamPage({
       secondary={myTeam.secondary_color}
       className="space-y-5"
     >
+      {/* Consolidated so the identity and the week control cost as little
+          vertical space as possible on a phone: a small crest, the name and
+          its one line of detail, then a thin week strip -- not three stacked
+          blocks. */}
       <header className="card-tight overflow-hidden">
         <div
-          className="h-1.5 w-full"
+          className="h-1 w-full"
           style={{
             background: `linear-gradient(90deg, var(--team), var(--team-2))`,
           }}
         />
 
-        <div className="flex flex-wrap items-center gap-4 p-4">
+        <div className="flex items-center gap-3 p-3">
           <TeamCrest
             logoUrl={myTeam.logo_url}
             abbreviation={myTeam.abbreviation}
             name={myTeam.name}
             color={myTeam.color}
             secondary={myTeam.secondary_color}
-            size={64}
+            size={44}
           />
 
           <div className="min-w-0 flex-1">
-            {myTeam.city && <p className="muted text-sm">{myTeam.city}</p>}
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="h1">{myTeam.name}</h1>
+            <div className="flex items-center gap-1.5">
+              <h1 className="h1 truncate text-xl md:text-2xl">{myTeam.name}</h1>
               <TeamSettings
                 leagueId={leagueId}
                 teamId={myTeam.id}
@@ -164,17 +200,27 @@ export default async function MyTeamPage({
                 }}
               />
             </div>
-            <p className="muted">
-              ${myTeam.faab_remaining} FAAB left &middot; waiver priority{" "}
+            <p className="muted truncate text-xs">
+              {myTeam.city && <>{myTeam.city} &middot; </>}$
+              {myTeam.faab_remaining} FAAB &middot; waiver{" "}
               {myTeam.waiver_priority}
             </p>
           </div>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-3 py-2">
           <WeekPicker
             week={week}
             lastWeek={lastWeek}
             currentWeek={league.current_week}
           />
+          {!editable ? (
+            <span className="muted text-xs">Past week &middot; view only</span>
+          ) : isFuture ? (
+            <span className="muted text-xs">
+              Planning ahead &middot; defaults to your current lineup
+            </span>
+          ) : null}
         </div>
       </header>
 
@@ -210,6 +256,8 @@ export default async function MyTeamPage({
           ratings={ratings}
           lockMode={league.lineup_lock_mode}
           timeZone={league.timezone}
+          editable={editable}
+          persistSeed={persistSeed}
         />
       )}
     </TeamTheme>
