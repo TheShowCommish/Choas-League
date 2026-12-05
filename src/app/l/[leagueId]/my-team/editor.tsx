@@ -173,9 +173,11 @@ export function LineupEditor({
   });
 
   const [openSpot, setOpenSpot] = useState<string | null>(null);
-  // Which spot's scoring breakdown is expanded. Independent of the swap
-  // panel: you read how a score was earned without opening the swap list.
-  const [openBreakdown, setOpenBreakdown] = useState<string | null>(null);
+  // Which player's detail card is open. Clicking a name, his opponent or
+  // his points opens it; it is a modal over My Team, so closing it (or a
+  // browser Back) leaves you exactly where you were rather than on a
+  // different page you then have to navigate back from.
+  const [modalPlayer, setModalPlayer] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -310,8 +312,7 @@ export function LineupEditor({
     byPlayer,
     openSpot,
     setOpenSpot,
-    openBreakdown,
-    setOpenBreakdown,
+    openPlayer: setModalPlayer,
     roster,
     ratings,
     health,
@@ -324,6 +325,8 @@ export function LineupEditor({
     wide,
     editable,
   };
+
+  const modalEntry = modalPlayer ? byPlayer.get(modalPlayer) : undefined;
 
   return (
     <div className="space-y-4">
@@ -399,6 +402,7 @@ export function LineupEditor({
                   timeZone={timeZone}
                   leagueId={leagueId}
                   injury={injuryOf(health, entry.playerId)}
+                  onOpen={() => setModalPlayer(entry.playerId)}
                 />
                 {!editable ? null : entry.locked ? (
                   <LockBadge mode={lockMode} />
@@ -415,6 +419,17 @@ export function LineupEditor({
             ))}
           </ul>
         </section>
+      )}
+
+      {modalEntry && (
+        <PlayerCardModal
+          entry={modalEntry}
+          rating={ratings[modalEntry.playerId]}
+          injury={injuryOf(health, modalEntry.playerId)}
+          timeZone={timeZone}
+          leagueId={leagueId}
+          onClose={() => setModalPlayer(null)}
+        />
       )}
     </div>
   );
@@ -491,8 +506,8 @@ interface ListProps {
   byPlayer: Map<string, RosterEntry>;
   openSpot: string | null;
   setOpenSpot: (key: string | null) => void;
-  openBreakdown: string | null;
-  setOpenBreakdown: (key: string | null) => void;
+  /** Opens a player's detail card (name / opponent / points all call it). */
+  openPlayer: (playerId: string | null) => void;
   roster: RosterEntry[];
   ratings: Record<string, StarterRating>;
   /** player id -> this week's availability (bye / out / injury badge). */
@@ -575,8 +590,7 @@ function InjuryBadge({ label, tone }: { label: string; tone: InjuryTone }) {
 function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
   const {
     setOpenSpot,
-    openBreakdown,
-    setOpenBreakdown,
+    openPlayer,
     lockMode,
     timeZone,
     leagueId,
@@ -610,8 +624,6 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
               ? gameStatus(entry.game, entry.player.team_abbr, timeZone)
               : null;
             const rating = entry ? ratings[entry.playerId] : undefined;
-            const showBreakdown =
-              entry != null && openBreakdown === spot.key;
 
             return (
               <Fragment key={spot.key}>
@@ -623,12 +635,13 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                     {entry ? (
                       <>
                         <div className="flex items-center gap-1.5">
-                          <Link
-                            href={`/l/${leagueId}/players/${entry.playerId}`}
-                            className="truncate font-medium hover:text-accent"
+                          <button
+                            type="button"
+                            onClick={() => openPlayer(entry.playerId)}
+                            className="truncate text-left font-medium hover:text-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                           >
                             {entry.player.full_name}
-                          </Link>
+                          </button>
                           {health.get(entry.playerId)?.injuryLabel && (
                             <InjuryBadge
                               label={health.get(entry.playerId)!.injuryLabel!}
@@ -651,18 +664,19 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                         <span className="text-negative">BYE</span>
                       ) : (
                         <div className="flex flex-col items-start gap-1">
-                          <span className="tabular-nums">
-                            <OpponentLink
-                              leagueId={leagueId}
-                              opponent={entry.opponent}
-                              oppAbbr={rating?.opponent ?? null}
-                              position={entry.player.position}
-                            />
+                          <button
+                            type="button"
+                            onClick={() => openPlayer(entry.playerId)}
+                            className="tabular-nums hover:text-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                          >
+                            <span className="underline decoration-dotted underline-offset-2">
+                              {entry.opponent}
+                            </span>
                             <span className="muted">
                               {" · "}
                               <GameStatusText status={status} />
                             </span>
-                          </span>
+                          </button>
                           <MatchupChip leagueId={leagueId} rating={rating} />
                         </div>
                       ))}
@@ -671,10 +685,7 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                     {entry && (
                       <PointsButton
                         entry={entry}
-                        open={showBreakdown}
-                        onToggle={() =>
-                          setOpenBreakdown(showBreakdown ? null : spot.key)
-                        }
+                        onOpen={() => openPlayer(entry.playerId)}
                       />
                     )}
                   </td>
@@ -710,13 +721,6 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                     </div>
                   </td>
                 </tr>
-                {showBreakdown && entry && (
-                  <tr>
-                    <td colSpan={5} className="bg-surface-2/40 px-3 py-2">
-                      <ScoreBreakdown entry={entry} />
-                    </td>
-                  </tr>
-                )}
                 {isOpen && (
                   <tr>
                     <td colSpan={5} className="bg-surface-2/40 p-3">
@@ -747,8 +751,7 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
 function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
   const {
     setOpenSpot,
-    openBreakdown,
-    setOpenBreakdown,
+    openPlayer,
     lockMode,
     timeZone,
     leagueId,
@@ -764,7 +767,6 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
           spot,
           props,
         );
-        const showBreakdown = entry != null && openBreakdown === spot.key;
 
         return (
           <li
@@ -784,6 +786,7 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                   leagueId={leagueId}
                   showPoints={false}
                   injury={injuryOf(health, entry.playerId)}
+                  onOpen={() => openPlayer(entry.playerId)}
                 />
               ) : (
                 <span className="muted flex-1 text-sm italic">Empty</span>
@@ -792,10 +795,7 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
               {entry && (
                 <PointsButton
                   entry={entry}
-                  open={showBreakdown}
-                  onToggle={() =>
-                    setOpenBreakdown(showBreakdown ? null : spot.key)
-                  }
+                  onOpen={() => openPlayer(entry.playerId)}
                 />
               )}
 
@@ -817,12 +817,6 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
             {entry && entry.game !== null && ratings[entry.playerId] && (
               <div className="mt-1.5 pl-14">
                 <MatchupChip leagueId={leagueId} rating={ratings[entry.playerId]} />
-              </div>
-            )}
-
-            {showBreakdown && entry && (
-              <div className="mt-2 pl-14">
-                <ScoreBreakdown entry={entry} />
               </div>
             )}
 
@@ -974,19 +968,17 @@ function OpponentLink({
 }
 
 /**
- * A player's fantasy points for the week, as a button that opens the
- * scoring breakdown -- the stats that earned (or cost) each point, so
- * "where did that come from" is answerable in place. A live score keeps
- * its asterisk.
+ * A player's fantasy points for the week, as a button that opens his
+ * detail card -- the scoring breakdown lives there, alongside the rest.
+ * A live score keeps its asterisk. With no breakdown to show (a week not
+ * yet played) it is plain text.
  */
 function PointsButton({
   entry,
-  open,
-  onToggle,
+  onOpen,
 }: {
   entry: RosterEntry;
-  open: boolean;
-  onToggle: () => void;
+  onOpen: () => void;
 }) {
   const hasBreakdown = Object.keys(entry.breakdown).length > 0;
   const label = (
@@ -1003,12 +995,9 @@ function PointsButton({
   return (
     <button
       type="button"
-      onClick={onToggle}
-      aria-expanded={open}
+      onClick={onOpen}
       title="Scoring breakdown"
-      className={`shrink-0 rounded-md px-1.5 py-0.5 text-right tabular-nums hover:bg-surface-2 hover:text-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
-        open ? "bg-surface-2 text-accent" : ""
-      }`}
+      className="shrink-0 rounded-md px-1.5 py-0.5 text-right tabular-nums hover:bg-surface-2 hover:text-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     >
       {label}
     </button>
@@ -1062,6 +1051,166 @@ function ScoreBreakdown({ entry }: { entry: RosterEntry }) {
 }
 
 /**
+ * A player's detail card, over My Team rather than a page away.
+ *
+ * Opened by tapping his name, his opponent or his points -- so all three
+ * answer in place, and closing the card (the X, the backdrop, or Escape)
+ * leaves you exactly where you were on the lineup. It gathers everything
+ * the row only hints at: who he is and what's wrong with him, the week's
+ * matchup and how that defense rates against his position, and the full
+ * scoring breakdown. Links to the full profile and defense pages are
+ * there for anyone who wants the deep dive, but nobody is forced onto
+ * another page to read one number.
+ */
+function PlayerCardModal({
+  entry,
+  rating,
+  injury,
+  timeZone,
+  leagueId,
+  onClose,
+}: {
+  entry: RosterEntry;
+  rating: StarterRating | undefined;
+  injury: { label: string; tone: InjuryTone } | null;
+  timeZone: string;
+  leagueId: string;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const p = entry.player;
+  const onBye = entry.game === null;
+  const status = gameStatus(entry.game, p.team_abbr, timeZone);
+  const outlook = describeInjury(p)?.outlook ?? null;
+  const oppAbbr = opponentAbbr(entry);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${p.full_name} detail`}
+      onClick={onClose}
+    >
+      <div
+        className="card max-h-[85vh] w-full max-w-md overflow-y-auto rounded-b-none sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-start gap-3">
+          {/* A plain img: a headshot is an arbitrary remote URL, not a
+              next/image-optimised asset. */}
+          {p.headshot_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={p.headshot_url}
+              alt=""
+              aria-hidden
+              className="size-14 shrink-0 rounded-full border border-border bg-surface-2 object-cover"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="h2 truncate">{p.full_name}</h2>
+              {injury && <InjuryBadge label={injury.label} tone={injury.tone} />}
+            </div>
+            <p className="muted text-sm">
+              {positionLabel(p.position)} &middot; {p.team_abbr ?? "FA"}
+              {p.jersey_number != null && <> &middot; #{p.jersey_number}</>}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="shrink-0 rounded-md px-2 py-1 text-lg text-muted hover:bg-surface-2 hover:text-foreground"
+          >
+            &times;
+          </button>
+        </div>
+
+        {injury && outlook && (
+          <p
+            className={`mb-3 rounded-md border px-2.5 py-1.5 text-sm ${INJURY_CLASS[injury.tone]}`}
+          >
+            {outlook}
+          </p>
+        )}
+
+        {/* This week: opponent, status, matchup rating, points. */}
+        <div className="mb-3 rounded-lg border border-border bg-surface-2/40 p-3">
+          <p className="muted mb-1 text-xs tracking-wide uppercase">
+            This week
+          </p>
+          {onBye ? (
+            <p className="text-negative text-sm font-medium">
+              On a bye — scores nothing this week.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm">
+                <span className="font-medium">{entry.opponent}</span>
+                {status && (
+                  <span className="muted">
+                    {" · "}
+                    <GameStatusText status={status} />
+                  </span>
+                )}
+              </p>
+              {rating && (
+                <div className="mt-1.5">
+                  <MatchupChip leagueId={leagueId} rating={rating} />
+                </div>
+              )}
+            </>
+          )}
+          <p className="mt-2 text-sm">
+            <span className="score text-lg">{entry.points.toFixed(1)}</span> pts
+            {!entry.isFinal && entry.points !== 0 && (
+              <span className="muted text-xs"> (live)</span>
+            )}
+          </p>
+        </div>
+
+        {/* Scoring breakdown, the same table the points button used to
+            expand inline. */}
+        <div className="mb-3">
+          <p className="muted mb-1.5 text-xs tracking-wide uppercase">
+            Scoring
+          </p>
+          <ScoreBreakdown entry={entry} />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/l/${leagueId}/players/${entry.playerId}`}
+            className="btn btn-sm btn-primary"
+          >
+            Full profile
+          </Link>
+          {!onBye && oppAbbr && (
+            <Link
+              href={`/l/${leagueId}/defense?team=${oppAbbr}${
+                p.position ? `&pos=${p.position}` : ""
+              }`}
+              className="btn btn-sm"
+            >
+              How {oppAbbr} defends {positionLabel(p.position)}
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Name over a line of detail. `stacked` (the phone row) splits the
  * detail in two -- who he plays, then how it is going -- so neither is
  * truncated away on a narrow screen. With `leagueId` the name links to
@@ -1075,31 +1224,47 @@ function PlayerLine({
   leagueId,
   showPoints = true,
   injury,
+  onOpen,
 }: {
   entry: RosterEntry;
   timeZone: string;
   stacked?: boolean;
-  /** When set, the name and opponent become links. */
+  /** When set (and no onOpen), the name and opponent become links. */
   leagueId?: string;
   /** Hide the points here when a separate control shows them. */
   showPoints?: boolean;
   /** His injury designation, shown as a badge beside the name. */
   injury?: { label: string; tone: InjuryTone } | null;
+  /**
+   * Opens his detail card. When set, the name and opponent are buttons
+   * that open it in place rather than links that navigate away -- the
+   * whole point of the card on My Team.
+   */
+  onOpen?: () => void;
 }) {
   const onBye = entry.game === null;
   const status = gameStatus(entry.game, entry.player.team_abbr, timeZone);
 
-  const opponent =
-    leagueId && !onBye ? (
-      <OpponentLink
-        leagueId={leagueId}
-        opponent={entry.opponent}
-        oppAbbr={opponentAbbr(entry)}
-        position={entry.player.position}
-      />
-    ) : (
-      entry.opponent
-    );
+  const opponent = onBye ? (
+    entry.opponent
+  ) : onOpen ? (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="underline decoration-dotted underline-offset-2 hover:text-accent"
+    >
+      {entry.opponent}
+    </button>
+  ) : leagueId ? (
+    <OpponentLink
+      leagueId={leagueId}
+      opponent={entry.opponent}
+      oppAbbr={opponentAbbr(entry)}
+      position={entry.player.position}
+    />
+  ) : (
+    entry.opponent
+  );
 
   const who = (
     <>
@@ -1120,7 +1285,15 @@ function PlayerLine({
     </>
   );
 
-  const name = leagueId ? (
+  const name = onOpen ? (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="block truncate text-left text-sm font-medium hover:text-accent"
+    >
+      {entry.player.full_name}
+    </button>
+  ) : leagueId ? (
     <Link
       href={`/l/${leagueId}/players/${entry.playerId}`}
       className="block truncate text-sm font-medium hover:text-accent"
