@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { loadWrapped } from "./data";
 import { Scenes } from "./scenes";
 import { Scene, Reveal, PlayerLine, WeekSpark, pts } from "./ui";
-import { RaceBars, StandingsLine, VarianceChart, Headshot, CountUp, type BarSeries, type OutlierMark, type RaceTeam } from "./charts";
+import { RaceBars, StandingsLine, VarianceChart, BetScatter, Headshot, CountUp, type BarSeries, type OutlierMark, type RaceTeam } from "./charts";
 import { TradeCard } from "./trade-card";
+import { buildBetsRecap } from "@/lib/wrapped/bets/compute";
 
 export async function generateMetadata({
   params,
@@ -47,6 +48,20 @@ export default async function LeagueWrappedPage({
   }));
   const outliers: OutlierMark[] = L.scoreOutliers.map((o) => ({ teamId: o.teamId, week: o.week, kind: o.kind }));
   const raceTeams: RaceTeam[] = recap.teams.map((t) => ({ id: t.team.id, nickname: t.team.nickname, color: t.team.color, iconUrl: t.team.iconUrl }));
+
+  const bets = buildBetsRecap(recap.teams.map((t) => ({ id: t.team.id, nick: t.team.nickname, color: t.team.color })));
+  const betMaxPct = Math.max(0.01, ...bets.owners.map((o) => (o.w + o.l > 0 ? o.pct : 0)));
+  const betScatter = bets.owners
+    .filter((o) => o.avgDecimal != null && o.graded >= 3)
+    .map((o) => ({ teamId: o.teamId, nick: o.nick, color: o.color, pct: o.pct, avgDecimal: o.avgDecimal as number }));
+  const betAwards = [
+    { label: "Sharpest", icon: "🎯", a: bets.sharpest },
+    { label: "Biggest hit", icon: "💰", a: bets.biggestHit, foot: bets.biggestHit ? `${bets.biggestHit.wager} · Wk${bets.biggestHit.week}` : undefined },
+    { label: "Riskiest", icon: "🎲", a: bets.riskiest },
+    { label: "Chalk merchant", icon: "🧱", a: bets.chalkiest },
+    { label: "Ice cold", icon: "🧊", a: bets.coldest },
+    { label: "Ass Clown", icon: "🤡", a: bets.assClown },
+  ].filter((x) => x.a);
 
   const maxPF = L.scoringRanks[0];
   const minPF = L.scoringRanks[L.scoringRanks.length - 1];
@@ -457,6 +472,63 @@ export default async function LeagueWrappedPage({
           <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>Games above .500</h2></Reveal>
           <Reveal i={2}><p className="lede mt-2">Every team&apos;s climb (or slide) through the year — wins minus losses, week by week, each owner in their colour.</p></Reveal>
           <Reveal i={3} className="mt-5"><StandingsLine standings={L.standingsByWeek} teams={raceTeams} /></Reveal>
+        </Scene>
+
+        {/* weekly wager — intro */}
+        <Scene wash1="rgba(47,196,120,0.26)" wash2="rgba(8,24,16,0.7)">
+          <Reveal i={0}><p className="kicker">Side action</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.8rem,7vw,3.4rem)" }}>The Weekly Wager</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2">Every week, every owner posts one bet. Duck it and you&apos;re the week&apos;s Ass Clown. Through Week {bets.throughWeek}, here&apos;s who&apos;s actually good at this — and who should never touch a sportsbook again.</p></Reveal>
+        </Scene>
+
+        {/* weekly wager — leaderboard */}
+        <Scene wash1="rgba(47,196,120,0.3)" wash2="rgba(8,24,16,0.72)">
+          <Reveal i={0}><p className="kicker">The book · ranked by win rate</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>Against the spread</h2></Reveal>
+          <Reveal i={2} className="mt-4">
+            <div className="betboard">
+              {bets.owners.map((o, i) => (
+                <div className="bb-row" key={o.teamId} style={{ ["--tc" as string]: o.color }}>
+                  <span className="bb-rank">{i + 1}</span>
+                  <span className="bb-name">{o.nick}{o.ducked > 0 ? <span className="bb-duck" title={`Ducked ${o.ducked}×`}> 🤡</span> : null}</span>
+                  <span className="bb-rec">{o.w}-{o.l}{o.p ? `-${o.p}` : ""}</span>
+                  <span className="bb-bar"><span style={{ width: `${(o.w + o.l > 0 ? o.pct / betMaxPct : 0) * 100}%`, background: o.color }} /></span>
+                  <span className="bb-pct">{o.w + o.l > 0 ? `${Math.round(o.pct * 100)}%` : "—"}</span>
+                  <span className="bb-odds">{o.avgDecimal != null ? `${o.avgDecimal.toFixed(2)}x` : "—"}</span>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+          <Reveal i={3}><p className="muted-fine mt-3">Win rate = wins ÷ (wins + losses); pushes set aside. Right column is average payout — how big a price they take on. 🤡 = ducked the weekly bet.</p></Reveal>
+        </Scene>
+
+        {/* weekly wager — risk vs reward */}
+        {betScatter.length > 0 && (
+          <Scene wash1="rgba(47,196,120,0.28)" wash2="rgba(8,20,30,0.72)">
+            <Reveal i={0}><p className="kicker">Risk vs. reward</p></Reveal>
+            <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>Who&apos;s a sharp, who&apos;s a degenerate</h2></Reveal>
+            <Reveal i={2}><p className="lede mt-2">Up the wall is win rate. Across the floor is how long a price they chase. Top-left: cashing chalk. Bottom-right: lighting money on fire with a smile.</p></Reveal>
+            <Reveal i={3} className="mt-4"><BetScatter owners={betScatter} xMax={bets.maxDecimal} /></Reveal>
+          </Scene>
+        )}
+
+        {/* weekly wager — superlatives */}
+        <Scene wash1="rgba(47,196,120,0.3)" wash2="rgba(8,24,16,0.72)">
+          <Reveal i={0}><p className="kicker">The wager awards</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>Superlatives at the window</h2></Reveal>
+          <Reveal i={2} className="mt-4">
+            <div className="betawards">
+              {betAwards.map((x) => (
+                <div className="ba" key={x.label} style={{ ["--tc" as string]: x.a!.color }}>
+                  <span className="ba-icon" aria-hidden="true">{x.icon}</span>
+                  <span className="ba-label">{x.label}</span>
+                  <span className="ba-name">{x.a!.nick}</span>
+                  <span className="ba-value">{x.a!.value}</span>
+                  <span className="ba-foot">{("foot" in x && x.foot) ? x.foot : x.a!.detail}</span>
+                </div>
+              ))}
+            </div>
+          </Reveal>
         </Scene>
 
         {/* team picker */}

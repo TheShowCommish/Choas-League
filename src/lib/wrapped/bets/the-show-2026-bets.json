@@ -1,0 +1,654 @@
+{
+  "pulledAt": "2026-12-05T19:26:17.385Z",
+  "throughWeek": 7,
+  "bets": [
+    {
+      "week": 2,
+      "teamId": 2,
+      "wager": "Caleb Williams 1.5+ Passing TDs",
+      "status": "loss",
+      "american": -126,
+      "decimal": 1.793650794,
+      "confidence": 99
+    },
+    {
+      "week": 2,
+      "teamId": 4,
+      "wager": "Jeanty anytime",
+      "status": "loss",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 97
+    },
+    {
+      "week": 2,
+      "teamId": 13,
+      "wager": "George Pickens 50+ yads",
+      "status": "loss",
+      "american": -203,
+      "decimal": 1.492610837,
+      "confidence": 95
+    },
+    {
+      "week": 2,
+      "teamId": 9,
+      "wager": "Bucky Irving Anytime TD",
+      "status": "loss",
+      "american": -105,
+      "decimal": 1.952380952,
+      "confidence": 95
+    },
+    {
+      "week": 2,
+      "teamId": 3,
+      "wager": "Bijan anytime",
+      "status": "loss",
+      "american": -175,
+      "decimal": 1.571428571,
+      "confidence": 99
+    },
+    {
+      "week": 2,
+      "teamId": 5,
+      "wager": "Financial Backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 2,
+      "teamId": 1,
+      "wager": "Saquon 80+ yards",
+      "status": "loss",
+      "american": -107,
+      "decimal": 1.934579439,
+      "confidence": 97
+    },
+    {
+      "week": 2,
+      "teamId": 12,
+      "wager": "Deandre Swift Anytimr",
+      "status": "loss",
+      "american": -135,
+      "decimal": 1.740740741,
+      "confidence": 99
+    },
+    {
+      "week": 2,
+      "teamId": 11,
+      "wager": "Panthers ML",
+      "status": "win",
+      "american": -155,
+      "decimal": 1.64516129,
+      "confidence": 99
+    },
+    {
+      "week": 2,
+      "teamId": 7,
+      "wager": "Garret Wilson 70+ yards",
+      "status": "loss",
+      "american": -103,
+      "decimal": 1.970873786,
+      "confidence": 95
+    },
+    {
+      "week": 2,
+      "teamId": 10,
+      "wager": "Saquon anytime",
+      "status": "loss",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 97
+    },
+    {
+      "week": 2,
+      "teamId": 8,
+      "wager": "Pats spread",
+      "status": "win",
+      "american": -112,
+      "decimal": 1.892857143,
+      "confidence": 90
+    },
+    {
+      "week": 3,
+      "teamId": 2,
+      "wager": "Financial backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 3,
+      "teamId": 4,
+      "wager": "Jeanty Anytime TD",
+      "status": "loss",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 95
+    },
+    {
+      "week": 3,
+      "teamId": 13,
+      "wager": "Saints -3.5",
+      "status": "loss",
+      "american": -102,
+      "decimal": 1.980392157,
+      "confidence": 99
+    },
+    {
+      "week": 3,
+      "teamId": 9,
+      "wager": "Amon Ra anytime TD",
+      "status": "win",
+      "american": -130,
+      "decimal": 1.769230769,
+      "confidence": 95
+    },
+    {
+      "week": 3,
+      "teamId": 3,
+      "wager": "Jadarian Price anytime",
+      "status": "loss",
+      "american": 145,
+      "decimal": 2.45,
+      "confidence": 95
+    },
+    {
+      "week": 3,
+      "teamId": 5,
+      "wager": "Denzel Boston Anytime",
+      "status": "loss",
+      "american": 225,
+      "decimal": 3.25,
+      "confidence": 95
+    },
+    {
+      "week": 3,
+      "teamId": 1,
+      "wager": "Jets cover",
+      "status": "push",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 70
+    },
+    {
+      "week": 3,
+      "teamId": 12,
+      "wager": "Gibbs anytime",
+      "status": "win",
+      "american": -295,
+      "decimal": 1.338983051,
+      "confidence": 97
+    },
+    {
+      "week": 3,
+      "teamId": 11,
+      "wager": "bills -2.5",
+      "status": "win",
+      "american": -248,
+      "decimal": 1.403225806,
+      "confidence": 99
+    },
+    {
+      "week": 3,
+      "teamId": 7,
+      "wager": "Orende Gasden U 37.5 yds",
+      "status": "win",
+      "american": -112,
+      "decimal": 1.892857143,
+      "confidence": 95
+    },
+    {
+      "week": 3,
+      "teamId": 10,
+      "wager": "Bryce young +220 passing yards",
+      "status": "win",
+      "american": -114,
+      "decimal": 1.877192982,
+      "confidence": 95
+    },
+    {
+      "week": 3,
+      "teamId": 8,
+      "wager": "Ravens ML",
+      "status": "win",
+      "american": -166,
+      "decimal": 1.602409639,
+      "confidence": 99
+    },
+    {
+      "week": 4,
+      "teamId": 2,
+      "wager": "Financial backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 4,
+      "teamId": 4,
+      "wager": "Jeanty anytime",
+      "status": "loss",
+      "american": -130,
+      "decimal": 1.769230769,
+      "confidence": 95
+    },
+    {
+      "week": 4,
+      "teamId": 13,
+      "wager": "Packers -3",
+      "status": "push",
+      "american": -110,
+      "decimal": 1.909090909,
+      "confidence": 90
+    },
+    {
+      "week": 4,
+      "teamId": 9,
+      "wager": "Bryce young 2+ TDs",
+      "status": "win",
+      "american": -138,
+      "decimal": 1.724637681,
+      "confidence": 95
+    },
+    {
+      "week": 4,
+      "teamId": 3,
+      "wager": "Broncos +3",
+      "status": "loss",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 99
+    },
+    {
+      "week": 4,
+      "teamId": 5,
+      "wager": "Malik 5+ rec",
+      "status": "win",
+      "american": -147,
+      "decimal": 1.680272109,
+      "confidence": 95
+    },
+    {
+      "week": 4,
+      "teamId": 1,
+      "wager": "Bills -9.5",
+      "status": "loss",
+      "american": 115,
+      "decimal": 2.15,
+      "confidence": 99
+    },
+    {
+      "week": 4,
+      "teamId": 12,
+      "wager": "Gibbs 2+",
+      "status": "loss",
+      "american": 145,
+      "decimal": 2.45,
+      "confidence": 95
+    },
+    {
+      "week": 4,
+      "teamId": 11,
+      "wager": "Jags +3.5",
+      "status": "win",
+      "american": 150,
+      "decimal": 2.5,
+      "confidence": 99
+    },
+    {
+      "week": 4,
+      "teamId": 7,
+      "wager": "Jets ML",
+      "status": "loss",
+      "american": 164,
+      "decimal": 2.64,
+      "confidence": 99
+    },
+    {
+      "week": 4,
+      "teamId": 10,
+      "wager": "Montgomery Anytime TD",
+      "status": "loss",
+      "american": -130,
+      "decimal": 1.769230769,
+      "confidence": 95
+    },
+    {
+      "week": 4,
+      "teamId": 8,
+      "wager": "Texans ML",
+      "status": "loss",
+      "american": -148,
+      "decimal": 1.675675676,
+      "confidence": 99
+    },
+    {
+      "week": 5,
+      "teamId": 2,
+      "wager": "Loveland o3.5 receptions",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 4,
+      "wager": "Jeanty anytime",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 13,
+      "wager": "Raiders +3.5",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 99
+    },
+    {
+      "week": 5,
+      "teamId": 9,
+      "wager": "Amon ra anytime",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 3,
+      "wager": "James cook anyone",
+      "status": "win",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 5,
+      "wager": "Rodgers 2+ passing TDs",
+      "status": "win",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 1,
+      "wager": "Bears ML",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 99
+    },
+    {
+      "week": 5,
+      "teamId": 12,
+      "wager": "Jahmyr anytime",
+      "status": "win",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 11,
+      "wager": "Ultimate cuck",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 5,
+      "teamId": 7,
+      "wager": "Tee Higgins Td",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 10,
+      "wager": "Omarion Hampton anytime",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 95
+    },
+    {
+      "week": 5,
+      "teamId": 8,
+      "wager": "Browns ML",
+      "status": "loss",
+      "american": null,
+      "decimal": null,
+      "confidence": 99
+    },
+    {
+      "week": 6,
+      "teamId": 2,
+      "wager": "Swift 15+ receiving yards",
+      "status": "win",
+      "american": -129,
+      "decimal": 1.775193798,
+      "confidence": 95
+    },
+    {
+      "week": 6,
+      "teamId": 4,
+      "wager": "Tanner McKee 225+ passing yards",
+      "status": "loss",
+      "american": 140,
+      "decimal": 2.4,
+      "confidence": 95
+    },
+    {
+      "week": 6,
+      "teamId": 13,
+      "wager": "CAR -3",
+      "status": "win",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 99
+    },
+    {
+      "week": 6,
+      "teamId": 9,
+      "wager": "Christian Watson Anytime TD",
+      "status": "loss",
+      "american": 120,
+      "decimal": 2.2,
+      "confidence": 95
+    },
+    {
+      "week": 6,
+      "teamId": 3,
+      "wager": "Bears ML",
+      "status": "win",
+      "american": -120,
+      "decimal": 1.833333333,
+      "confidence": 99
+    },
+    {
+      "week": 6,
+      "teamId": 5,
+      "wager": "Malik Receptions 6+",
+      "status": "win",
+      "american": -140,
+      "decimal": 1.714285714,
+      "confidence": 95
+    },
+    {
+      "week": 6,
+      "teamId": 1,
+      "wager": "Ultimate bumhole",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 6,
+      "teamId": 12,
+      "wager": "Tony pollard anytime",
+      "status": "loss",
+      "american": 115,
+      "decimal": 2.15,
+      "confidence": 95
+    },
+    {
+      "week": 6,
+      "teamId": 11,
+      "wager": "Saints ML",
+      "status": "win",
+      "american": -108,
+      "decimal": 1.925925926,
+      "confidence": 99
+    },
+    {
+      "week": 6,
+      "teamId": 7,
+      "wager": "Geno 250+",
+      "status": "win",
+      "american": 207,
+      "decimal": 3.07,
+      "confidence": 85
+    },
+    {
+      "week": 6,
+      "teamId": 10,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 6,
+      "teamId": 8,
+      "wager": "Bills and chiefs ML",
+      "status": "win",
+      "american": -139,
+      "decimal": 1.71942446,
+      "confidence": 99
+    },
+    {
+      "week": 7,
+      "teamId": 2,
+      "wager": "Bijan 25+ rec yards",
+      "status": "win",
+      "american": -171,
+      "decimal": 1.584795322,
+      "confidence": 95
+    },
+    {
+      "week": 7,
+      "teamId": 4,
+      "wager": "Tanner Mckee 200+",
+      "status": "win",
+      "american": 102,
+      "decimal": 2.02,
+      "confidence": 90
+    },
+    {
+      "week": 7,
+      "teamId": 13,
+      "wager": "Cleveland -2.5",
+      "status": "win",
+      "american": -108,
+      "decimal": 1.925925926,
+      "confidence": 99
+    },
+    {
+      "week": 7,
+      "teamId": 9,
+      "wager": "Christian Watson Anytime",
+      "status": "loss",
+      "american": 125,
+      "decimal": 2.25,
+      "confidence": 95
+    },
+    {
+      "week": 7,
+      "teamId": 3,
+      "wager": "Zay anytime",
+      "status": "win",
+      "american": 210,
+      "decimal": 3.1,
+      "confidence": 95
+    },
+    {
+      "week": 7,
+      "teamId": 5,
+      "wager": "Zay Flowers 80+ yards",
+      "status": "win",
+      "american": 164,
+      "decimal": 2.64,
+      "confidence": 95
+    },
+    {
+      "week": 7,
+      "teamId": 1,
+      "wager": "Chase brown anytime",
+      "status": "loss",
+      "american": -105,
+      "decimal": 1.952380952,
+      "confidence": 95
+    },
+    {
+      "week": 7,
+      "teamId": 12,
+      "wager": "Joe Burrow 2+ TD",
+      "status": "win",
+      "american": -195,
+      "decimal": 1.512820513,
+      "confidence": 99
+    },
+    {
+      "week": 7,
+      "teamId": 11,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 7,
+      "teamId": 7,
+      "wager": "Garret Wilson 100+ yards",
+      "status": "loss",
+      "american": 352,
+      "decimal": 4.52,
+      "confidence": 99
+    },
+    {
+      "week": 7,
+      "teamId": 10,
+      "wager": "Ultimate bumhole",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null
+    },
+    {
+      "week": 7,
+      "teamId": 8,
+      "wager": "Judkins anytime",
+      "status": "win",
+      "american": 190,
+      "decimal": 2.9,
+      "confidence": 95
+    }
+  ]
+}

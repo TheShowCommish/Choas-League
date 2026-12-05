@@ -342,6 +342,64 @@ export function VarianceChart({
 }
 
 /**
+ * Risk vs. reward for the weekly wager: average payout (decimal odds) across
+ * the floor, win% up the wall. Favourites hug the left, longshot-chasers sit
+ * out right; the sharps ride high. Each owner is a dot in their colour that
+ * springs in on view.
+ */
+export function BetScatter({
+  owners,
+  xMax,
+}: {
+  owners: { teamId: number; nick: string; color: string; pct: number; avgDecimal: number }[];
+  xMax: number;
+}) {
+  const { ref } = useStepOnView(1);
+  const W = 680, H = 430;
+  const padL = 48, padR = 24, padT = 24, padB = 44;
+  const x0 = 1.4, x1 = Math.max(2.6, xMax + 0.15);
+  const px = (d: number) => padL + ((d - x0) / (x1 - x0)) * (W - padL - padR);
+  const py = (p: number) => padT + (1 - p) * (H - padT - padB);
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const xTicks: number[] = [];
+  for (let d = 1.5; d <= x1; d += 0.5) xTicks.push(d);
+
+  return (
+    <div className="betscatter" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Win rate versus average payout by owner">
+        {yTicks.map((p) => (
+          <g key={`y${p}`}>
+            <line x1={padL} y1={py(p)} x2={W - padR} y2={py(p)} className={`bs-grid${p === 0.5 ? " bs-mid" : ""}`} />
+            <text x={padL - 8} y={py(p) + 4} className="bs-axis" textAnchor="end">{Math.round(p * 100)}%</text>
+          </g>
+        ))}
+        {xTicks.map((d) => (
+          <g key={`x${d}`}>
+            <line x1={px(d)} y1={padT} x2={px(d)} y2={H - padB} className="bs-grid bs-faint" />
+            <text x={px(d)} y={H - padB + 20} className="bs-axis" textAnchor="middle">{d.toFixed(1)}x</text>
+          </g>
+        ))}
+        <text x={(padL + W - padR) / 2} y={H - 6} className="bs-axislabel" textAnchor="middle">
+          average payout · chalk ◄ ─ ► longshots
+        </text>
+        {owners.map((o, i) => (
+          <g
+            key={o.teamId}
+            className="bs-pt"
+            style={{ ["--d" as string]: `${i * 45}ms`, transformOrigin: `${px(o.avgDecimal)}px ${py(o.pct)}px` }}
+          >
+            <circle cx={px(o.avgDecimal)} cy={py(o.pct)} r={7} fill={o.color} />
+            <text x={px(o.avgDecimal)} y={py(o.pct) - 11} className="bs-label" fill={o.color} textAnchor="middle">
+              {o.nick}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+/**
  * A team's season as a line graph: points for vs points against each week,
  * with the gap shaded green when they won and red when they lost. The lines
  * draw themselves in on view.
