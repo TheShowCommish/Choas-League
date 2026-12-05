@@ -120,6 +120,100 @@ export function matchupStatusLabel(matchup: Matchup): string {
 }
 
 /**
+ * The whole week at a glance: every game as a small tile in a strip you
+ * swipe, so a phone doesn't have to scroll the full cards to see where
+ * the league stands. Mobile only -- the desktop list is already compact
+ * enough to take in at once. Each tile taps through to the game, and the
+ * viewer's own is ringed so it is the first thing the eye lands on.
+ */
+export function MatchupScoreboard({
+  leagueId,
+  matchups,
+  teamById,
+  myTeamId,
+}: {
+  leagueId: string;
+  matchups: Matchup[];
+  teamById: Map<string, Team>;
+  myTeamId: string | null;
+}) {
+  return (
+    <div className="-mx-4 overflow-x-auto px-4 md:hidden">
+      <div className="flex gap-2 pb-1">
+        {matchups.map((m) => {
+          const home = teamById.get(m.home_team_id) ?? null;
+          if (!home) return null;
+          const away = m.away_team_id
+            ? (teamById.get(m.away_team_id) ?? null)
+            : null;
+          const mine = m.home_team_id === myTeamId || m.away_team_id === myTeamId;
+          const final = m.status === "final";
+          const winner = matchupWinner(m);
+          const played = m.status !== "scheduled";
+
+          return (
+            <Link
+              key={m.id}
+              href={`/l/${leagueId}/matchups/${m.id}`}
+              className={`w-28 shrink-0 rounded-lg border bg-surface-2 p-2 ${
+                mine ? "border-accent" : "border-border"
+              }`}
+            >
+              <ScoreboardLine
+                team={away}
+                score={Number(m.away_score)}
+                played={played}
+                lead={final && winner === "away"}
+              />
+              <ScoreboardLine
+                team={home}
+                score={Number(m.home_score)}
+                played={played}
+                lead={final && winner === "home"}
+              />
+              <p className="muted mt-1 text-[10px] tracking-wide uppercase">
+                {matchupStatusLabel(m)}
+              </p>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** One side of a scoreboard tile: abbreviation and score, leader bold. */
+function ScoreboardLine({
+  team,
+  score,
+  played,
+  lead,
+}: {
+  team: Team | null;
+  score: number;
+  played: boolean;
+  lead: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-1">
+      <span
+        className={`truncate text-xs ${lead ? "font-bold" : "font-medium"}`}
+        style={team ? { color: safeColor(team.color) } : undefined}
+      >
+        {team?.abbreviation ?? "BYE"}
+      </span>
+      <span
+        className={`score shrink-0 text-sm tabular-nums ${
+          lead ? "text-foreground" : "text-muted"
+        }`}
+      >
+        {played ? score.toFixed(1) : "—"}
+      </span>
+    </div>
+  );
+}
+
+/**
  * A fixture as it appears in a list or a bracket: both sides, the
  * score, and what week it is being played.
  */

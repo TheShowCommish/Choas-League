@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Matchup, PlayoffSeed } from "@/lib/types";
 import { WeekTabs } from "../week-picker";
 import { PlayoffBracket } from "./bracket";
-import { MatchupCard } from "./matchup-card";
+import { MatchupCard, MatchupScoreboard } from "./matchup-card";
 
 export default async function MatchupsPage({
   params,
@@ -60,6 +60,15 @@ export default async function MatchupsPage({
   ]);
 
   const teamById = new Map(teams.map((t) => [t.id, t]));
+
+  // The viewer's own game first, so a phone opens on it. A stable sort,
+  // so every other fixture keeps the schedule's order behind it.
+  const isMine = (m: Matchup) =>
+    m.home_team_id === myTeam?.id || m.away_team_id === myTeam?.id;
+  const orderedMatchups = [...matchups].sort(
+    (a, b) => Number(isMine(b)) - Number(isMine(a)),
+  );
+
   // A team knocked out of the playoffs is seeded in both brackets.
   const seedsIn = (bracket: PlayoffSeed["bracket"]) =>
     new Map(
@@ -107,8 +116,18 @@ export default async function MatchupsPage({
           advancing={advancing}
         />
       ) : (
-        <ul className="space-y-3">
-          {matchups.map((m) => {
+        <>
+          {/* A phone opens on the viewer's own game: it is pulled to the
+              front of the list, and the swipe-strip scoreboard above gives
+              the rest of the week at a glance without scrolling. */}
+          <MatchupScoreboard
+            leagueId={leagueId}
+            matchups={orderedMatchups}
+            teamById={teamById}
+            myTeamId={myTeam?.id ?? null}
+          />
+          <ul className="space-y-3">
+          {orderedMatchups.map((m) => {
             // A matchup can outlive its team if the commissioner removes
             // one, so neither side is guaranteed to resolve.
             const home = teamById.get(m.home_team_id) ?? null;
@@ -134,7 +153,8 @@ export default async function MatchupsPage({
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </>
       )}
     </div>
   );

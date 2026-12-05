@@ -697,6 +697,17 @@ function WeekLineups({
         </div>
       )}
 
+      {/* A clear break: the starters above are the game, the bench below
+          is not. The rule and label separate them, and each side keeps
+          its own bench column beneath it. */}
+      <div className="flex items-center gap-3 pt-1">
+        <span className="h-px flex-1 bg-border" />
+        <span className="muted text-xs font-semibold tracking-wide uppercase">
+          Bench
+        </span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2">
         <BenchList
           team={away ?? home}
