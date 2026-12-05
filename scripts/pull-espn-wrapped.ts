@@ -220,6 +220,27 @@ const draft: SnapPick[] = (core.draftDetail?.picks ?? [])
   }
 }
 
+// ---- post-draft recap grades (the committed draft-day read) --------------
+// Letter grade + 0-100 score per team from the post-draft recap PDF the
+// commissioner pulled together, keyed by draft slot (round-1 pick number).
+// This is the "grade right after the draft" the end-of-season hindsight grade
+// is measured against.
+const POST_DRAFT_BY_SLOT: Record<number, { grade: string; score: number }> = {
+  1: { grade: "B", score: 73.2 }, 2: { grade: "A", score: 78.5 }, 3: { grade: "A-", score: 77.7 },
+  4: { grade: "B+", score: 75.7 }, 5: { grade: "C", score: 66.7 }, 6: { grade: "B", score: 73.3 },
+  7: { grade: "C", score: 66.9 }, 8: { grade: "B+", score: 74.6 }, 9: { grade: "B+", score: 75.4 },
+  10: { grade: "A", score: 78.5 }, 11: { grade: "B+", score: 75.1 }, 12: { grade: "B-", score: 71.2 },
+};
+{
+  const slotOf = new Map<number, number>();
+  for (const p of draft) if (p.round === 1) slotOf.set(p.teamId, p.roundPick);
+  for (const t of teams) {
+    const pg = POST_DRAFT_BY_SLOT[slotOf.get(t.id) ?? -1];
+    t.postDraftGrade = pg?.grade ?? null;
+    t.postDraftScore = pg?.score ?? null;
+  }
+}
+
 // ---- weekly boxscores: lineups + applied points -------------------------
 // Pull every week ESPN has a roster for (including the in-progress one), so
 // a just-made trade still shows up; scoring is trusted only through the
@@ -374,6 +395,26 @@ for (const [cur, cross] of crossByWeek) {
       }
     }
   }
+}
+
+// ---- known FAAB-for-player trades ESPN never files as trades -------------
+// Some deals are a player straight up for FAAB budget. ESPN files no trade
+// record and the roster diff can't tell them from a waiver add + drop, so the
+// commissioner names them here. Each reclassifies the matching add + drop into
+// a trade leg and records the budget that changed hands.
+const KNOWN_FAAB_TRADES: { playerId: string; fromTeamId: number; toTeamId: number; faab: number }[] = [
+  { playerId: "4702555", fromTeamId: 5, toTeamId: 9, faab: 10 }, // Jonah Coleman: Don -> Dirty Mig for $10
+];
+for (const kt of KNOWN_FAAB_TRADES) {
+  const add = moves.find((m) => m.kind === "add" && m.playerId === kt.playerId && m.teamId === kt.toTeamId);
+  const drop = moves.find((m) => m.kind === "drop" && m.playerId === kt.playerId && m.teamId === kt.fromTeamId);
+  if (!add || !drop) { console.warn(`  known FAAB trade not reconstructable: player ${kt.playerId}`); continue; }
+  const week = add.week;
+  const keep = (m: SnapMove) => m !== add && m !== drop;
+  moves.splice(0, moves.length, ...moves.filter(keep));
+  moves.push({ week, kind: "trade", playerId: kt.playerId, teamId: kt.toTeamId, fromTeamId: kt.fromTeamId });
+  // The team that received the player paid the budget.
+  faabMoves.push({ week, fromTeamId: kt.toTeamId, toTeamId: kt.fromTeamId, amount: kt.faab });
 }
 
 // Resolve any draft/move player we never saw in a boxscore (unlikely).

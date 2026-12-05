@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { loadWrapped } from "./data";
 import { Scenes } from "./scenes";
 import { Scene, Reveal, PlayerLine, WeekSpark, pts } from "./ui";
-import { RaceBars, StandingsRace, Headshot, CountUp, type BarSeries, type OutlierMark, type RaceTeam } from "./charts";
+import { RaceBars, StandingsLine, VarianceChart, Headshot, CountUp, type BarSeries, type OutlierMark, type RaceTeam } from "./charts";
 import { TradeCard } from "./trade-card";
 
 export async function generateMetadata({
@@ -51,10 +51,14 @@ export default async function LeagueWrappedPage({
   const maxPF = L.scoringRanks[0];
   const minPF = L.scoringRanks[L.scoringRanks.length - 1];
   const maxMargin = Math.max(1, ...L.marginByWeek.map((m) => m.maxMargin));
+  const avg = (id: string) => L.playerAvg[id] ?? 0;
 
-  const steals = L.draftReport.filter((d) => d.grade === "STEAL");
-  const busts = L.draftReport.filter((d) => d.grade === "BUST");
-  const bestDeal = [...L.draftReport].filter((d) => d.adpDelta != null && d.gamesStarted > 1).sort((a, b) => (b.adpDelta! - a.adpDelta!))[0];
+  const highOut = L.scoreOutliers.filter((o) => o.kind === "high").sort((a, b) => b.points - a.points).slice(0, 3);
+  const lowOut = L.scoreOutliers.filter((o) => o.kind === "low").sort((a, b) => a.points - b.points).slice(0, 3);
+
+  const blowMax = Math.max(1, ...L.blowouts.map((g) => g.margin));
+  const nailMax = Math.max(1, ...L.nailbiters.map((g) => g.margin));
+  const depthMax = Math.max(1, ...L.depth.map((d) => d.benchPoints));
 
   return (
     <>
@@ -78,9 +82,13 @@ export default async function LeagueWrappedPage({
           <Reveal i={1}>
             <p className="mega mt-2"><CountUp value={L.totalPoints} decimals={0} /></p>
           </Reveal>
-          <Reveal i={2}><p className="lede mt-2">points scored across the league. Watch the pile grow, week by week — the brightest-ringed bars are the league&apos;s biggest single weeks.</p></Reveal>
+          <Reveal i={2}><p className="lede mt-2">points scored across the league. It builds a lot slower now — watch the columns slide past each other as the order changes, every team in its own colour all year.</p></Reveal>
           <Reveal i={3} className="mt-6"><RaceBars series={forSeries} weeks={L.weeks} accent="#ff7a2f" outliers={outliers} /></Reveal>
-          <Reveal i={4}><p className="muted-fine mt-3">{nick(maxPF.teamId)} led everyone with {pts(maxPF.pointsFor)}. {nick(minPF.teamId)} brought up the rear on {pts(minPF.pointsFor)} — we don&apos;t make the rules.</p></Reveal>
+          <Reveal i={4}><p className="muted-fine mt-3">
+            <b style={{ color: "#ffd43b" }}>Outlier highs:</b> {highOut.map((o) => `${nick(o.teamId)} ${pts(o.points)} (Wk${o.week})`).join(", ")}.{" "}
+            <b style={{ color: "#fff" }}>Lows:</b> {lowOut.map((o) => `${nick(o.teamId)} ${pts(o.points)} (Wk${o.week})`).join(", ")}.
+          </p></Reveal>
+          <Reveal i={5}><p className="muted-fine mt-2">{nick(maxPF.teamId)} led everyone with {pts(maxPF.pointsFor)}. {nick(minPF.teamId)} brought up the rear on {pts(minPF.pointsFor)}.</p></Reveal>
         </Scene>
 
         {/* points against */}
@@ -104,9 +112,9 @@ export default async function LeagueWrappedPage({
               </p>
             </Reveal>
             <Reveal i={4} className="glass mt-4 p-4">
-              <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>Who did the damage</p>
+              <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>Who did the damage <span style={{ textTransform: "none", letterSpacing: 0 }}>(season avg per game)</span></p>
               {L.topWeek.starters.slice(0, 4).map((c) => (
-                <div className="mt-2" key={c.playerId}><PlayerLine player={c} face sub={c.slot} trailing={pts(c.points)} /></div>
+                <div className="mt-2" key={c.playerId}><PlayerLine player={c} face sub={`${c.slot} · ${pts(avg(c.playerId))}/gm avg`} trailing={pts(c.points)} /></div>
               ))}
             </Reveal>
           </Scene>
@@ -125,12 +133,12 @@ export default async function LeagueWrappedPage({
               </p>
             </Reveal>
             <Reveal i={4} className="glass mt-4 p-4">
-              <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>His best players all year — and what they managed that week</p>
+              <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>His best players all year — their season avg vs that week</p>
               {L.lowWeekDetail.coreThatWeek.map((c) => (
                 <div className="core-row" key={c.player.playerId}>
                   <Headshot playerId={c.player.playerId} pos={c.player.pos} name={c.player.name} size={34} />
                   <span className="core-name">{c.player.name}</span>
-                  <span className="core-szn">{pts(c.seasonStarted)} all yr</span>
+                  <span className="core-szn">{pts(c.seasonAvg)}/gm avg</span>
                   <span className="core-wk" style={{ color: c.thisWeek <= 5 ? "#f04646" : "var(--scene-ink)" }}>{c.started ? pts(c.thisWeek) : "benched"}</span>
                 </div>
               ))}
@@ -181,6 +189,39 @@ export default async function LeagueWrappedPage({
           </Reveal>
         </Scene>
 
+        {/* biggest beatdowns + closest calls — ranked graphs */}
+        <Scene wash1="rgba(240,70,70,0.3)" wash2="rgba(20,20,40,0.6)">
+          <Reveal i={0}><p className="kicker">The margins, ranked</p></Reveal>
+          <div className="grid gap-4 lg:grid-cols-2 mt-3">
+            <Reveal i={1}>
+              <p className="kicker mb-2" style={{ color: "#f04646" }}>Biggest beatdowns</p>
+              <div className="marginlist">
+                {L.blowouts.map((g, i) => (
+                  <div className="ml-row" key={i}>
+                    <span className="ml-wk">Wk{g.week}</span>
+                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">—</span> {pts(g.loserScore)} {nick(g.loserTeamId)}</span>
+                    <span className="ml-bar"><span style={{ width: `${(g.margin / blowMax) * 100}%`, background: "#f04646" }} /></span>
+                    <span className="ml-mar">+{pts(g.margin)}</span>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+            <Reveal i={2}>
+              <p className="kicker mb-2" style={{ color: "#2fc478" }}>Closest calls</p>
+              <div className="marginlist">
+                {L.nailbiters.map((g, i) => (
+                  <div className="ml-row" key={i}>
+                    <span className="ml-wk">Wk{g.week}</span>
+                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">—</span> {pts(g.loserScore)} {nick(g.loserTeamId)}</span>
+                    <span className="ml-bar"><span style={{ width: `${(1 - g.margin / nailMax) * 100}%`, background: "#2fc478" }} /></span>
+                    <span className="ml-mar">{pts(g.margin)}</span>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+        </Scene>
+
         {/* MVP + weekly performances */}
         {L.mvp && (
           <Scene wash1="rgba(255,196,0,0.3)" wash2="rgba(40,30,10,0.6)">
@@ -195,11 +236,42 @@ export default async function LeagueWrappedPage({
             <Reveal i={2}><p className="mega mt-2" style={{ color: "#ffc400", fontSize: "clamp(3rem,16vw,8rem)" }}>{pts(L.mvp.points)}</p></Reveal>
             <Reveal i={3}><p className="lede mt-1">started points — the most of anyone, all season.</p></Reveal>
             <Reveal i={4} className="mt-4">
-              <p className="kicker mb-1" style={{ color: "var(--scene-dim)" }}>Week by week</p>
-              <WeekSpark weekly={L.mvp.weekly} weeks={L.weeks} color="#ffc400" />
+              <p className="kicker mb-1" style={{ color: "var(--scene-dim)" }}>Week by week <span style={{ textTransform: "none", letterSpacing: 0 }}>(dashed = average)</span></p>
+              <WeekSpark weekly={L.mvp.weekly} weeks={L.weeks} color="#ffc400" showAvg />
             </Reveal>
           </Scene>
         )}
+
+        {/* MVP by position */}
+        <Scene wash1="rgba(255,196,0,0.26)" wash2="rgba(30,25,10,0.6)">
+          <Reveal i={0}><p className="kicker">Position by position</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>Best at every spot</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2">The overall MVP is one man — but someone topped every position. Here&apos;s the all-league starting lineup, by started points.</p></Reveal>
+          <Reveal i={3} className="mt-4">
+            <div className="posmvp-grid">
+              {L.mvp && (
+                <div className="posmvp overall">
+                  <span className="posmvp-pos">MVP</span>
+                  <Headshot playerId={L.mvp.playerId} pos={L.mvp.pos} name={L.mvp.name} size={56} />
+                  <div className="min-w-0">
+                    <p className="posmvp-name">{L.mvp.name}</p>
+                    <p className="muted-fine">{pts(L.mvp.points)} · {nick(L.mvp.teamId)}</p>
+                  </div>
+                </div>
+              )}
+              {L.positionMvps.filter((p) => p.player).map((p) => (
+                <div className="posmvp" key={p.pos}>
+                  <span className={`posmvp-pos pill-pos pos-${p.pos.toLowerCase()}`}>{p.pos}</span>
+                  <Headshot playerId={p.player!.playerId} pos={p.pos} name={p.player!.name} size={44} />
+                  <div className="min-w-0">
+                    <p className="posmvp-name">{p.player!.name}</p>
+                    <p className="muted-fine">{pts(p.player!.points)} · {nick(p.player!.teamId)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        </Scene>
 
         {/* steal */}
         {L.steal && (
@@ -231,34 +303,27 @@ export default async function LeagueWrappedPage({
           </Scene>
         )}
 
-        {/* full draft report — market vs hindsight */}
+        {/* draft: grade right after the draft vs end of season */}
         <Scene wash1="rgba(66,99,235,0.3)" wash2="rgba(10,20,50,0.6)">
           <Reveal i={0}><p className="kicker">The draft, regraded</p></Reveal>
-          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>Hindsight is undefeated</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2">Every pick, graded against where ESPN&apos;s board had him on draft day (the market) and what he actually started for — all season of hindsight baked in.</p></Reveal>
-          <Reveal i={3} className="grid grid-cols-3 gap-2 mt-4">
-            <div className="glass p-3 text-center"><p className="pts text-3xl" style={{ color: "#2fc478" }}>{steals.length}</p><p className="muted-fine">steals</p></div>
-            <div className="glass p-3 text-center"><p className="pts text-3xl" style={{ color: "#f04646" }}>{busts.length}</p><p className="muted-fine">busts</p></div>
-            <div className="glass p-3 text-center"><p className="pts text-3xl">{L.draftReport.length}</p><p className="muted-fine">picks</p></div>
-          </Reveal>
-          {bestDeal && (
-            <Reveal i={4}><p className="muted-fine mt-3">Best value vs the board: <b style={{ color: "var(--scene-ink)" }}>{bestDeal.name}</b> to {nick(bestDeal.teamId)} at pick {bestDeal.overall}, ~{Math.round(bestDeal.adpDelta!)} spots after ESPN&apos;s ADP of {bestDeal.adp}.</p></Reveal>
-          )}
-          <Reveal i={5} className="mt-4">
-            <div className="draftboard">
-              {L.draftReport.map((d) => (
-                <div className="db-row" key={d.overall}>
-                  <span className="db-pick">{d.overall}</span>
-                  <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={30} />
-                  <span className="db-name">{d.name}</span>
-                  <span className="db-team">{nick(d.teamId)}</span>
-                  <span className="db-adp">{d.adp != null ? `ADP ${d.adp}` : "no ADP"}</span>
-                  <span className="db-pts">{pts(d.startedPoints)}</span>
-                  <span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>Draft day vs reality</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2">The grade each owner got in the post-draft recap — against what the season actually said. The full pick-by-pick breakdown lives in each team&apos;s own Wrapped.</p></Reveal>
+          <Reveal i={3} className="mt-4">
+            <div className="gradecompare">
+              <div className="gc-head"><span>Owner</span><span>Draft day</span><span /><span>Season end</span></div>
+              {L.draftGrades.map((g) => (
+                <div className="gc-row" key={g.teamId} style={{ ["--tc" as string]: color(g.teamId) }}>
+                  <span className="gc-name">{nick(g.teamId)}</span>
+                  <span className={`gc-grade gc-${(g.postGrade ?? "").replace("+", "p").replace("-", "m").toLowerCase() || "na"}`}>{g.postGrade ?? "—"}</span>
+                  <span className={`gc-arrow ${g.delta != null && g.delta > 0.5 ? "up" : g.delta != null && g.delta < -0.5 ? "down" : "flat"}`}>
+                    {g.delta != null && g.delta > 0.5 ? "▲" : g.delta != null && g.delta < -0.5 ? "▼" : "▬"} {g.delta != null ? `${g.delta > 0 ? "+" : ""}${pts(g.delta)}` : ""}
+                  </span>
+                  <span className={`gc-grade gc-${g.endGrade.replace("+", "p").replace("-", "m").toLowerCase()}`}>{g.endGrade}</span>
                 </div>
               ))}
             </div>
           </Reveal>
+          <Reveal i={4}><p className="muted-fine mt-3">Draft-day grades from the committed post-draft recap. Season-end grades weigh every pick&apos;s real production, early rounds heaviest, centred on the league.</p></Reveal>
         </Scene>
 
         {/* best waiver */}
@@ -340,6 +405,36 @@ export default async function LeagueWrappedPage({
           </Scene>
         )}
 
+        {/* team depth — bench scoring behind the optimal lineup */}
+        <Scene wash1="rgba(12,166,120,0.26)" wash2="rgba(10,30,25,0.6)">
+          <Reveal i={0}><p className="kicker">Roster depth</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>Points on the pine</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2">If everyone had played their optimal lineup, how much was <i>still</i> scoring on the bench? The deepest rosters in the league — talent to spare, every week.</p></Reveal>
+          <Reveal i={3} className="mt-4">
+            <div className="coachboard">
+              {L.depth.map((d, i) => (
+                <div className="cb-row" key={d.teamId} style={{ ["--tc" as string]: color(d.teamId), gridTemplateAreas: "'rank name bar eff bench'" }}>
+                  <span className="cb-rank">{i + 1}</span>
+                  <span className="cb-name">{nick(d.teamId)}</span>
+                  <span className="cb-bar"><span style={{ width: `${(d.benchPoints / depthMax) * 100}%`, background: color(d.teamId) }} /></span>
+                  <span className="cb-eff">{pts(d.benchPoints)}</span>
+                  <span className="cb-bench">peak Wk{d.bestWeek} ({pts(d.bestWeekPoints)})</span>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        </Scene>
+
+        {/* team variability — consistency vs chaos */}
+        <Scene wash1="rgba(174,62,201,0.26)" wash2="rgba(20,12,30,0.6)">
+          <Reveal i={0}><p className="kicker">Consistency vs chaos</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>All over the place</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2">Each team&apos;s weekly scores, scattered on one scale. Watch them spring out from their average — the wild ones fling everywhere, {nick(L.variability[L.variability.length - 1].teamId)} barely moves.</p></Reveal>
+          <Reveal i={3} className="mt-4">
+            <VarianceChart teams={L.variability.map((v) => ({ teamId: v.teamId, nickname: nick(v.teamId), color: color(v.teamId), weekly: v.weekly, mean: v.mean, std: v.std }))} />
+          </Reveal>
+        </Scene>
+
         {/* trades intro */}
         <Scene wash1="rgba(174,62,201,0.32)" wash2="rgba(20,10,40,0.6)">
           <Reveal i={0}><p className="kicker">The trade desk</p></Reveal>
@@ -356,12 +451,12 @@ export default async function LeagueWrappedPage({
           </Scene>
         ))}
 
-        {/* standings race (replaces the static ladder) */}
+        {/* standings over the season — games above/below .500, one line per team */}
         <Scene wash1="rgba(232,89,12,0.3)" wash2="rgba(10,20,40,0.6)">
           <Reveal i={0}><p className="kicker">The whole season, in standings</p></Reveal>
-          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>The race, week by week</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2">Watch the table shake out from Week 1 to the finish. Icons are placeholders — drop in your team crests and they&apos;ll ride along.</p></Reveal>
-          <Reveal i={3} className="mt-5"><StandingsRace standings={L.standingsByWeek} teams={raceTeams} /></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>Games above .500</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2">Every team&apos;s climb (or slide) through the year — wins minus losses, week by week, each owner in their colour.</p></Reveal>
+          <Reveal i={3} className="mt-5"><StandingsLine standings={L.standingsByWeek} teams={raceTeams} /></Reveal>
         </Scene>
 
         {/* team picker */}

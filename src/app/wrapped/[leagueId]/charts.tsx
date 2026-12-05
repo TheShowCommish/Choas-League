@@ -75,8 +75,11 @@ export function RaceBars({
   accent: string;
   outliers?: OutlierMark[];
 }) {
-  const { ref, step } = useStepOnView(weeks.length);
+  // A lot slower, so you can actually watch the order change: hold each week
+  // ~0.75s, and let the columns physically slide between rank positions.
+  const { ref, step } = useStepOnView(weeks.length, 760);
   const shown = Math.max(step, 0);
+  const n = series.length;
 
   const outKind = new Map<string, "high" | "low">();
   for (const o of outliers) outKind.set(`${o.teamId}:${o.week}`, o.kind);
@@ -87,18 +90,26 @@ export function RaceBars({
   const maxTotal =
     Math.max(1, ...series.map((s) => s.weekly.reduce<number>((a, b) => a + (b ?? 0), 0))) * 1.02;
 
-  const ordered = [...series].sort((a, b) => cume(b) - cume(a));
+  // Rank each team by running total; columns keep a FIXED dom order (by id) and
+  // slide to their rank slot, so a team passing another visibly swaps spots.
+  const rank = new Map<number, number>();
+  [...series].sort((a, b) => cume(b) - cume(a) || a.id - b.id).forEach((s, i) => rank.set(s.id, i));
 
   return (
     <div className="racebars" ref={ref}>
       <div className="racebars-head">
         <span>{shown === 0 ? "Kickoff" : shown >= weeks.length ? "Full season" : `Through Week ${weeks[shown - 1]}`}</span>
       </div>
-      <div className="racebars-track">
-        {ordered.map((s) => {
+      <div className="racebars-track slide" style={{ ["--n" as string]: n }}>
+        {series.map((s) => {
           const total = cume(s);
           return (
-            <div className="racecol" key={s.id} title={`${s.name} — ${s.nickname}`}>
+            <div
+              className="racecol"
+              key={s.id}
+              title={`${s.name} — ${s.nickname}`}
+              style={{ transform: `translateX(${(rank.get(s.id) ?? 0) * 100}%)` }}
+            >
               <div className="racecol-total" style={{ color: accent }}>
                 {total > 0 ? Math.round(total) : ""}
               </div>
@@ -115,10 +126,12 @@ export function RaceBars({
                       style={{
                         height: `${h}%`,
                         background: s.color,
-                        opacity: revealed ? 0.45 + 0.55 * (i / Math.max(1, weeks.length - 1)) : 0,
+                        opacity: revealed ? 0.5 + 0.5 * (i / Math.max(1, weeks.length - 1)) : 0,
                       }}
                       title={`Week ${w}: ${v.toFixed(1)}${kind ? (kind === "high" ? " — league-high outlier" : " — league-low outlier") : ""}`}
-                    />
+                    >
+                      {kind && revealed && h > 3 && <span className="raceseg-tag">{Math.round(v)}</span>}
+                    </div>
                   );
                 })}
               </div>
@@ -218,6 +231,112 @@ export function StandingsRace({ standings, teams }: { standings: StandingWk[]; t
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The standings as a season-long line chart, in the spirit of the classic
+ * "games above .500" graph the commissioner shared: one coloured line per
+ * team, Y = wins minus losses, drawn in week by week. Legend top-left.
+ */
+export function StandingsLine({ standings, teams }: { standings: StandingWk[]; teams: RaceTeam[] }) {
+  const { ref } = useStepOnView(1);
+  const W = 760;
+  const H = 440;
+  const padL = 40, padR = 14, padT = 16, padB = 30;
+  const weeks = standings.map((s) => s.week);
+  const n = weeks.length;
+
+  // Each team's games-from-.500 (wins - losses) after each week.
+  const lineOf = (teamId: number) =>
+    standings.map((s) => {
+      const row = s.rows.find((r) => r.teamId === teamId);
+      return row ? row.wins - row.losses : 0;
+    });
+  const all = teams.flatMap((t) => lineOf(t.id));
+  const lim = Math.max(2, Math.ceil(Math.max(Math.abs(Math.min(...all)), Math.max(...all)) / 2) * 2);
+  const x = (i: number) => padL + (i / Math.max(1, n - 1)) * (W - padL - padR);
+  const y = (v: number) => padT + ((lim - v) / (2 * lim)) * (H - padT - padB);
+  const path = (teamId: number) =>
+    lineOf(teamId).map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+
+  const grid: number[] = [];
+  for (let v = -lim; v <= lim; v += Math.max(2, Math.round(lim / 3))) grid.push(v);
+
+  return (
+    <div className="standline" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Standings over the season">
+        {grid.map((v) => (
+          <g key={v}>
+            <line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke={v === 0 ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.08)"} />
+            <text x={padL - 6} y={y(v) + 4} textAnchor="end" fill="rgba(255,255,255,0.45)" fontSize="11">{v > 0 ? `+${v}` : v}</text>
+          </g>
+        ))}
+        {weeks.map((w, i) => (i % 2 === 0 || i === n - 1) && (
+          <text key={w} x={x(i)} y={H - 8} textAnchor="middle" fill="rgba(255,255,255,0.4)" fontSize="11">{w}</text>
+        ))}
+        {teams.map((t) => (
+          <path key={t.id} className="draw" d={path(t.id)} fill="none" stroke={t.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+        ))}
+        {teams.map((t) => {
+          const v = lineOf(t.id);
+          return <circle key={t.id} cx={x(n - 1)} cy={y(v[v.length - 1])} r="3.5" fill={t.color} />;
+        })}
+      </svg>
+      <div className="standline-legend">
+        {[...teams]
+          .sort((a, b) => {
+            const la = lineOf(a.id), lb = lineOf(b.id);
+            return lb[lb.length - 1] - la[la.length - 1];
+          })
+          .map((t) => (
+            <span key={t.id}><i style={{ background: t.color }} />{t.nickname}</span>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Team variability: each team's weekly scores as dots on a shared scale, from
+ * the wildest team at the top to the steadiest at the bottom. On reveal every
+ * dot springs out from the team's own average, so a volatile team scatters all
+ * over while the metronome barely twitches.
+ */
+export function VarianceChart({
+  teams,
+}: {
+  teams: { teamId: number; nickname: string; color: string; weekly: number[]; mean: number; std: number }[];
+}) {
+  const { ref, step } = useStepOnView(1, 400);
+  const open = step > 0;
+  const allVals = teams.flatMap((t) => t.weekly);
+  const lo = Math.min(...allVals), hi = Math.max(...allVals);
+  const span = Math.max(1, hi - lo);
+  const pos = (v: number) => 6 + ((v - lo) / span) * 88; // % across the row
+
+  return (
+    <div className="variance" ref={ref}>
+      {teams.map((t, idx) => (
+        <div className="var-row" key={t.teamId} style={{ ["--c" as string]: t.color }}>
+          <span className="var-name">{t.nickname}</span>
+          <div className="var-track">
+            <span className="var-mean" style={{ left: `${pos(t.mean)}%` }} />
+            {t.weekly.map((v, i) => (
+              <span
+                key={i}
+                className="var-dot"
+                style={{
+                  left: open ? `${pos(v)}%` : `${pos(t.mean)}%`,
+                  transitionDelay: `${idx * 60 + i * 30}ms`,
+                }}
+              />
+            ))}
+          </div>
+          <span className="var-std">σ {t.std.toFixed(1)}</span>
+        </div>
+      ))}
     </div>
   );
 }

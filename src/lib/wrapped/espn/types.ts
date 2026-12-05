@@ -33,6 +33,10 @@ export interface SnapTeam {
   iconUrl: string | null;
   color: string;
   secondary: string;
+  /** Letter grade from the committed post-draft recap (draft day). */
+  postDraftGrade?: string | null;
+  /** 0-100 draft score from that same post-draft recap. */
+  postDraftScore?: number | null;
 }
 
 /** One lineup spot in a week: who, in what slot, and what they scored. */
@@ -105,11 +109,13 @@ export interface SnapMove {
   fromTeamId?: number;
 }
 
-/** A FAAB-budget leg of a trade: `amount` of budget moved from -> to. */
+/** A FAAB-budget leg of a trade: budget moved from -> to. */
 export interface SnapFaabMove {
   week: number;
   fromTeamId: number;
   toTeamId: number;
+  /** Dollar amount, when known (from a commissioner-supplied FAAB trade). */
+  amount?: number;
 }
 
 export interface ShowSnapshot {

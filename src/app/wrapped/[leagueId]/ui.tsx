@@ -113,14 +113,24 @@ export function WeekSpark({
   weekly,
   weeks,
   color,
+  showAvg = false,
 }: {
   weekly: (number | null)[];
   weeks: number[];
   color: string;
+  /** Overlay a dashed line at the player's weekly average. */
+  showAvg?: boolean;
 }) {
   const max = Math.max(1, ...weekly.map((v) => v ?? 0));
+  const played = weekly.filter((v): v is number => v != null);
+  const avg = played.length ? played.reduce((a, b) => a + b, 0) / played.length : 0;
   return (
     <div className="spark" aria-hidden="true">
+      {showAvg && avg > 0 && (
+        <span className="spark-avg" style={{ bottom: `calc(${(avg / max) * 100}% + 1rem)` }}>
+          <span className="spark-avg-tag">avg {avg.toFixed(1)}</span>
+        </span>
+      )}
       {weeks.map((w, i) => {
         const v = weekly[i] ?? null;
         const h = v == null ? 0 : (v / max) * 100;

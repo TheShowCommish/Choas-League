@@ -11,6 +11,12 @@ function wash(color: string, pct: number): string {
   return `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 }
 
+/** Map a letter grade (A..F) to the shared grade-pill colour classes. */
+function gradeClass(letter: string): string {
+  const c = letter[0];
+  return c === "A" ? "steal" : c === "B" ? "good" : c === "C" ? "fine" : c === "D" ? "meh" : "bust";
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -105,6 +111,20 @@ export default async function TeamWrappedPage({
                 <div className="mt-2" key={c.playerId}><PlayerLine player={c} face sub={c.slot} trailing={pts(c.points)} /></div>
               ))}
             </Reveal>
+            <Reveal i={4} className="mt-4">
+              <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>Every week: top scorer &amp; team total</p>
+              <div className="peakweeks">
+                {tr.weeklyPeaks.map((p) => (
+                  <div className="pw-row" key={p.week}>
+                    <span className="pw-wk">Wk{p.week}</span>
+                    <Headshot playerId={p.player.playerId} pos={p.player.pos} name={p.player.name} size={26} />
+                    <span className="pw-name">{p.player.name}</span>
+                    <span className="pw-pts">{pts(p.points)}</span>
+                    <span className="pw-team">team {pts(p.teamPoints)}</span>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
           </Scene>
         )}
 
@@ -122,59 +142,94 @@ export default async function TeamWrappedPage({
             <Reveal i={2}><p className="mega mt-2" style={{ color: t.color, fontSize: "clamp(3rem,16vw,8rem)" }}>{pts(tr.mvp.points)}</p></Reveal>
             <Reveal i={3}><p className="lede mt-1">started points. The one you could actually trust.</p></Reveal>
             <Reveal i={4} className="mt-4">
-              <p className="kicker mb-1" style={{ color: "var(--scene-dim)" }}>Week by week</p>
-              <WeekSpark weekly={tr.mvp.weekly} weeks={L.weeks} color={t.color} />
+              <p className="kicker mb-1" style={{ color: "var(--scene-dim)" }}>Week by week <span style={{ textTransform: "none", letterSpacing: 0 }}>(dashed = average)</span></p>
+              <WeekSpark weekly={tr.mvp.weekly} weeks={L.weeks} color={t.color} showAvg />
             </Reveal>
           </Scene>
         )}
 
-        {/* steal + bust */}
+        {/* draft report card — grade before/after, steals, busts */}
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0}><p className="kicker">Draft report card</p></Reveal>
-          <div className="grid gap-3 sm:grid-cols-2 mt-3">
-            {tr.steal ? (
-              <Reveal i={1}>
-                <div className="glass p-4 h-full">
-                  <p className="kicker" style={{ color: "#2fc478" }}>Your steal</p>
-                  <div className="mt-2"><PlayerLine player={tr.steal} face trailing={pts(tr.steal.startedPoints)} sub={`pick ${tr.steal.overall}`} /></div>
-                  <p className="lede mt-2" style={{ fontSize: "0.98rem" }}>{pts(tr.steal.startedPoints)} started pts in {tr.steal.gamesStarted} starts.</p>
-                </div>
-              </Reveal>
-            ) : <Reveal i={1}><div className="glass p-4 h-full"><p className="lede">No standout steal this year. Safe. Boring. Safe.</p></div></Reveal>}
-            {tr.bust ? (
-              <Reveal i={2}>
-                <div className="glass p-4 h-full">
-                  <p className="kicker" style={{ color: "#f04646" }}>Your bust</p>
-                  <div className="mt-2"><PlayerLine player={tr.bust} face trailing={pts(tr.bust.startedPoints)} sub={`pick ${tr.bust.overall} · Rd ${tr.bust.round}`} /></div>
-                  <p className="lede mt-2" style={{ fontSize: "0.98rem" }}>{pts(tr.bust.startedPoints)} startable pts for an early pick. Yikes.</p>
-                </div>
-              </Reveal>
-            ) : <Reveal i={2}><div className="glass p-4 h-full"><p className="lede">Somehow, no early-round disaster. Who are you?</p></div></Reveal>}
+          <Reveal i={1} className="draftgrade mt-2">
+            <div className="dg-side">
+              <p className="muted-fine">Draft day</p>
+              <p className="dg-big">{tr.draftTeam.postGrade ?? "—"}</p>
+              {tr.draftTeam.postScore != null && <p className="muted-fine">{tr.draftTeam.postScore}/100</p>}
+            </div>
+            <span className="dg-arrow" style={{ color: t.color }}>→</span>
+            <div className="dg-side">
+              <p className="muted-fine">Season end</p>
+              <p className="dg-big" style={{ color: t.color }}>{tr.draftTeam.endGrade}</p>
+              <p className="muted-fine">{tr.draftTeam.endScore}/100</p>
+            </div>
+          </Reveal>
+          <div className="grid gap-3 sm:grid-cols-2 mt-4">
+            <Reveal i={2}>
+              <div className="glass p-4 h-full">
+                <p className="kicker" style={{ color: "#2fc478" }}>Top 3 steals</p>
+                {tr.draftTeam.best.map((d) => (
+                  <div className="mt-2" key={d.overall}><PlayerLine player={d} face trailing={<span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>} sub={`pick ${d.overall} · ${pts(d.startedPoints)} pts`} /></div>
+                ))}
+              </div>
+            </Reveal>
+            <Reveal i={3}>
+              <div className="glass p-4 h-full">
+                <p className="kicker" style={{ color: "#f04646" }}>Top 3 busts</p>
+                {tr.draftTeam.worst.map((d) => (
+                  <div className="mt-2" key={d.overall}><PlayerLine player={d} face trailing={<span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>} sub={`pick ${d.overall} · ${pts(d.startedPoints)} pts`} /></div>
+                ))}
+              </div>
+            </Reveal>
           </div>
         </Scene>
 
-        {/* waivers */}
+        {/* full pick-by-pick draft breakdown */}
         <Scene wash1={w1} wash2={w2}>
-          <Reveal i={0}><p className="kicker">Waiver wire · {tr.waiverCount} moves</p></Reveal>
-          <div className="grid gap-3 sm:grid-cols-2 mt-3">
-            {tr.bestWaiver ? (
-              <Reveal i={1}>
-                <div className="glass p-4 h-full">
-                  <p className="kicker" style={{ color: "#6b8cff" }}>Best pickup</p>
-                  <div className="mt-2"><PlayerLine player={tr.bestWaiver} face trailing={`+${pts(tr.bestWaiver.valueAdded)}`} sub={`Wk ${tr.bestWaiver.week}`} /></div>
+          <Reveal i={0}><p className="kicker">Every pick, regraded</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.4rem,5vw,2.4rem)" }}>The whole board</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2" style={{ fontSize: "1rem" }}>Each pick, what it scored, the best player still on the board you could have used instead, and how far short you fell.</p></Reveal>
+          <Reveal i={3} className="mt-3">
+            <div className="pickbreak">
+              {tr.draftTeam.picks.map((d) => (
+                <div className="pb-row" key={d.overall}>
+                  <span className="pb-pick">{d.round}.{String(d.roundPick).padStart(2, "0")}</span>
+                  <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={28} />
+                  <span className="pb-name">{d.name}</span>
+                  <span className="pb-pts">{pts(d.startedPoints)}</span>
+                  <span className="pb-best">
+                    {d.bestAvailable ? <>missed <b>{d.bestAvailable.player.name}</b> (−{pts(d.optimalDiff)})</> : <span style={{ color: "#2fc478" }}>best available ✓</span>}
+                  </span>
+                  <span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>
                 </div>
-              </Reveal>
-            ) : <Reveal i={1}><div className="glass p-4 h-full"><p className="lede">You basically never touched the wire. Bold strategy.</p></div></Reveal>}
-            {tr.worstPickup && tr.worstPickup.dropped ? (
-              <Reveal i={2}>
-                <div className="glass p-4 h-full">
-                  <p className="kicker" style={{ color: "#f08c00" }}>The one to take back</p>
-                  <p className="font-semibold mt-1">Dropped {tr.worstPickup.dropped.name} ({tr.worstPickup.dropped.pos})</p>
-                  <p className="lede mt-1" style={{ fontSize: "0.98rem" }}>for {tr.worstPickup.name} — and lost {pts(tr.worstPickup.regret)} startable points doing it. Position-adjusted, so no excuses.</p>
-                </div>
-              </Reveal>
-            ) : <Reveal i={2}><div className="glass p-4 h-full"><p className="lede">No regrettable drops. Clean wire work.</p></div></Reveal>}
-          </div>
+              ))}
+            </div>
+          </Reveal>
+        </Scene>
+
+        {/* waiver wire — every transaction, graded */}
+        <Scene wash1={w1} wash2={w2}>
+          <Reveal i={0}><p className="kicker">Waiver wire · {tr.waiverLog.length} transactions</p></Reveal>
+          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.4rem,5vw,2.4rem)" }}>The whole wire</h2></Reveal>
+          <Reveal i={2}><p className="lede mt-2" style={{ fontSize: "1rem" }}>Every add and drop you made, graded — adds on what they scored for you after, drops on whether they came back to haunt you.</p></Reveal>
+          {tr.waiverLog.length === 0 ? (
+            <Reveal i={3}><p className="lede mt-4">You never touched the wire. Disciplined, or asleep. We&apos;ll say disciplined.</p></Reveal>
+          ) : (
+            <Reveal i={3} className="mt-3">
+              <div className="wirelog">
+                {tr.waiverLog.map((m, i) => (
+                  <div className={`wl-row wl-${m.kind}`} key={i}>
+                    <span className="wl-wk">Wk{m.week}</span>
+                    <span className={`wl-kind wl-k-${m.kind}`}>{m.kind === "add" ? "＋" : "－"}</span>
+                    <Headshot playerId={m.playerId} pos={m.pos} name={m.name} size={26} />
+                    <span className="wl-name">{m.name}</span>
+                    <span className="wl-avg">{m.kind === "add" ? "avg since pickup" : "avg since drop"}: <b>{pts(m.avgSince)}</b></span>
+                    <span className={`db-grade grade-${gradeClass(m.grade)}`}>{m.grade}</span>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+          )}
         </Scene>
 
         {/* management */}
@@ -192,6 +247,20 @@ export default async function TeamWrappedPage({
               <p className="lede mt-1" style={{ fontSize: "1rem" }}>Started <b>{tr.blunder.started.name}</b> ({pts(tr.blunder.started.points)}) over <b>{tr.blunder.benched.name}</b> ({pts(tr.blunder.benched.points)}). A {pts(tr.blunder.gap)}-point faceplant.</p>
             </Reveal>
           )}
+          <Reveal i={6} className="mt-4">
+            <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>Points wasted &amp; best sub, every week</p>
+            <div className="coachweeks">
+              {tr.weeklyCoaching.map((c) => (
+                <div className="cw-row" key={c.week}>
+                  <span className="cw-wk">Wk{c.week}</span>
+                  <span className="cw-wasted" style={{ color: c.wasted > 15 ? "#f04646" : c.wasted > 5 ? "#f08c00" : "#2fc478" }}>{pts(c.wasted)} wasted</span>
+                  <span className="cw-sub">
+                    {c.sub ? <>should&apos;ve started <b>{c.sub.in.name}</b> ({pts(c.sub.in.points)}) over {c.sub.out.name} ({pts(c.sub.out.points)}) <span style={{ color: "#2fc478" }}>+{pts(c.sub.gain)}</span></> : <span style={{ color: "#2fc478" }}>perfect lineup ✓</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Reveal>
         </Scene>
 
         {/* trades */}

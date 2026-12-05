@@ -481,6 +481,159 @@
 .receipt { display: flex; gap: 0.5rem; color: var(--scene-dim); font-size: clamp(0.9rem, 2.2vw, 1.05rem); line-height: 1.35; }
 .receipt span { font-family: var(--font-display); font-weight: 700; }
 
+/* ---- race bars: slide-to-rank + outlier tags -------------------------- */
+
+.racebars-track.slide {
+  position: relative;
+  display: block;
+  height: clamp(190px, 32vh, 300px);
+  overflow: visible;
+}
+.racebars-track.slide .racecol {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% / var(--n, 12));
+  height: 100%;
+  padding: 0 clamp(1px, 0.5vw, 5px);
+  transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.25, 1);
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) { .racebars-track.slide .racecol { transition: none; } }
+.raceseg { position: relative; }
+.raceseg-tag {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-right: 3px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.6rem;
+  color: #ffd43b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.raceseg.is-out-low .raceseg-tag { color: #fff; }
+
+/* ---- standings line chart --------------------------------------------- */
+
+.standline { width: 100%; }
+.standline svg { width: 100%; height: auto; display: block; }
+.standline .draw { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: draw 1.8s ease forwards; }
+@media (prefers-reduced-motion: reduce) { .standline .draw { stroke-dashoffset: 0; animation: none; } }
+.standline-legend {
+  display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.6rem;
+  font-size: 0.78rem; color: var(--scene-dim);
+}
+.standline-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.standline-legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+
+/* ---- variability scatter ---------------------------------------------- */
+
+.variance { display: flex; flex-direction: column; gap: 0.5rem; }
+.var-row { display: grid; grid-template-columns: 5.5rem 1fr 3rem; align-items: center; gap: 0.6rem; }
+.var-name { font-weight: 600; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.var-track { position: relative; height: 22px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
+.var-mean { position: absolute; top: 2px; bottom: 2px; width: 2px; background: rgba(255, 255, 255, 0.4); transform: translateX(-1px); }
+.var-dot {
+  position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 999px;
+  background: var(--c); transform: translate(-50%, -50%);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c) 70%, transparent);
+  transition: left 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) { .var-dot { transition: none; } }
+.var-std { font-family: var(--font-display); font-weight: 700; font-size: 0.72rem; color: var(--scene-dim); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- MVP spark avg line ----------------------------------------------- */
+
+.spark { position: relative; }
+.spark-avg { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed rgba(255, 255, 255, 0.55); z-index: 2; pointer-events: none; }
+.spark-avg-tag { position: absolute; right: 0; top: -1.1rem; font-size: 0.64rem; color: rgba(255,255,255,0.7); font-family: var(--font-display); font-weight: 700; }
+
+/* ---- margin ranked lists ---------------------------------------------- */
+
+.marginlist { display: flex; flex-direction: column; gap: 0.45rem; }
+.ml-row { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) 4rem 2.6rem; align-items: center; gap: 0.5rem; font-size: 0.82rem; }
+.ml-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
+.ml-teams { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ml-vs { color: var(--scene-dim); }
+.ml-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.ml-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.8s cubic-bezier(0.2,0.7,0.2,1); }
+.scene:not(.in) .ml-bar > span { width: 0 !important; }
+.ml-mar { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ---- position MVPs ---------------------------------------------------- */
+
+.posmvp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+@media (min-width: 720px) { .posmvp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.posmvp { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 0.7rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+.posmvp.overall { border-color: rgba(255,196,0,0.5); background: rgba(255,196,0,0.08); }
+.posmvp-pos { flex: none; align-self: flex-start; }
+.posmvp .posmvp-pos:not(.pill-pos) { font-family: var(--font-display); font-weight: 700; font-size: 0.68rem; color: #ffc400; }
+.posmvp-name { font-weight: 600; font-size: 0.86rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- draft grade comparison (league) ---------------------------------- */
+
+.gradecompare { display: flex; flex-direction: column; gap: 0.35rem; }
+.gc-head, .gc-row { display: grid; grid-template-columns: minmax(0, 1fr) 2.6rem 4.6rem 2.6rem; align-items: center; gap: 0.5rem; }
+.gc-head { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--scene-dim); padding: 0 0.5rem; }
+.gc-head span:nth-child(2), .gc-head span:nth-child(4) { text-align: center; }
+.gc-row { padding: 0.4rem 0.5rem; border-radius: 0.6rem; background: rgba(255,255,255,0.04); border-left: 3px solid var(--tc); }
+.gc-name { font-weight: 600; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-grade { font-family: var(--font-display); font-weight: 700; font-size: 0.92rem; text-align: center; }
+.gc-arrow { font-family: var(--font-display); font-weight: 700; font-size: 0.72rem; text-align: center; font-variant-numeric: tabular-nums; }
+.gc-arrow.up { color: #2fc478; }
+.gc-arrow.down { color: #f04646; }
+.gc-arrow.flat { color: var(--scene-dim); }
+
+/* ---- peak weeks / pick breakdown / wire log / coach weeks (lists) ------ */
+
+.peakweeks, .pickbreak, .wirelog, .coachweeks {
+  display: flex; flex-direction: column;
+  max-height: clamp(240px, 42vh, 420px); overflow-y: auto;
+  border-radius: 0.8rem; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);
+  -webkit-overflow-scrolling: touch;
+}
+.pw-row, .pb-row, .wl-row, .cw-row { display: grid; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
+.pw-row + .pw-row, .pb-row + .pb-row, .wl-row + .wl-row, .cw-row + .cw-row { border-top: 1px solid rgba(255,255,255,0.06); }
+
+.pw-row { grid-template-columns: 2.4rem auto minmax(0, 1fr) 2.8rem auto; }
+.pw-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
+.pw-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-pts { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.pw-team { font-size: 0.7rem; color: var(--scene-dim); white-space: nowrap; }
+
+.pb-row { grid-template-columns: 2.4rem auto minmax(0, 1fr) 2.6rem minmax(0, 1.4fr) auto; }
+.pb-pick { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+.pb-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-pts { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.pb-best { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { .pb-row { grid-template-columns: 2.2rem auto minmax(0,1fr) 2.4rem auto; } .pb-best { display: none; } }
+
+.wl-row { grid-template-columns: 2.4rem 1.2rem auto minmax(0, 1fr) auto auto; }
+.wl-kind { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; text-align: center; }
+.wl-k-add { color: #2fc478; }
+.wl-k-drop { color: #f04646; }
+.wl-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
+.wl-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-avg { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; }
+.wl-avg b { color: var(--scene-ink); }
+@media (max-width: 560px) { .wl-row { grid-template-columns: 2.2rem 1.1rem auto minmax(0,1fr) auto; } .wl-avg { display: none; } }
+
+.cw-row { grid-template-columns: 2.4rem 5.5rem minmax(0, 1fr); }
+.cw-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
+.cw-wasted { font-family: var(--font-display); font-weight: 700; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.cw-sub { font-size: 0.74rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- team draft before/after grade ------------------------------------ */
+
+.draftgrade { display: flex; align-items: center; justify-content: center; gap: clamp(1rem, 6vw, 3rem); }
+.dg-side { text-align: center; }
+.dg-big { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.4rem, 11vw, 4.5rem); line-height: 1; }
+.dg-arrow { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.6rem, 6vw, 2.6rem); }
+
 /* ---- race bars (points by owner, by week) ----------------------------- */
 
 .racebars { width: 100%; }
