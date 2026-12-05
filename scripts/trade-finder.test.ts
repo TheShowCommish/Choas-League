@@ -6,6 +6,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
+  adjustValuesForDepth,
+  depthWeights,
   findTrades,
   imbalanceOf,
   type ValuedPlayer,
@@ -121,5 +123,36 @@ describe("trade finder", () => {
 
   test("offering nobody finds nothing", () => {
     assert.deepEqual(findTrades([], [player("a", 10, "them")]), []);
+  });
+});
+
+describe("depth weighting", () => {
+  // A deep field at one position: a 2-team league starts ~5 RBs
+  // (2.5/team), so beyond the fifth the value decays.
+  function rb(id: string, value: number): ValuedPlayer {
+    return { ...player(id, value, "t"), position: "RB" };
+  }
+
+  test("starters keep full value; depth is discounted", () => {
+    const rbs = Array.from({ length: 8 }, (_, i) => rb(`rb${i + 1}`, 100 - i));
+    const weights = depthWeights(rbs, 2); // capacity = round(2.5*2) = 5
+    // The top five (starters league-wide) are untouched.
+    for (let i = 1; i <= 5; i++) assert.equal(weights.get(`rb${i}`), 1);
+    // The sixth and beyond decay, and never below the floor.
+    assert.ok(weights.get("rb6")! < 1);
+    assert.ok(weights.get("rb7")! < weights.get("rb6")!);
+    assert.ok(weights.get("rb8")! >= 0.35);
+  });
+
+  test("adjusted value never exceeds the raw value", () => {
+    const rbs = Array.from({ length: 8 }, (_, i) => rb(`rb${i + 1}`, 100 - i));
+    const adjusted = adjustValuesForDepth(rbs, 2);
+    for (const a of adjusted) {
+      const raw = rbs.find((r) => r.playerId === a.playerId)!.value;
+      assert.ok(a.value <= raw);
+    }
+    // A clear starter is unchanged; a deep bench player is cut.
+    assert.equal(adjusted.find((a) => a.playerId === "rb1")!.value, 100);
+    assert.ok(adjusted.find((a) => a.playerId === "rb8")!.value < 93);
   });
 });

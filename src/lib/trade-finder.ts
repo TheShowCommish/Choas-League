@@ -42,6 +42,91 @@ function sum(players: ValuedPlayer[]): number {
   return Math.round(players.reduce((n, p) => n + p.value, 0) * 10) / 10;
 }
 
+/**
+ * Roughly how many of each position a team starts in a standard lineup,
+ * flex share folded in. Times the number of teams, this is how many of
+ * a position the league starts in a week -- the line past which a
+ * player's production is mostly sitting on a bench.
+ */
+const STARTERS_PER_TEAM: Record<string, number> = {
+  QB: 1,
+  RB: 2.5,
+  WR: 3,
+  TE: 1.2,
+  K: 1,
+  DEF: 1,
+};
+
+/** Fold a raw position string into one of the buckets above. */
+function depthBucket(position: string | null): string {
+  const p = (position ?? "").toUpperCase();
+  if (p.startsWith("QB")) return "QB";
+  if (p.startsWith("RB") || p.startsWith("FB")) return "RB";
+  if (p.startsWith("WR")) return "WR";
+  if (p.startsWith("TE")) return "TE";
+  if (p.startsWith("K") || p.startsWith("PK")) return "K";
+  if (p.startsWith("DEF") || p.startsWith("DST") || p.startsWith("D/ST"))
+    return "DEF";
+  return p;
+}
+
+/**
+ * How much of a player's value is "starter value" rather than bench
+ * depth, 0.35..1 per player.
+ *
+ * The raw value model -- points so far times the weeks left -- treats a
+ * man's hundredth point the same whether it started or sat, so a deep
+ * bench looks as tradeable as a thin one. This is the correction: rank
+ * every player at his position by value, and anyone past the league's
+ * weekly starter count for that position is depth. Depth still counts --
+ * a bye or an injury presses it into the lineup -- just less, decaying
+ * 15% a place down to a third of face value.
+ */
+export function depthWeights(
+  values: ValuedPlayer[],
+  teamCount: number,
+): Map<string, number> {
+  const byPos = new Map<string, ValuedPlayer[]>();
+  for (const v of values) {
+    const key = depthBucket(v.position);
+    const list = byPos.get(key) ?? [];
+    list.push(v);
+    byPos.set(key, list);
+  }
+
+  const teams = Math.max(1, teamCount);
+  const weights = new Map<string, number>();
+  for (const [pos, list] of byPos) {
+    const perTeam = STARTERS_PER_TEAM[pos];
+    const sorted = [...list].sort((a, b) => b.value - a.value);
+    // A position we don't model (no entry) is left at full value.
+    const capacity = perTeam ? Math.round(perTeam * teams) : sorted.length;
+    sorted.forEach((v, i) => {
+      const rank = i + 1;
+      const weight =
+        rank <= capacity ? 1 : Math.max(0.35, Math.pow(0.85, rank - capacity));
+      weights.set(v.playerId, weight);
+    });
+  }
+  return weights;
+}
+
+/**
+ * The same players with their value discounted for bench depth, so the
+ * finder's sums and suggestions weigh a starter above a backup. Every
+ * other field is untouched.
+ */
+export function adjustValuesForDepth(
+  values: ValuedPlayer[],
+  teamCount: number,
+): ValuedPlayer[] {
+  const weights = depthWeights(values, teamCount);
+  return values.map((v) => ({
+    ...v,
+    value: Math.round(v.value * (weights.get(v.playerId) ?? 1) * 10) / 10,
+  }));
+}
+
 export function imbalanceOf(giveValue: number, receiveValue: number): number {
   const larger = Math.max(giveValue, receiveValue);
   if (larger === 0) return 0;

@@ -3,7 +3,12 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Team } from "@/lib/types";
-import { findTrades, type ValuedPlayer } from "@/lib/trade-finder";
+import {
+  adjustValuesForDepth,
+  depthWeights,
+  findTrades,
+  type ValuedPlayer,
+} from "@/lib/trade-finder";
 import {
   NEED_POSITIONS,
   needsSummary,
@@ -24,10 +29,13 @@ import { proposeTrade, setTradingBlock } from "./actions";
  * each side's needs says where a trade is likely to click.
  *
  * The value model is weak on purpose and the page says so: a player's
- * own average so far, times the weeks left. It knows nothing about
- * schedule, injury, age or scarcity. Anything more elaborate would look
- * authoritative without being any more right, and the point of this
- * screen is to start a conversation, not to settle one.
+ * own average so far, times the weeks left, then discounted for bench
+ * depth -- a player past his position's weekly starter count around the
+ * league is mostly producing points that sit, so he is worth less than
+ * his raw total. It still knows nothing about schedule, injury or age.
+ * Anything more elaborate would look authoritative without being any
+ * more right, and the point of this screen is to start a conversation,
+ * not to settle one.
  */
 export function TradeFinder({
   leagueId,
@@ -61,15 +69,22 @@ export function TradeFinder({
   const matchPos = (p: ValuedPlayer, pos: string) =>
     pos === "" || (p.position ?? "").toUpperCase().startsWith(pos);
 
+  // Every value discounted for bench depth, so a starter outweighs a
+  // backup everywhere the finder sums or ranks. The raw weights ride
+  // alongside so a chip can flag a player whose value is mostly depth.
+  const adjusted = adjustValuesForDepth(values, teams.length);
+  const weights = depthWeights(values, teams.length);
+  const isDepth = (playerId: string) => (weights.get(playerId) ?? 1) < 0.95;
+
   // What the rest of the league has listed, best first. The owner's name
   // rides along so the strip reads without a second lookup.
-  const block = values
+  const block = adjusted
     .filter((v) => v.onBlock && v.ownerTeamId !== myTeam.id)
     .sort((a, b) => b.value - a.value);
 
-  const targeted = target ? values.find((v) => v.playerId === target) : null;
+  const targeted = target ? adjusted.find((v) => v.playerId === target) : null;
 
-  const myPlayers = values
+  const myPlayers = adjusted
     .filter((v) => v.ownerTeamId === myTeam.id)
     .sort((a, b) => b.value - a.value);
   const givePool = myPlayers.filter((p) => matchPos(p, givePos));
@@ -79,7 +94,7 @@ export function TradeFinder({
   // A tapped target pins the partner to his team; otherwise the dropdown
   // rules. The want-position filter trims the incoming pool.
   const effectivePartner = targeted ? targeted.ownerTeamId : partner;
-  const candidates = values.filter(
+  const candidates = adjusted.filter(
     (v) =>
       v.ownerTeamId !== myTeam.id &&
       (effectivePartner === "" || v.ownerTeamId === effectivePartner) &&
@@ -170,6 +185,9 @@ export function TradeFinder({
                       {player.position} &middot;{" "}
                       {teamName.get(player.ownerTeamId) ?? "?"} &middot;{" "}
                       {player.value.toFixed(0)}
+                      {isDepth(player.playerId) && (
+                        <span className="text-amber-500/80"> &middot; depth</span>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -252,6 +270,9 @@ export function TradeFinder({
                   <span className="font-medium">{player.fullName}</span>
                   <span className="muted tabular-nums">
                     {player.position} &middot; {player.value.toFixed(0)}
+                    {isDepth(player.playerId) && (
+                      <span className="text-amber-500/80"> &middot; depth</span>
+                    )}
                   </span>
                 </button>
               );
@@ -409,7 +430,7 @@ export function TradeFinder({
 
               <p className="muted text-xs">
                 {suggestion.receiveValue} against {suggestion.giveValue}{" "}
-                expected points over the rest of the season
+                starter-weighted points over the rest of the season
               </p>
 
               <button
