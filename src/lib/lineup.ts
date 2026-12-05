@@ -29,6 +29,37 @@ export interface Fillable {
   player: { position: string | null };
   /** His game has kicked off: he may not be dealt into a starting spot. */
   locked?: boolean;
+  /** His NFL team isn't playing this week, so he scores nothing. */
+  onBye?: boolean;
+  /**
+   * Ruled out this week -- an inactive-type designation (OUT, IR, PUP,
+   * NFI, suspended), the ones describeInjury paints as tone "out".
+   * Questionable and Doubtful are NOT this: he is probably playing.
+   */
+  isOut?: boolean;
+}
+
+/**
+ * Is this an injured-reserve slot rather than an ordinary bench spot?
+ *
+ * The schema has no IR flag -- an IR slot is just a non-starting slot a
+ * commissioner named "IR". So it is recognised by its key or label:
+ * reserve, injured reserve, PUP or NFI. Only a player who is actually
+ * out may sit here, which is what the gating below turns on.
+ */
+export function isReserveSlot(slot: {
+  slotKey: string;
+  label: string;
+  isStarter: boolean;
+}): boolean {
+  if (slot.isStarter) return false;
+  const text = `${slot.slotKey} ${slot.label}`.toLowerCase();
+  return /\bir\b|injur|reserve|\bpup\b|\bnfi\b/.test(text);
+}
+
+/** A reserve slot only holds a player who is genuinely out. */
+function reserveAccepts<T extends Fillable>(spot: LineupSpot, entry: T): boolean {
+  return !isReserveSlot(spot) || entry.isOut === true;
 }
 
 /**
@@ -72,6 +103,9 @@ export function autoFill<T extends Fillable>(
     const index = free.findIndex(
       (entry) =>
         !(spot.isStarter && entry.locked) &&
+        // A healthy player is never dumped onto IR: an injured-reserve
+        // slot only takes someone who is actually out.
+        reserveAccepts(spot, entry) &&
         slotAccepts(
           { eligible_positions: spot.eligiblePositions },
           entry.player.position,
@@ -81,6 +115,69 @@ export function autoFill<T extends Fillable>(
 
     next[spot.key] = free[index].playerId;
     free.splice(index, 1);
+  }
+
+  return next;
+}
+
+/**
+ * Swaps a starter who can't play -- on a bye, or ruled out -- for the
+ * best healthy bench player who can take his slot. The point of a
+ * lineup nobody has to babysit: a man on a bye scores zero, so starting
+ * a healthy substitute is never the wrong call.
+ *
+ * Only ever moves a startable (healthy, unlocked, eligible) bench player
+ * up, and only into a starter spot held by someone who can't play. The
+ * displaced starter drops to the spot the substitute vacated. A locked
+ * starter is left alone -- his game has begun, nothing can be done. If
+ * no healthy replacement exists the spot keeps its occupant: an empty
+ * slot is worse than a zero.
+ */
+export function healthyFill<T extends Fillable>(
+  placed: Record<string, string | null>,
+  spots: LineupSpot[],
+  roster: T[],
+): Record<string, string | null> {
+  const next = { ...placed };
+  const byId = new Map(roster.map((r) => [r.playerId, r]));
+  const canPlay = (entry: T | undefined) =>
+    entry != null && !entry.onBye && !entry.isOut;
+
+  const starters = spots.filter((s) => s.isStarter);
+  const benchSpots = spots.filter((s) => !s.isStarter && !isReserveSlot(s));
+
+  for (const spot of starters) {
+    const occupantId = next[spot.key];
+    const occupant = occupantId ? byId.get(occupantId) : undefined;
+    // Only act on a filled starter spot whose player can't go, and who
+    // can still be moved (an unplayable locked starter is stuck).
+    if (!occupant || canPlay(occupant) || occupant.locked) continue;
+
+    // The strongest healthy, unlocked, eligible player currently on the
+    // bench -- highest points first (zero for a week not yet played, so
+    // it falls back to roster order the array already carries).
+    const benchCandidates = benchSpots
+      .map((b) => ({ spot: b, id: next[b.key] }))
+      .filter((b): b is { spot: LineupSpot; id: string } => b.id !== null)
+      .map((b) => ({ spot: b.spot, entry: byId.get(b.id)! }))
+      .filter(
+        ({ entry }) =>
+          canPlay(entry) &&
+          !entry.locked &&
+          slotAccepts(
+            { eligible_positions: spot.eligiblePositions },
+            entry.player.position,
+          ),
+      )
+      .sort((a, b) => b.entry.points - a.entry.points);
+
+    const pick = benchCandidates[0];
+    if (!pick) continue;
+
+    // Straight swap: sub into the starter spot, benched starter into the
+    // spot the sub came from.
+    next[spot.key] = pick.entry.playerId;
+    next[pick.spot.key] = occupantId;
   }
 
   return next;

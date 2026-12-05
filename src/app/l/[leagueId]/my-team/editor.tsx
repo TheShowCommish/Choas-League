@@ -12,7 +12,13 @@ import {
 import type { RosterEntry } from "@/lib/roster";
 import type { RosterSlot } from "@/lib/types";
 import { expandSlots, positionLabel, slotAccepts } from "@/lib/roster-slots";
-import { autoFill, type LineupSpot } from "@/lib/lineup";
+import {
+  autoFill,
+  healthyFill,
+  isReserveSlot,
+  type LineupSpot,
+} from "@/lib/lineup";
+import { describeInjury, INJURY_CLASS, type InjuryTone } from "@/lib/injury";
 import { STAT_BY_KEY } from "@/lib/stats/catalog";
 import { useWideScreen } from "@/lib/use-wide-screen";
 import {
@@ -100,6 +106,42 @@ export function LineupEditor({
     [roster],
   );
 
+  // Each player's availability this week, worked out once: on a bye (his
+  // NFL team isn't playing) or ruled out (an "out"-tone injury -- OUT,
+  // IR, PUP, NFI, suspended). This drives the automatic start-the-healthy
+  // -guy fill, the IR gating, and the injury badges on the rows.
+  const health = useMemo(
+    () =>
+      new Map(
+        roster.map((r) => {
+          const injury = describeInjury(r.player);
+          return [
+            r.playerId,
+            {
+              onBye: r.game === null,
+              isOut: injury?.tone === "out",
+              injuryLabel: injury?.label ?? null,
+              injuryTone: injury?.tone ?? null,
+            },
+          ] as const;
+        }),
+      ),
+    [roster],
+  );
+
+  // The roster as the pure lineup helpers want it: every player plus the
+  // two availability flags, so autoFill keeps healthy players off IR and
+  // healthyFill can bench anyone who can't play.
+  const fillRoster = useMemo(
+    () =>
+      roster.map((r) => ({
+        ...r,
+        onBye: health.get(r.playerId)?.onBye ?? false,
+        isOut: health.get(r.playerId)?.isOut ?? false,
+      })),
+    [roster, health],
+  );
+
   /** Every individual spot in the league's roster, in order. */
   const spots = useMemo(() => expandSlots(slots), [slots]);
 
@@ -124,7 +166,10 @@ export function LineupEditor({
 
     // Anybody the saved lineup did not account for gets a seat now,
     // rather than sitting in a limbo the scoring engine ignores.
-    return autoFill(next, spots, roster);
+    const filled = autoFill(next, spots, fillRoster);
+    // Then start the healthy guy: on an editable week, a starter on a
+    // bye or ruled out is swapped for the best healthy bench player.
+    return editable ? healthyFill(filled, spots, fillRoster) : filled;
   });
 
   const [openSpot, setOpenSpot] = useState<string | null>(null);
@@ -133,14 +178,6 @@ export function LineupEditor({
   const [openBreakdown, setOpenBreakdown] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const [error, setError] = useState<string | null>(null);
-
-  // Whether the seed dealt anybody a seat the saved lineup did not have.
-  // When it did, that seating is persisted once on mount, so a player
-  // just added off waivers is really in the lineup, not only on screen.
-  const autoFilled = useMemo(
-    () => roster.some((entry) => !entry.slotKey),
-    [roster],
-  );
 
   /** The player -> slot map a `placed` state saves as ("" = benched/out). */
   function toSlots(p: Record<string, string | null>): Record<string, string> {
@@ -183,11 +220,18 @@ export function LineupEditor({
     seeded.current = true;
     // Persist the seed only where it is this week's real lineup. A future
     // week is shown seeded from "now" but not saved until it is edited.
-    // One deliberate write on mount, guarded by the ref above so it runs
-    // once; the transition keeps it off the render path.
+    if (!persistSeed) return;
+    // Write when the seed changed the saved lineup -- a waiver pickup
+    // that had no slot, or a bye/out starter the healthy-fill just
+    // benched. One deliberate write on mount, guarded by the ref so it
+    // runs once; the transition keeps it off the render path.
+    const now = toSlots(placed);
+    const changed = roster.some(
+      (entry) => (entry.slotKey ?? "") !== (now[entry.playerId] ?? ""),
+    );
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (persistSeed && autoFilled) commit(placed, placed);
-    // Once, on mount: persist the seed if it seated anyone new.
+    if (changed) commit(placed, placed);
+    // Once, on mount: persist the seed if it changed anything.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -229,7 +273,7 @@ export function LineupEditor({
   /** Seats everyone the board can still take, and saves. */
   function fillGaps() {
     const prev = placed;
-    const next = autoFill(prev, spots, roster);
+    const next = autoFill(prev, spots, fillRoster);
     setPlaced(next);
     setOpenSpot(null);
     commit(next, prev);
@@ -250,7 +294,7 @@ export function LineupEditor({
   const canFill =
     emptyStarters > 0 &&
     (() => {
-      const filled = autoFill(placed, spots, roster);
+      const filled = autoFill(placed, spots, fillRoster);
       return starterSpots.some((s) => !placed[s.key] && filled[s.key]);
     })();
 
@@ -270,6 +314,7 @@ export function LineupEditor({
     setOpenBreakdown,
     roster,
     ratings,
+    health,
     spotOf,
     put,
     leagueId,
@@ -349,7 +394,12 @@ export function LineupEditor({
           <ul className="card-tight divide-y divide-border/60">
             {unassigned.map((entry) => (
               <li key={entry.playerId} className="flex items-center gap-3 p-3">
-                <PlayerLine entry={entry} timeZone={timeZone} leagueId={leagueId} />
+                <PlayerLine
+                  entry={entry}
+                  timeZone={timeZone}
+                  leagueId={leagueId}
+                  injury={injuryOf(health, entry.playerId)}
+                />
                 {!editable ? null : entry.locked ? (
                   <LockBadge mode={lockMode} />
                 ) : (
@@ -428,6 +478,14 @@ function LockRule({
   );
 }
 
+/** A player's week-availability, for gating and the injury badge. */
+interface Health {
+  onBye: boolean;
+  isOut: boolean;
+  injuryLabel: string | null;
+  injuryTone: InjuryTone | null;
+}
+
 interface ListProps {
   placed: Record<string, string | null>;
   byPlayer: Map<string, RosterEntry>;
@@ -437,6 +495,8 @@ interface ListProps {
   setOpenBreakdown: (key: string | null) => void;
   roster: RosterEntry[];
   ratings: Record<string, StarterRating>;
+  /** player id -> this week's availability (bye / out / injury badge). */
+  health: Map<string, Health>;
   spotOf: (playerId: string) => string | null;
   put: (spotKey: string, playerId: string | null) => void;
   leagueId: string;
@@ -450,22 +510,26 @@ interface ListProps {
 
 /** Everything one spot's row needs, worked out once for both views. */
 function spotRow(spot: LineupSpot, props: ListProps) {
-  const { placed, byPlayer, openSpot, roster } = props;
+  const { placed, byPlayer, openSpot, roster, health } = props;
   const playerId = placed[spot.key];
   const entry = playerId ? byPlayer.get(playerId) : undefined;
   const locked = entry?.locked ?? false;
   const dropped = entry ? !entry.onRoster : false;
   const isOpen = openSpot === spot.key;
+  // An injured-reserve slot only accepts a player who is actually out
+  // (OUT/IR/PUP/NFI/suspended), never a healthy one.
+  const reserve = isReserveSlot(spot);
 
   const eligible = (r: RosterEntry) =>
     r.playerId !== playerId &&
+    (!reserve || health.get(r.playerId)?.isOut === true) &&
     slotAccepts({ eligible_positions: spot.eligiblePositions }, r.player.position);
 
   // Anyone eligible for this spot who is not locked in place.
   const candidates = roster.filter((r) => !r.locked && eligible(r));
   const lockedOut = roster.filter((r) => r.locked && eligible(r)).length;
 
-  return { entry, locked, dropped, isOpen, candidates, lockedOut };
+  return { entry, locked, dropped, isOpen, candidates, lockedOut, reserve };
 }
 
 function SpotList({
@@ -487,6 +551,26 @@ function SpotList({
   );
 }
 
+/** The injury badge props for a player, or null if he carries none. */
+function injuryOf(
+  health: Map<string, Health>,
+  playerId: string,
+): { label: string; tone: InjuryTone } | null {
+  const h = health.get(playerId);
+  return h?.injuryLabel ? { label: h.injuryLabel, tone: h.injuryTone! } : null;
+}
+
+/** A compact injury / bye chip for a lineup row. */
+function InjuryBadge({ label, tone }: { label: string; tone: InjuryTone }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded border px-1 text-[10px] font-semibold leading-tight ${INJURY_CLASS[tone]}`}
+    >
+      {label}
+    </span>
+  );
+}
+
 /** Desktop: a table, one column per thing worth comparing. */
 function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
   const {
@@ -498,6 +582,7 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
     leagueId,
     teamId,
     ratings,
+    health,
     editable,
   } = props;
 
@@ -537,12 +622,20 @@ function SpotTable({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                   <td>
                     {entry ? (
                       <>
-                        <Link
-                          href={`/l/${leagueId}/players/${entry.playerId}`}
-                          className="block truncate font-medium hover:text-accent"
-                        >
-                          {entry.player.full_name}
-                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            href={`/l/${leagueId}/players/${entry.playerId}`}
+                            className="truncate font-medium hover:text-accent"
+                          >
+                            {entry.player.full_name}
+                          </Link>
+                          {health.get(entry.playerId)?.injuryLabel && (
+                            <InjuryBadge
+                              label={health.get(entry.playerId)!.injuryLabel!}
+                              tone={health.get(entry.playerId)!.injuryTone!}
+                            />
+                          )}
+                        </div>
                         <span className="muted block truncate text-xs">
                           {positionLabel(entry.player.position)} &middot;{" "}
                           {entry.player.team_abbr ?? "FA"}
@@ -660,6 +753,7 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
     timeZone,
     leagueId,
     ratings,
+    health,
     editable,
   } = props;
 
@@ -689,6 +783,7 @@ function SpotCards({ spots, ...props }: ListProps & { spots: LineupSpot[] }) {
                   stacked
                   leagueId={leagueId}
                   showPoints={false}
+                  injury={injuryOf(health, entry.playerId)}
                 />
               ) : (
                 <span className="muted flex-1 text-sm italic">Empty</span>
@@ -787,6 +882,8 @@ function SwapPanel({
               <LockIcon className="mt-0.5 size-3.5" />
               Everyone else who can play {spot.label} is locked.
             </>
+          ) : isReserveSlot(spot) ? (
+            "Only a player who is ruled out — OUT, or on IR — can go here."
           ) : (
             "Nobody else on your roster can play here."
           )}
@@ -977,6 +1074,7 @@ function PlayerLine({
   stacked = false,
   leagueId,
   showPoints = true,
+  injury,
 }: {
   entry: RosterEntry;
   timeZone: string;
@@ -985,6 +1083,8 @@ function PlayerLine({
   leagueId?: string;
   /** Hide the points here when a separate control shows them. */
   showPoints?: boolean;
+  /** His injury designation, shown as a badge beside the name. */
+  injury?: { label: string; tone: InjuryTone } | null;
 }) {
   const onBye = entry.game === null;
   const status = gameStatus(entry.game, entry.player.team_abbr, timeZone);
@@ -1035,7 +1135,14 @@ function PlayerLine({
 
   return (
     <span className="min-w-0 flex-1">
-      {name}
+      {injury ? (
+        <span className="flex items-center gap-1.5">
+          {name}
+          <InjuryBadge label={injury.label} tone={injury.tone} />
+        </span>
+      ) : (
+        name
+      )}
       {stacked ? (
         <>
           <span className="muted block truncate text-xs">{who}</span>
