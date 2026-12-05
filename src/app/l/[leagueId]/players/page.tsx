@@ -4,11 +4,12 @@ import { getTeamRoster, type RosterEntry } from "@/lib/roster";
 import { createClient } from "@/lib/supabase/server";
 import { positionLabel } from "@/lib/roster-slots";
 import type { Team, WaiverClaim } from "@/lib/types";
+import { fetchPositionRanks } from "@/lib/position-ranks";
 import { NflCrest } from "../nfl-crest";
 import { PlayerFilters } from "./filters";
 import { PlayerActions } from "./player-actions";
 import { PendingClaims } from "./pending-claims";
-import { AvailabilityChip, Headshot } from "./player-bits";
+import { AvailabilityChip, Headshot, PosRankBadge } from "./player-bits";
 import { SortHeader } from "./sortable";
 import { WaiverFab, type AddablePlayer } from "./waiver-fab";
 import { WatchToggle } from "./watch-toggle";
@@ -76,6 +77,7 @@ export default async function PlayersPage({
     { data: nflTeams },
     { data: claims },
     watchedIds,
+    posRanks,
   ] = await Promise.all([
       supabase.rpc("league_player_pool", {
         p_league: leagueId,
@@ -104,6 +106,9 @@ export default async function PlayersPage({
       // The user's stars, so each row can show a filled or empty star
       // without the pool RPC knowing anything about watchlists.
       getWatchedPlayerIds(leagueId),
+      // ESPN-style "WR8" position rank for every scored player, so each
+      // row carries it however the list is filtered or paged.
+      fetchPositionRanks(supabase, leagueId),
     ]);
 
   const watched = new Set(watchedIds);
@@ -256,7 +261,12 @@ export default async function PlayersPage({
                       </div>
                     </td>
 
-                    <td className="text-xs">{positionLabel(row.pos)}</td>
+                    <td className="text-xs">
+                      <span className="flex items-center gap-1.5">
+                        <PosRankBadge rank={posRanks.get(row.player_id)} />
+                        <span>{positionLabel(row.pos)}</span>
+                      </span>
+                    </td>
 
                     <td className="text-xs">
                       <span className="flex items-center gap-1.5">
@@ -346,7 +356,10 @@ export default async function PlayersPage({
                   <Headshot url={row.headshot_url} name={row.full_name} size={40} />
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{row.full_name}</p>
+                    <div className="flex items-center gap-1.5">
+                      <PosRankBadge rank={posRanks.get(row.player_id)} />
+                      <p className="truncate font-medium">{row.full_name}</p>
+                    </div>
                     <p className="muted truncate text-xs">
                       {positionLabel(row.pos)}
                       {row.team_abbr ? ` · ${row.team_abbr}` : ""}

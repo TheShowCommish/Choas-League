@@ -15,6 +15,7 @@ import { splitCsvLine, streamCsv, n, type CsvRow } from "../src/lib/ingest/csv.t
 import {
   mapPlayerWeek,
   mapTeamDefense,
+  mapTeamOffense,
   mapAdvRush,
   mapSnapCounts,
 } from "../src/lib/ingest/map-stats.ts";
@@ -337,5 +338,24 @@ describe("nflverse mapping", () => {
     for (const key of [...Object.keys(rush), ...Object.keys(snaps)]) {
       assert.ok(key in STAT_BY_KEY, `${key} is not in the catalog`);
     }
+  });
+
+  test("sack yards are stored as a positive magnitude, not nflverse's loss", () => {
+    // nflverse signs sack yards negative (yards lost). Stored as-is they
+    // render as an empty chart bar and invert the -0.1/yd O-line penalty.
+    const qb = mapPlayerWeek({
+      position: "QB",
+      sacks_suffered: "6",
+      sack_yards_lost: "-51",
+    } as CsvRow);
+    assert.equal(qb.sacks_taken, 6);
+    assert.equal(qb.sack_yards_lost, 51);
+
+    const line = mapTeamOffense(
+      { sacks_suffered: "6", sack_yards_lost: "-51", attempts: "30" } as CsvRow,
+      { points: 24 },
+    );
+    assert.equal(line.ol_sacks_allowed, 6);
+    assert.equal(line.ol_sack_yards_allowed, 51);
   });
 });

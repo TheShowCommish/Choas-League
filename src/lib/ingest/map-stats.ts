@@ -94,7 +94,11 @@ export function mapPlayerWeek(row: CsvRow): StatMap {
     passing_tds: passingTds,
     interceptions_thrown: interceptions,
     sacks_taken: n(row, "sacks_suffered"),
-    sack_yards_lost: n(row, "sack_yards_lost"),
+    // nflverse signs sack yards as a loss (-12); ESPN's live feed and our
+    // catalog both treat "yards lost to sacks" as a positive magnitude, so
+    // normalise the final feed to match -- otherwise the final overwrite
+    // flips the sign and an empty bar replaces a real one on the chart.
+    sack_yards_lost: Math.abs(n(row, "sack_yards_lost")),
     passing_first_downs: n(row, "passing_first_downs"),
     passing_air_yards: n(row, "passing_air_yards"),
     passing_yards_after_catch: n(row, "passing_yards_after_catch"),
@@ -322,7 +326,10 @@ export function mapTeamOffense(
 
   return compact({
     ol_sacks_allowed: sacks,
-    ol_sack_yards_allowed: n(row, "sack_yards_lost"),
+    // Positive magnitude: nflverse gives this as a negative (yards lost),
+    // which would both score the -0.1/yd penalty as a reward and render
+    // as a missing bar on the line's chart (same fix as sack_yards_lost).
+    ol_sack_yards_allowed: Math.abs(n(row, "sack_yards_lost")),
     ol_dropbacks: attempts + sacks,
 
     ol_rush_attempts: carries,

@@ -130,6 +130,118 @@ export function defenseRank(
   return rankDefenses(rows).find((entry) => entry.team === team) ?? null;
 }
 
+/**
+ * The box score of one player-week, for the performance pivot. Which raw
+ * stats `opportunities` and `yards` carry depends on the position: for a
+ * receiver they are targets and receiving yards, for a back they are
+ * carries and rushing yards. The server picks the right pair so these
+ * two fields mean one thing per table.
+ */
+export interface PivotStatLine {
+  playerId: string;
+  playerName: string;
+  headshotUrl: string | null;
+  points: number;
+  /** Targets (WR/TE) or carries (RB). */
+  opportunities: number;
+  /** Receiving yards (WR/TE) or rushing yards (RB). */
+  yards: number;
+  /** Every touchdown he scored that week, any method. */
+  tds: number;
+}
+
+/** A {@link PivotStatLine} that still knows the week and defense it came from. */
+export interface PivotFacing extends PivotStatLine {
+  /** The NFL team whose defense he faced that week. */
+  opponent: string;
+  /** His own NFL team that week (trade-correct: from the game's stat row). */
+  team: string;
+  week: number;
+}
+
+/**
+ * One week of the performance pivot: the defense faced exactly one offense
+ * that week, so every player here is from the same team, ranked by what
+ * they scored. `starters` are the named columns (WR1, WR2, ...), `overflow`
+ * is everyone past the depth the position shows (the "WR5+" bucket).
+ */
+export interface PivotWeek {
+  week: number;
+  /** The offense that faced this defense in this week. */
+  team: string;
+  starters: PivotStatLine[];
+  overflow: PivotStatLine[];
+  /** How many named columns precede the overflow bucket. */
+  depth: number;
+}
+
+/**
+ * How many players a position is shown deep before the rest collapse into
+ * one overflow column. A team rarely starts more than four backs or
+ * receivers worth naming; tight end is a one- or two-man room, so it stops
+ * at two. Quarterback, kicker and defense are one body a week and never
+ * reach this -- the page does not pivot them at all.
+ */
+export function pivotDepth(pos: string): number {
+  return pos === "TE" ? 2 : 4;
+}
+
+/** Positions shown as a weekly performance pivot rather than a flat list. */
+export function isPivotPosition(pos: string): boolean {
+  return pos === "WR" || pos === "RB" || pos === "TE";
+}
+
+/**
+ * The weekly performance pivot for one defense: a row per week it played,
+ * newest first, each the offense's players at the position ranked by the
+ * fantasy points they put up -- WR1 is simply whoever scored most that
+ * week, not a depth-chart rank. Everyone who recorded a snap's worth of
+ * the stat is kept, scoreless included, so the full room is visible; the
+ * ordering is what carries "who hurt them".
+ */
+export function buildDefensePivot(
+  rows: PivotFacing[],
+  team: string,
+  pos: string,
+): PivotWeek[] {
+  const depth = pivotDepth(pos);
+  const byWeek = new Map<number, PivotFacing[]>();
+  for (const row of rows) {
+    if (row.opponent !== team) continue;
+    const list = byWeek.get(row.week) ?? [];
+    list.push(row);
+    byWeek.set(row.week, list);
+  }
+
+  const line = (row: PivotFacing): PivotStatLine => ({
+    playerId: row.playerId,
+    playerName: row.playerName,
+    headshotUrl: row.headshotUrl,
+    points: row.points,
+    opportunities: row.opportunities,
+    yards: row.yards,
+    tds: row.tds,
+  });
+
+  const weeks: PivotWeek[] = [];
+  for (const [week, list] of byWeek) {
+    const sorted = [...list].sort(
+      (a, b) => b.points - a.points || b.yards - a.yards || b.opportunities - a.opportunities,
+    );
+    weeks.push({
+      week,
+      // All these players faced the same defense in the same week, so they
+      // share a team; the first is as good as any.
+      team: sorted[0]?.team ?? "",
+      starters: sorted.slice(0, depth).map(line),
+      overflow: sorted.slice(depth).map(line),
+      depth,
+    });
+  }
+
+  return weeks.sort((a, b) => b.week - a.week);
+}
+
 /** 1st, 2nd, 3rd, 4th -- including the 11th-to-13th exceptions. */
 export function ordinal(n: number): string {
   const tens = n % 100;

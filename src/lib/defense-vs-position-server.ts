@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import type { FacingRow } from "@/lib/defense-vs-position";
+import type { FacingRow, PivotFacing } from "@/lib/defense-vs-position";
 
 /**
  * The server side of defense-vs-position (T-089): the one read that feeds
@@ -115,6 +115,92 @@ export async function fetchFacingRows(
     position,
   ]);
   return byPosition.get(position) ?? [];
+}
+
+/**
+ * The box-score grain behind the weekly performance pivot: for one
+ * defense, every player of a position who recorded a stat line against it
+ * this season, with the raw numbers the pivot shows -- targets or carries,
+ * yards, touchdowns -- alongside this league's points.
+ *
+ * Scoped to one defense (`opponent = team`) and one position, so it reads
+ * far fewer rows than the season-wide ranking fetch; the join to
+ * player_week_scores for points happens in JS for the same reason as
+ * {@link fetchFacingRowsByPosition}. Scoreless players who still took the
+ * field are kept (points default to 0) so the full receiver or back room
+ * shows, not only the men who scored.
+ */
+export async function fetchDefensePivotRows(
+  leagueId: string,
+  season: number,
+  pos: string,
+  team: string,
+): Promise<PivotFacing[]> {
+  const supabase = await createClient();
+
+  const { data: games } = await supabase
+    .from("player_game_stats")
+    .select(
+      "player_id, week, team_abbr, opponent, stats, nfl_players!inner(full_name, position, headshot_url)",
+    )
+    .eq("season", season)
+    .eq("season_type", "REG")
+    .eq("opponent", team)
+    .eq("nfl_players.position", pos);
+
+  const facings = (games ?? []) as unknown as {
+    player_id: string;
+    week: number;
+    team_abbr: string | null;
+    opponent: string | null;
+    stats: Record<string, number> | null;
+    nfl_players: {
+      full_name: string;
+      headshot_url: string | null;
+    };
+  }[];
+
+  if (facings.length === 0) return [];
+
+  const ids = [...new Set(facings.map((f) => f.player_id))];
+  const { data: scores } = await supabase
+    .from("player_week_scores")
+    .select("player_id, week, points")
+    .eq("league_id", leagueId)
+    .eq("season", season)
+    .in("player_id", ids);
+
+  const pointsByKey = new Map(
+    ((scores ?? []) as { player_id: string; week: number; points: number }[]).map(
+      (s) => [`${s.player_id}|${s.week}`, Number(s.points)] as const,
+    ),
+  );
+
+  // Receivers and tight ends are read through the air; backs on the
+  // ground. The pivot's two flexible columns take whichever pair fits.
+  const throughAir = pos === "WR" || pos === "TE";
+  const oppKey = throughAir ? "targets" : "rush_attempts";
+  const yardsKey = throughAir ? "receiving_yards" : "rushing_yards";
+
+  const rows: PivotFacing[] = [];
+  for (const f of facings) {
+    if (!f.opponent) continue;
+    const stats = f.stats ?? {};
+    rows.push({
+      playerId: f.player_id,
+      playerName: f.nfl_players.full_name,
+      headshotUrl: f.nfl_players.headshot_url,
+      opponent: f.opponent,
+      team: f.team_abbr ?? "",
+      week: f.week,
+      points: pointsByKey.get(`${f.player_id}|${f.week}`) ?? 0,
+      opportunities: Number(stats[oppKey]) || 0,
+      yards: Number(stats[yardsKey]) || 0,
+      tds: Number(stats.total_tds) || 0,
+    });
+  }
+
+  return rows;
 }
 
 /** The NFL team's display name (e.g. "Miami Dolphins"), or the abbr. */

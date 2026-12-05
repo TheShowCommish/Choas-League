@@ -12,6 +12,8 @@ import {
 import { STAT_BY_KEY } from "@/lib/stats/catalog";
 import type { NflPlayer, ScoreBreakdownEntry } from "@/lib/types";
 import { positionLabel } from "@/lib/roster-slots";
+import { fetchPositionRanks, type PositionRank } from "@/lib/position-ranks";
+import { PosRankBadge } from "../player-bits";
 import { WatchToggle } from "../watch-toggle";
 import { PlayerWeeklyChart } from "../weekly-chart";
 
@@ -114,8 +116,13 @@ export default async function PlayerPage({
   // malformed select looks exactly like a bad URL.
   // Both of these are best-effort: an unofficial third-party API is not
   // allowed to decide whether this page renders.
-  const [projectedPoints, projection, seasonProjection, statRanks] =
-    await Promise.all([
+  const [
+    projectedPoints,
+    projection,
+    seasonProjection,
+    statRanks,
+    posRanks,
+  ] = await Promise.all([
     isLeagueSeason
       ? supabase
           .rpc("projected_points", {
@@ -153,7 +160,14 @@ export default async function PlayerPage({
     supabase
       .rpc("player_stat_ranks", { p_player: playerId, p_season: season })
       .then((r) => (r.error ? [] : (r.data as StatRank[]))),
+    // ESPN-style position rank by fantasy points. Only meaningful for the
+    // league's own season, which is the only one scored.
+    isLeagueSeason
+      ? fetchPositionRanks(supabase, leagueId)
+      : Promise.resolve(new Map<string, PositionRank>()),
   ]);
+
+  const posRank = posRanks.get(playerId);
 
   if (playerError) {
     throw new Error(`Could not load player ${playerId}: ${playerError.message}`);
@@ -242,6 +256,7 @@ export default async function PlayerPage({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="h1">{p.full_name}</h1>
+              <PosRankBadge rank={posRank} size="lg" />
               <WatchToggle
                 leagueId={leagueId}
                 playerId={playerId}

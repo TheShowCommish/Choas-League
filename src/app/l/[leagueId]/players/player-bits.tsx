@@ -1,5 +1,46 @@
+import type { PositionRank } from "@/lib/position-ranks";
 import type { Team } from "@/lib/types";
 import { TeamCrest } from "../team-theme";
+
+/**
+ * The player's rank at his position, the way ESPN and Sleeper show it:
+ * "WR8", "QB3", a single chip that says production and position at once.
+ * Accent-filled so it carries down a long list -- this is the one number
+ * a manager scans a player page for. The top line at a position is bold;
+ * everyone else keeps the same chip in a quieter weight.
+ *
+ * Nothing shows for a player with no rank (he has not scored), which is
+ * also how ESPN leaves an unplayed man.
+ */
+export function PosRankBadge({
+  rank,
+  size = "sm",
+}: {
+  rank: PositionRank | undefined;
+  size?: "sm" | "lg";
+}) {
+  if (!rank) return null;
+
+  // Top ~12 at a position is roughly the weekly starter line, so it is
+  // the threshold worth filling in rather than outlining.
+  const starter = rank.rank <= 12;
+  const dims =
+    size === "lg" ? "px-2.5 py-1 text-sm" : "px-1.5 py-0.5 text-xs";
+
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded-md font-bold tabular-nums ${dims} ${
+        starter
+          ? "bg-accent text-black"
+          : "border border-accent/40 bg-accent/10 text-accent"
+      }`}
+      title={`${rank.code}${rank.rank} of ${rank.total} at ${rank.code} · ${rank.points.toFixed(1)} pts`}
+    >
+      {rank.code}
+      {rank.rank}
+    </span>
+  );
+}
 
 /**
  * A player's headshot, sized for a row or a card.

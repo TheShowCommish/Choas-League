@@ -11,11 +11,15 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildDefensePivot,
   defenseRank,
+  isPivotPosition,
   ordinal,
+  pivotDepth,
   pointsAllowed,
   rankDefenses,
   type FacingRow,
+  type PivotFacing,
 } from "../src/lib/defense-vs-position.ts";
 
 /** Build a facing row with sensible defaults. */
@@ -164,6 +168,89 @@ describe("defenseRank", () => {
 
   test("null when the team has faced nobody at the position", () => {
     assert.equal(defenseRank(rows, "DAL"), null);
+  });
+});
+
+describe("buildDefensePivot", () => {
+  function facing(
+    partial: Partial<PivotFacing> &
+      Pick<PivotFacing, "opponent" | "week" | "points">,
+  ): PivotFacing {
+    return {
+      playerId: partial.playerId ?? `${partial.week}-${partial.points}`,
+      playerName: partial.playerName ?? "Some Guy",
+      headshotUrl: null,
+      opponent: partial.opponent,
+      team: partial.team ?? "BUF",
+      week: partial.week,
+      points: partial.points,
+      opportunities: partial.opportunities ?? 0,
+      yards: partial.yards ?? 0,
+      tds: partial.tds ?? 0,
+    };
+  }
+
+  const rows: PivotFacing[] = [
+    facing({ playerId: "w1", opponent: "MIA", team: "BUF", week: 3, points: 22.1, yards: 110 }),
+    facing({ playerId: "w2", opponent: "MIA", team: "BUF", week: 3, points: 8.4, yards: 40 }),
+    facing({ playerId: "w3", opponent: "MIA", team: "BUF", week: 3, points: 3.0, yards: 12 }),
+    facing({ playerId: "w4", opponent: "MIA", team: "BUF", week: 3, points: 1.0, yards: 3 }),
+    facing({ playerId: "w5", opponent: "MIA", team: "BUF", week: 3, points: 0, yards: 0 }),
+    facing({ playerId: "w6", opponent: "MIA", team: "NYJ", week: 5, points: 15, yards: 80 }),
+    // A different defense: must be filtered out when we ask for MIA.
+    facing({ playerId: "x1", opponent: "BUF", team: "MIA", week: 1, points: 30 }),
+  ];
+
+  test("one row per week the defense played, newest first", () => {
+    const weeks = buildDefensePivot(rows, "MIA", "WR");
+    assert.deepEqual(
+      weeks.map((w) => w.week),
+      [5, 3],
+    );
+  });
+
+  test("players ranked by points, depth split into starters and overflow", () => {
+    const [, wk3] = buildDefensePivot(rows, "MIA", "WR");
+    assert.equal(wk3.depth, 4);
+    assert.deepEqual(
+      wk3.starters.map((p) => p.playerId),
+      ["w1", "w2", "w3", "w4"],
+    );
+    assert.deepEqual(
+      wk3.overflow.map((p) => p.playerId),
+      ["w5"],
+    );
+    assert.equal(wk3.team, "BUF");
+  });
+
+  test("tight end stops at two before overflow", () => {
+    const [, wk3] = buildDefensePivot(rows, "MIA", "TE");
+    assert.equal(wk3.depth, 2);
+    assert.equal(wk3.starters.length, 2);
+    assert.equal(wk3.overflow.length, 3);
+  });
+
+  test("ignores other defenses", () => {
+    const weeks = buildDefensePivot(rows, "MIA", "WR");
+    const ids = weeks.flatMap((w) => [...w.starters, ...w.overflow]).map((p) => p.playerId);
+    assert.ok(!ids.includes("x1"));
+  });
+});
+
+describe("pivotDepth / isPivotPosition", () => {
+  test("depth is two at tight end, four elsewhere", () => {
+    assert.equal(pivotDepth("TE"), 2);
+    assert.equal(pivotDepth("WR"), 4);
+    assert.equal(pivotDepth("RB"), 4);
+  });
+
+  test("only WR, RB and TE pivot", () => {
+    assert.ok(isPivotPosition("WR"));
+    assert.ok(isPivotPosition("RB"));
+    assert.ok(isPivotPosition("TE"));
+    assert.ok(!isPivotPosition("QB"));
+    assert.ok(!isPivotPosition("K"));
+    assert.ok(!isPivotPosition("DEF"));
   });
 });
 
