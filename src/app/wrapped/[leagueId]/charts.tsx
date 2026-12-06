@@ -364,6 +364,48 @@ export function BetScatter({
   const xTicks: number[] = [];
   for (let d = 1.5; d <= x1; d += 0.5) xTicks.push(d);
 
+  // Label placement so clustered dots (same win% / odds) don't collide:
+  // for each label pick, among candidate offsets, the slot with the least
+  // overlap against already-placed labels and every dot.
+  type Rect = { x0: number; y0: number; x1: number; y1: number };
+  const rectOf = (cx: number, cy: number, dx: number, dy: number, w: number): Rect => {
+    const top = cy + dy - 11;
+    return { x0: cx + dx - w / 2, x1: cx + dx + w / 2, y0: top, y1: top + 14 };
+  };
+  const overlapArea = (a: Rect, b: Rect) => {
+    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+    const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    return ox > 0 && oy > 0 ? ox * oy : 0;
+  };
+  const dots = owners.map((o) => ({ x: px(o.avgDecimal), y: py(o.pct) }));
+  const dotRects = dots.map((d) => ({ x0: d.x - 8, x1: d.x + 8, y0: d.y - 8, y1: d.y + 8 }));
+  const placed: Rect[] = [];
+  const labelAt = owners
+    .map((o, i) => ({ o, i, cx: px(o.avgDecimal), cy: py(o.pct) }))
+    .sort((a, b) => a.cx - b.cx || a.cy - b.cy)
+    .reduce<Record<number, { x: number; y: number }>>((acc, { o, i, cx, cy }) => {
+      const w = o.nick.length * 6.6 + 6;
+      const cands = [
+        { dx: 0, dy: -11 }, { dx: 0, dy: 19 },
+        { dx: -w * 0.5, dy: -11 }, { dx: w * 0.5, dy: -11 },
+        { dx: -w * 0.5, dy: 19 }, { dx: w * 0.5, dy: 19 },
+        { dx: 0, dy: -24 }, { dx: 0, dy: 32 },
+        { dx: -w * 0.5, dy: -24 }, { dx: w * 0.5, dy: 32 },
+      ];
+      let best = cands[0];
+      let bestScore = Infinity;
+      for (const c of cands) {
+        const rect = rectOf(cx, cy, c.dx, c.dy, w);
+        let score = Math.abs(c.dy) * 0.02 + Math.abs(c.dx) * 0.01; // prefer close, above
+        for (const p of placed) score += overlapArea(p, rect);
+        for (const d of dotRects) score += overlapArea(d, rect) * 0.6;
+        if (score < bestScore) { bestScore = score; best = c; }
+      }
+      placed.push(rectOf(cx, cy, best.dx, best.dy, w));
+      acc[i] = { x: cx + best.dx, y: cy + best.dy };
+      return acc;
+    }, {});
+
   return (
     <div className="betscatter" ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Win rate versus average payout by owner">
@@ -389,7 +431,7 @@ export function BetScatter({
             style={{ ["--d" as string]: `${i * 45}ms`, transformOrigin: `${px(o.avgDecimal)}px ${py(o.pct)}px` }}
           >
             <circle cx={px(o.avgDecimal)} cy={py(o.pct)} r={7} fill={o.color} />
-            <text x={px(o.avgDecimal)} y={py(o.pct) - 11} className="bs-label" fill={o.color} textAnchor="middle">
+            <text x={labelAt[i].x} y={labelAt[i].y} className="bs-label" fill={o.color} textAnchor="middle">
               {o.nick}
             </text>
           </g>
