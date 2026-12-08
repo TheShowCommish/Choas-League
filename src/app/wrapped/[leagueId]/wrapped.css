@@ -688,6 +688,131 @@
 .ba-value { grid-column: 1 / 3; font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; margin-top: 0.2rem; }
 .ba-foot { grid-column: 1 / 3; font-size: 0.68rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* =======================================================================
+   Iteration 4 — merged slides, lineup, bet logs, animations, no-scroll
+   ======================================================================= */
+
+/* ---- outlier highs/lows (two columns) --------------------------------- */
+.outliers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.ol-head { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.35rem; }
+.ol-high .ol-head { color: #ffd43b; }
+.ol-low .ol-head { color: #9aa3af; }
+.ol-row { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 0.4rem; padding: 0.25rem 0.4rem; border-left: 3px solid var(--tc); border-radius: 0.4rem; background: rgba(255,255,255,0.03); margin-bottom: 0.3rem; }
+.ol-name { font-weight: 600; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ol-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.ol-wk { font-size: 0.66rem; color: var(--scene-dim); }
+
+/* ---- highest/lowest week — two columns -------------------------------- */
+.hilo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.hl-col { padding: 0.7rem 0.8rem; border-radius: 0.8rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }
+.hl-high { border-top: 3px solid #2fc478; }
+.hl-low { border-top: 3px solid #9aa3af; }
+.hl-tag { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--scene-dim); }
+.hl-mega { font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, 9vw, 3.4rem); line-height: 1; margin-top: 0.1rem; }
+.hl-nick { font-weight: 700; font-size: 0.95rem; }
+.hl-match { font-size: 0.72rem; color: var(--scene-dim); margin-top: 0.15rem; line-height: 1.25; }
+.hl-players { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.hl-p { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.4rem; }
+.hl-p-name { font-size: 0.78rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hl-p-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+
+/* ---- all-league lineup (vertical, fantasy-app style) ------------------ */
+.lineup { display: flex; flex-direction: column; gap: 0.4rem; }
+.lu-row { display: grid; grid-template-columns: 3rem auto minmax(0,1fr) auto auto; align-items: center; gap: 0.6rem; padding: 0.35rem 0.6rem; border-radius: 0.6rem; background: rgba(255,255,255,0.04); }
+.lu-slot { flex: none; min-width: 2.6rem; text-align: center; font-size: 0.66rem; }
+.lu-name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lu-team { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; }
+.lu-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; font-variant-numeric: tabular-nums; color: #ffc400; }
+
+/* ---- steal & bust (two columns) --------------------------------------- */
+.stealbust { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.sb-col { padding: 0.8rem 0.9rem; border-radius: 0.8rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }
+.sb-steal { border-top: 3px solid #2fc478; }
+.sb-bust { border-top: 3px solid #f04646; }
+.sb-tag { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; }
+.sb-head { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+.sb-name { font-family: var(--font-display); font-weight: 700; font-size: clamp(1rem, 3.6vw, 1.4rem); line-height: 1.05; }
+.sb-line { font-size: 0.84rem; margin-top: 0.5rem; line-height: 1.3; }
+.sb-sub { font-size: 0.74rem; color: var(--scene-dim); margin-top: 0.35rem; line-height: 1.3; }
+
+/* ---- peak bar chart (individual) -------------------------------------- */
+.peakbars { width: 100%; }
+.peakbars svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pb-bar { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); transition: transform 0.6s cubic-bezier(0.2,0.8,0.2,1); transition-delay: var(--d); }
+.scene.in .pb-bar { transform: scaleY(1); }
+.pb-total, .pb-top, .pb-name, .pb-wk { opacity: 0; transition: opacity 0.4s ease; transition-delay: var(--d); }
+.scene.in .pb-total, .scene.in .pb-top, .scene.in .pb-name, .scene.in .pb-wk { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .pb-bar { transform: none; transition: none; }
+  .pb-total, .pb-top, .pb-name, .pb-wk { opacity: 1; transition: none; }
+}
+
+/* ---- trade winner rises above the loser -------------------------------- */
+.trade-card.is-graded .trade-sides { display: flex; flex-direction: column; gap: 0.6rem; }
+.trade-card.is-graded .trade-side.is-winner { order: 0; }
+.trade-card.is-graded .trade-side.is-loser { order: 1; }
+.scene .trade-side.is-winner { transform: translateY(10px); opacity: 0.001; }
+.scene.in .trade-side.is-winner { animation: tradeRise 0.75s cubic-bezier(0.2,1,0.3,1) 0.15s both; }
+.scene .trade-side.is-loser { opacity: 0.001; }
+.scene.in .trade-side.is-loser { animation: tradeSink 0.6s ease 0.1s both; }
+.trade-card.is-graded .trade-side.is-winner { box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 55%, transparent), 0 10px 30px -12px color-mix(in srgb, var(--tc) 60%, transparent); }
+@keyframes tradeRise { from { transform: translateY(14px) scale(0.98); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+@keyframes tradeSink { from { transform: translateY(-6px); opacity: 0; } to { transform: translateY(0); opacity: 0.82; } }
+.trade-card.is-graded .trade-side.is-loser { opacity: 0.82; }
+@media (prefers-reduced-motion: reduce) {
+  .scene .trade-side.is-winner, .scene .trade-side.is-loser { opacity: 1; transform: none; animation: none; }
+}
+
+/* ---- individual bet log (two columns, no scroll) ---------------------- */
+.betlog-cols, .pickbreak-cols, .wirelog-cols, .coachweeks-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: start; }
+.betlog { display: flex; flex-direction: column; border-radius: 0.6rem; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); overflow: hidden; }
+.bl-row { display: grid; grid-template-columns: 2rem 3.3rem minmax(0,1fr); align-items: start; gap: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.74rem; }
+.bl-row + .bl-row { border-top: 1px solid rgba(255,255,255,0.06); }
+.bl-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.66rem; padding-top: 0.1rem; }
+.bl-res { font-family: var(--font-display); font-weight: 800; font-size: 0.58rem; letter-spacing: 0.03em; align-self: start; padding: 0.12rem 0.2rem; border-radius: 0.3rem; text-align: center; white-space: nowrap; }
+.bl-res-won { color: #2fc478; background: rgba(47,196,120,0.14); }
+.bl-res-lost { color: #f04646; background: rgba(240,70,70,0.14); }
+.bl-res-push { color: #9aa3af; background: rgba(154,163,175,0.14); }
+.bl-res-duck { color: #ffb020; background: rgba(240,140,0,0.16); }
+.bl-res-backer { color: #c678dd; background: rgba(198,120,221,0.16); }
+.bl-body { min-width: 0; }
+.bl-wager { display: block; font-weight: 600; line-height: 1.2; }
+.bl-det { display: block; font-size: 0.64rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-row.bl-duck .bl-wager { color: #ffb020; }
+.duck-warn { border: 1px solid rgba(240,70,70,0.45) !important; }
+
+/* ---- no-scroll overrides for the paginated lists ---------------------- */
+.pickbreak-cols .pickbreak, .wirelog-cols .wirelog, .coachweeks-cols .coachweeks { max-height: none; overflow: visible; }
+.pb-row { grid-template-columns: 2.1rem auto minmax(0,1fr) 2.4rem auto; }
+.pb-miss { font-size: 0.64rem; color: #f0886e; white-space: nowrap; }
+.pb-name { display: block; }
+
+/* ---- MVP spark avg label — lift above the bars ------------------------ */
+.spark-avg { z-index: 6; }
+.spark-avg-tag {
+  right: 0; top: -1.25rem;
+  background: rgba(8,10,16,0.82); color: #fff; z-index: 7;
+  padding: 0.05rem 0.35rem; border-radius: 0.3rem;
+  border: 1px solid rgba(255,255,255,0.18);
+}
+
+/* ---- animated standings head dot -------------------------------------- */
+.standline-head { filter: drop-shadow(0 0 4px rgba(255,255,255,0.35)); }
+
+/* ---- mobile: keep merged slides to two tight columns ------------------ */
+@media (max-width: 560px) {
+  .lu-row { grid-template-columns: 2.6rem auto minmax(0,1fr) auto; }
+  .lu-team { display: none; }
+  .bl-row { grid-template-columns: 1.8rem 3rem minmax(0,1fr); font-size: 0.7rem; }
+  .hl-match { font-size: 0.66rem; }
+  /* two-column draft board: drop per-pick grade chip (shown in steals/busts),
+     shrink row and let the name + whiff flag wrap so nothing clips off-screen */
+  .pickbreak-cols .pb-row { grid-template-columns: 1.9rem 24px minmax(0,1fr) auto; gap: 0.3rem; font-size: 0.7rem; padding: 0.35rem 0.4rem; }
+  .pickbreak-cols .db-grade { display: none; }
+  .pickbreak-cols .pb-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+  .pickbreak-cols .pb-miss { display: block; white-space: normal; margin-top: 0.05rem; }
+}
+
 /* ---- race bars (points by owner, by week) ----------------------------- */
 
 .racebars { width: 100%; }

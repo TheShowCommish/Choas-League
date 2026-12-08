@@ -241,12 +241,14 @@ export function StandingsRace({ standings, teams }: { standings: StandingWk[]; t
  * team, Y = wins minus losses, drawn in week by week. Legend top-left.
  */
 export function StandingsLine({ standings, teams }: { standings: StandingWk[]; teams: RaceTeam[] }) {
-  const { ref } = useStepOnView(1);
+  const n = standings.length;
+  // ~1 second per week: the race literally builds in front of you.
+  const { ref, step } = useStepOnView(n, 1000);
+  const cur = Math.min(Math.max(step, 0), n - 1); // highest week index shown so far
   const W = 760;
   const H = 440;
-  const padL = 40, padR = 14, padT = 16, padB = 30;
+  const padL = 40, padR = 14, padT = 16, padB = 34;
   const weeks = standings.map((s) => s.week);
-  const n = weeks.length;
 
   // Each team's games-from-.500 (wins - losses) after each week.
   const lineOf = (teamId: number) =>
@@ -259,7 +261,7 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
   const x = (i: number) => padL + (i / Math.max(1, n - 1)) * (W - padL - padR);
   const y = (v: number) => padT + ((lim - v) / (2 * lim)) * (H - padT - padB);
   const path = (teamId: number) =>
-    lineOf(teamId).map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    lineOf(teamId).slice(0, cur + 1).map((v, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
 
   const grid: number[] = [];
   for (let v = -lim; v <= lim; v += Math.max(2, Math.round(lim / 3))) grid.push(v);
@@ -274,22 +276,22 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
           </g>
         ))}
         {weeks.map((w, i) => (i % 2 === 0 || i === n - 1) && (
-          <text key={w} x={x(i)} y={H - 8} textAnchor="middle" fill="rgba(255,255,255,0.4)" fontSize="11">{w}</text>
+          <text key={w} x={x(i)} y={H - 10} textAnchor="middle" fill={i <= cur ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.25)"} fontSize="11">{w}</text>
         ))}
         {teams.map((t) => (
-          <path key={t.id} className="draw" d={path(t.id)} fill="none" stroke={t.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+          <path key={t.id} d={path(t.id)} fill="none" stroke={t.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {teams.map((t) => {
           const v = lineOf(t.id);
-          return <circle key={t.id} cx={x(n - 1)} cy={y(v[v.length - 1])} r="3.5" fill={t.color} />;
+          return <circle key={t.id} cx={x(cur)} cy={y(v[cur])} r="4" fill={t.color} className="standline-head" />;
         })}
+        <text x={W - padR} y={padT + 2} textAnchor="end" fill="rgba(255,255,255,0.5)" fontSize="12" fontFamily="var(--font-display)" fontWeight="700">
+          Week {weeks[cur]}
+        </text>
       </svg>
       <div className="standline-legend">
         {[...teams]
-          .sort((a, b) => {
-            const la = lineOf(a.id), lb = lineOf(b.id);
-            return lb[lb.length - 1] - la[la.length - 1];
-          })
+          .sort((a, b) => lineOf(b.id)[cur] - lineOf(a.id)[cur])
           .map((t) => (
             <span key={t.id}><i style={{ background: t.color }} />{t.nickname}</span>
           ))}
@@ -337,6 +339,62 @@ export function VarianceChart({
           <span className="var-std">σ {t.std.toFixed(1)}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A team's week-by-week bar chart: each bar is the team total, the coloured
+ * portion at the base is the week's top scorer (name + points), the rest an
+ * outline, and the whole bar is labelled with the total. Bars grow on view.
+ */
+export function PeakBars({
+  data,
+  color,
+}: {
+  data: { week: number; total: number; topName: string; topPoints: number }[];
+  color: string;
+}) {
+  const { ref } = useStepOnView(1);
+  const W = 760, H = 330;
+  const padL = 8, padR = 8, padT = 22, padB = 22;
+  const n = Math.max(1, data.length);
+  const maxTotal = Math.max(1, ...data.map((d) => d.total));
+  const slot = (W - padL - padR) / n;
+  const bw = Math.min(48, slot * 0.72);
+  const chartH = H - padT - padB;
+  const hOf = (v: number) => (v / maxTotal) * chartH;
+  const lastName = (s: string) => {
+    const parts = s.split(/\s+/);
+    return parts.length > 1 ? parts.slice(1).join(" ") : s;
+  };
+
+  return (
+    <div className="peakbars" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weekly team total and top scorer">
+        {data.map((d, i) => {
+          const cx = padL + slot * i + slot / 2;
+          const x0 = cx - bw / 2;
+          const totalH = hOf(d.total);
+          const topH = hOf(Math.min(d.topPoints, d.total));
+          const yTotalTop = padT + (chartH - totalH);
+          const yFillTop = padT + chartH - topH;
+          return (
+            <g key={d.week} style={{ ["--d" as string]: `${i * 45}ms` }}>
+              <rect className="pb-bar pb-outline" x={x0} y={yTotalTop} width={bw} height={Math.max(0.1, totalH)} rx={4} fill="none" stroke={color} strokeOpacity={0.55} strokeWidth={1.5} />
+              <rect className="pb-bar pb-fill" x={x0} y={yFillTop} width={bw} height={Math.max(0.1, topH)} rx={4} fill={color} />
+              <text className="pb-total" x={cx} y={yTotalTop - 5} textAnchor="middle" fontSize="12.5" fontFamily="var(--font-display)" fontWeight="700" fill="var(--scene-ink)">{Math.round(d.total)}</text>
+              {topH > 16 && (
+                <text className="pb-top" x={cx} y={yFillTop + topH - 6} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#0b0b0f">{Math.round(d.topPoints)}</text>
+              )}
+              {topH > 58 && (
+                <text className="pb-name" transform={`translate(${cx - 6},${yFillTop + topH - 20}) rotate(-90)`} fontSize="10" fontWeight="700" fill="#0b0b0f">{lastName(d.topName)}</text>
+              )}
+              <text className="pb-wk" x={cx} y={H - 6} textAnchor="middle" fontSize="11" fill="rgba(255,255,255,0.5)">{d.week}</text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }

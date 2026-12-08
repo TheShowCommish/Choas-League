@@ -4,8 +4,27 @@ import type { Metadata } from "next";
 import { loadWrapped } from "../data";
 import { Scenes } from "../scenes";
 import { Scene, Reveal, PlayerLine, StatBox, WeekSpark, pts } from "../ui";
-import { SeasonLine, Headshot, CountUp } from "../charts";
+import { SeasonLine, PeakBars, Headshot, CountUp } from "../charts";
 import { TradeCard } from "../trade-card";
+import { buildBetsRecap, type BetRecord } from "@/lib/wrapped/bets/compute";
+
+/** Escalating mockery for every week an owner ducked the weekly bet. */
+function duckRoast(n: number): string {
+  if (n <= 0) return "";
+  if (n === 1) return "One week you simply couldn't be bothered. The whole group chat noticed. We put it in your Wrapped.";
+  if (n === 2) return "Twice. Not a fluke — a pattern. The Ass Clown nose is practically yours now.";
+  if (n === 3) return "Three no-shows. At this point the weekly bet is optional and you've opted all the way out. Honk honk.";
+  return `${n} separate weeks you ghosted the bet. That's not forgetfulness, that's a lifestyle. A deadbeat hall-of-famer.`;
+}
+
+/** A short, affectionate label for a bet result. */
+function betResult(b: BetRecord): { label: string; cls: string } {
+  if (b.status === "win") return { label: "WON", cls: "won" };
+  if (b.status === "loss") return { label: "LOST", cls: "lost" };
+  if (b.status === "push") return { label: "PUSH", cls: "push" };
+  if (b.status === "ducked") return { label: "DID NOT BET", cls: "duck" };
+  return { label: "FINANCIER", cls: "backer" };
+}
 
 function wash(color: string, pct: number): string {
   return `color-mix(in srgb, ${color} ${pct}%, transparent)`;
@@ -54,6 +73,10 @@ export default async function TeamWrappedPage({
   const w2 = wash(t.secondary, 60);
   const series = L.scoreboard.find((s) => s.team.id === t.id)!;
   const nick = (id: number | null | undefined) => (id != null ? recap.teamsById[id]?.nickname ?? "—" : "—");
+
+  const bets = buildBetsRecap(recap.teams.map((x) => ({ id: x.team.id, nick: x.team.nickname, color: x.team.color })));
+  const myBets = bets.owners.find((o) => o.teamId === t.id) ?? null;
+  const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 >= 11 && n % 100 <= 13 ? 0 : Math.min(n % 10, 4)] ?? "th"}`;
 
   // A verdict that always lands on something real.
   const verdictFacts: string[] = [];
@@ -112,18 +135,8 @@ export default async function TeamWrappedPage({
               ))}
             </Reveal>
             <Reveal i={4} className="mt-4">
-              <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>Every week: top scorer &amp; team total</p>
-              <div className="peakweeks">
-                {tr.weeklyPeaks.map((p) => (
-                  <div className="pw-row" key={p.week}>
-                    <span className="pw-wk">Wk{p.week}</span>
-                    <Headshot playerId={p.player.playerId} pos={p.player.pos} name={p.player.name} size={26} />
-                    <span className="pw-name">{p.player.name}</span>
-                    <span className="pw-pts">{pts(p.points)}</span>
-                    <span className="pw-team">team {pts(p.teamPoints)}</span>
-                  </div>
-                ))}
-              </div>
+              <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>Every week · bar = team total, filled = top scorer</p>
+              <PeakBars color={t.color} data={tr.weeklyPeaks.map((p) => ({ week: p.week, total: p.teamPoints, topName: p.player.name, topPoints: p.points }))} />
             </Reveal>
           </Scene>
         )}
@@ -188,21 +201,29 @@ export default async function TeamWrappedPage({
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0}><p className="kicker">Every pick, regraded</p></Reveal>
           <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.4rem,5vw,2.4rem)" }}>The whole board</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2" style={{ fontSize: "1rem" }}>Each pick, what it scored, the best player still on the board you could have used instead, and how far short you fell.</p></Reveal>
+          <Reveal i={2}><p className="lede mt-2" style={{ fontSize: "1rem" }}>Each pick and what it scored. Where a clearly better player was still on the board nearby, we flag the one you whiffed on.</p></Reveal>
           <Reveal i={3} className="mt-3">
-            <div className="pickbreak">
-              {tr.draftTeam.picks.map((d) => (
-                <div className="pb-row" key={d.overall}>
-                  <span className="pb-pick">{d.round}.{String(d.roundPick).padStart(2, "0")}</span>
-                  <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={28} />
-                  <span className="pb-name">{d.name}</span>
-                  <span className="pb-pts">{pts(d.startedPoints)}</span>
-                  <span className="pb-best">
-                    {d.bestAvailable ? <>missed <b>{d.bestAvailable.player.name}</b> (−{pts(d.optimalDiff)})</> : <span style={{ color: "#2fc478" }}>best available ✓</span>}
-                  </span>
-                  <span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>
-                </div>
-              ))}
+            <div className="pickbreak-cols">
+              {[0, 1].map((ci) => {
+                const half = Math.ceil(tr.draftTeam.picks.length / 2);
+                const col = tr.draftTeam.picks.slice(ci * half, ci * half + half);
+                return (
+                  <div className="pickbreak" key={ci}>
+                    {col.map((d) => (
+                      <div className="pb-row" key={d.overall}>
+                        <span className="pb-pick">{d.round}.{String(d.roundPick).padStart(2, "0")}</span>
+                        <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={24} />
+                        <span className="pb-name">
+                          {d.name}
+                          {d.bestAvailable && <span className="pb-miss"> · missed {d.bestAvailable.player.name.split(/\s+/).slice(-1)[0]} −{pts(d.optimalDiff)}</span>}
+                        </span>
+                        <span className="pb-pts">{pts(d.startedPoints)}</span>
+                        <span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           </Reveal>
         </Scene>
@@ -216,17 +237,25 @@ export default async function TeamWrappedPage({
             <Reveal i={3}><p className="lede mt-4">You never touched the wire. Disciplined, or asleep. We&apos;ll say disciplined.</p></Reveal>
           ) : (
             <Reveal i={3} className="mt-3">
-              <div className="wirelog">
-                {tr.waiverLog.map((m, i) => (
-                  <div className={`wl-row wl-${m.kind}`} key={i}>
-                    <span className="wl-wk">Wk{m.week}</span>
-                    <span className={`wl-kind wl-k-${m.kind}`}>{m.kind === "add" ? "＋" : "－"}</span>
-                    <Headshot playerId={m.playerId} pos={m.pos} name={m.name} size={26} />
-                    <span className="wl-name">{m.name}</span>
-                    <span className="wl-avg">{m.kind === "add" ? "avg since pickup" : "avg since drop"}: <b>{pts(m.avgSince)}</b></span>
-                    <span className={`db-grade grade-${gradeClass(m.grade)}`}>{m.grade}</span>
-                  </div>
-                ))}
+              <div className="wirelog-cols">
+                {[0, 1].map((ci) => {
+                  const half = Math.ceil(tr.waiverLog.length / 2);
+                  const col = tr.waiverLog.slice(ci * half, ci * half + half);
+                  return (
+                    <div className="wirelog" key={ci}>
+                      {col.map((m, i) => (
+                        <div className={`wl-row wl-${m.kind}`} key={i}>
+                          <span className="wl-wk">Wk{m.week}</span>
+                          <span className={`wl-kind wl-k-${m.kind}`}>{m.kind === "add" ? "＋" : "－"}</span>
+                          <Headshot playerId={m.playerId} pos={m.pos} name={m.name} size={22} />
+                          <span className="wl-name">{m.name}</span>
+                          <span className="wl-avg">{pts(m.avgSince)}/gm</span>
+                          <span className={`db-grade grade-${gradeClass(m.grade)}`}>{m.grade}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
             </Reveal>
           )}
@@ -237,6 +266,10 @@ export default async function TeamWrappedPage({
           <Reveal i={0}><p className="kicker">Coaching tape</p></Reveal>
           <Reveal i={1}><p className="mega mt-1" style={{ color: t.color }}>{(tr.management.efficiency * 100).toFixed(0)}%</p></Reveal>
           <Reveal i={2}><p className="lede mt-1">lineup efficiency — you captured {(tr.management.efficiency * 100).toFixed(1)}% of your roster&apos;s best possible points.</p></Reveal>
+          <Reveal i={2} className="glass mt-3 p-4">
+            <p className="kicker" style={{ color: "var(--scene-dim)" }}>If you&apos;d managed perfectly</p>
+            <p className="lede mt-1" style={{ fontSize: "1rem" }}>Starting your optimal lineup every week, you&apos;d have scored <b style={{ color: t.color }}>{pts(tr.management.optimalTotal)}</b> instead of {pts(tr.management.startedTotal)} — a <b>{pts(tr.management.leftOnBench)}</b>-point ceiling left on the bench. That&apos;s the team a perfect manager fields.</p>
+          </Reveal>
           <div className="grid grid-cols-2 gap-3 mt-4">
             <Reveal i={3}><StatBox label="Left on bench" value={pts(tr.management.leftOnBench)} foot="all season" /></Reveal>
             <Reveal i={4}><StatBox label="Perfect weeks" value={tr.management.perfectWeeks} foot={tr.management.worstWeek ? `worst: Wk ${tr.management.worstWeek.week}, ${pts(tr.management.worstWeek.left)} wasted` : undefined} /></Reveal>
@@ -249,19 +282,68 @@ export default async function TeamWrappedPage({
           )}
           <Reveal i={6} className="mt-4">
             <p className="kicker mb-2" style={{ color: "var(--scene-dim)" }}>Points wasted &amp; best sub, every week</p>
-            <div className="coachweeks">
-              {tr.weeklyCoaching.map((c) => (
-                <div className="cw-row" key={c.week}>
-                  <span className="cw-wk">Wk{c.week}</span>
-                  <span className="cw-wasted" style={{ color: c.wasted > 15 ? "#f04646" : c.wasted > 5 ? "#f08c00" : "#2fc478" }}>{pts(c.wasted)} wasted</span>
-                  <span className="cw-sub">
-                    {c.sub ? <>should&apos;ve started <b>{c.sub.in.name}</b> ({pts(c.sub.in.points)}) over {c.sub.out.name} ({pts(c.sub.out.points)}) <span style={{ color: "#2fc478" }}>+{pts(c.sub.gain)}</span></> : <span style={{ color: "#2fc478" }}>perfect lineup ✓</span>}
-                  </span>
-                </div>
-              ))}
+            <div className="coachweeks-cols">
+              {[0, 1].map((ci) => {
+                const half = Math.ceil(tr.weeklyCoaching.length / 2);
+                const col = tr.weeklyCoaching.slice(ci * half, ci * half + half);
+                return (
+                  <div className="coachweeks" key={ci}>
+                    {col.map((c) => (
+                      <div className="cw-row" key={c.week}>
+                        <span className="cw-wk">Wk{c.week}</span>
+                        <span className="cw-wasted" style={{ color: c.wasted > 15 ? "#f04646" : c.wasted > 5 ? "#f08c00" : "#2fc478" }}>{pts(c.wasted)}</span>
+                        <span className="cw-sub">
+                          {c.sub ? <><b>{c.sub.in.name.split(/\s+/).slice(-1)[0]}</b> &gt; {c.sub.out.name.split(/\s+/).slice(-1)[0]} <span style={{ color: "#2fc478" }}>+{pts(c.sub.gain)}</span></> : <span style={{ color: "#2fc478" }}>perfect ✓</span>}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           </Reveal>
         </Scene>
+
+        {/* the weekly wager — this owner's book */}
+        {myBets && (
+          <Scene wash1={w1} wash2={w2}>
+            <Reveal i={0}><p className="kicker">The weekly wager</p></Reveal>
+            <Reveal i={1}><p className="mega mt-1" style={{ color: t.color }}>{myBets.w}-{myBets.l}{myBets.p ? `-${myBets.p}` : ""}</p></Reveal>
+            <Reveal i={2}><p className="lede mt-1">
+              {myBets.w + myBets.l > 0 ? `${Math.round(myBets.pct * 100)}% against the book` : "no graded bets yet"} — <b>{ord(myBets.rankPct)}</b> of {bets.ownerCount} by record, <b>{ord(myBets.rankRisk)}</b> riskiest{myBets.avgDecimal ? ` (${myBets.avgDecimal.toFixed(2)}× avg payout)` : ""}.
+            </p></Reveal>
+            {myBets.ducked > 0 && (
+              <Reveal i={3} className="glass duck-warn mt-3 p-4">
+                <p className="lede" style={{ fontSize: "1.02rem" }}>🤡 You <b style={{ color: "#f04646" }}>Did Not Bet {myBets.ducked}×</b>. {duckRoast(myBets.ducked)}</p>
+              </Reveal>
+            )}
+            <Reveal i={4} className="mt-3">
+              <div className="betlog-cols">
+                {[0, 1].map((ci) => {
+                  const half = Math.ceil(myBets.log.length / 2);
+                  const col = myBets.log.slice(ci * half, ci * half + half);
+                  return (
+                    <div className="betlog" key={ci}>
+                      {col.map((b, i) => {
+                        const r = betResult(b);
+                        return (
+                          <div className={`bl-row bl-${r.cls}`} key={i} title={b.details || undefined}>
+                            <span className="bl-wk">Wk{b.week}</span>
+                            <span className={`bl-res bl-res-${r.cls}`}>{r.label}</span>
+                            <span className="bl-body">
+                              <span className="bl-wager">{b.wager}</span>
+                              {b.details && <span className="bl-det">{b.details}</span>}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            </Reveal>
+          </Scene>
+        )}
 
         {/* trades */}
         {tr.trades.length > 0 ? (

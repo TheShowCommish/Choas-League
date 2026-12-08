@@ -32,13 +32,15 @@ export function TradeCard({
     return { text: `${won} won it — ${pts(trade.margin)} points ahead of where ${lost} would be if the deal never happened.`, tone: "good" as const };
   })();
 
+  const graded = !trade.tooFresh && trade.winnerTeamId != null;
   return (
-    <div className="trade-card">
+    <div className={`trade-card${graded ? " is-graded" : ""}`}>
       <div className="trade-sides">
         {trade.sides.map((s) => {
           const isWinner = trade.winnerTeamId === s.teamId;
+          const isLoser = graded && trade.loserTeamId === s.teamId;
           return (
-            <div key={s.teamId} className="trade-side" style={{ ["--tc" as string]: color(s.teamId) }}>
+            <div key={s.teamId} className={`trade-side${isWinner ? " is-winner" : ""}${isLoser ? " is-loser" : ""}`} style={{ ["--tc" as string]: color(s.teamId) }}>
               <div className="trade-side-head">
                 <span className="trade-team">{name(s.teamId)}</span>
                 {isWinner && <span className="trade-win">WON</span>}

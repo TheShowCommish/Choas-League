@@ -238,6 +238,13 @@ export interface PosMvp {
   player: MvpLine | null;
 }
 
+/** One spot in the all-league starting lineup (QB/RB/RB/WR/WR/FLEX/D-ST/K). */
+export interface LineupSpot {
+  slot: string;
+  pos: Pos;
+  player: MvpLine | null;
+}
+
 /** How much scoring a team left behind its optimal starters -- roster depth. */
 export interface DepthLine {
   teamId: number;
@@ -399,6 +406,8 @@ export interface LeagueRecap {
   draftGrades: DraftGradeRow[];
   /** The best started scorer at every position, beside the overall MVP. */
   positionMvps: PosMvp[];
+  /** The all-league starting lineup (QB/RB/RB/WR/WR/FLEX/D-ST/K). */
+  lineupMvps: LineupSpot[];
   /** Roster depth: scoring that sat behind the optimal starters, per team. */
   depth: DepthLine[];
   /** Week-to-week scoring spread per team -- consistency vs chaos. */
@@ -1093,6 +1102,40 @@ function positionMvps(ix: Index): PosMvp[] {
   });
 }
 
+/** The all-league starting lineup: season started-points leaders, filled into
+ * fantasy slots (1 QB, 2 RB, 2 WR, 1 FLEX, 1 D/ST, 1 K). */
+function positionLineup(ix: Index): LineupSpot[] {
+  const totals = new Map<string, { pts: number; teamId: number; pos: Pos }>();
+  for (const t of ix.snap.teams) for (const w of ix.weeks) for (const e of ix.entries(t.id, w)) {
+    if (!e.started) continue;
+    const pos = ix.posOf(e.playerId);
+    const cur = totals.get(e.playerId) ?? { pts: 0, teamId: t.id, pos };
+    cur.pts += e.points; cur.teamId = t.id;
+    totals.set(e.playerId, cur);
+  }
+  const used = new Set<string>();
+  const take = (pool: [string, { pts: number; teamId: number; pos: Pos }][], slot: string, pos: Pos): LineupSpot => {
+    const hit = pool.find(([id]) => !used.has(id));
+    if (!hit) return { slot, pos, player: null };
+    used.add(hit[0]);
+    const v = hit[1];
+    return { slot, pos, player: { ...ix.player(hit[0]), teamId: v.teamId, points: r1(v.pts), weekly: playerWeeklyStarted(ix, hit[0]) } };
+  };
+  const pos = (p: Pos) => [...totals.entries()].filter(([, v]) => v.pos === p).sort((a, b) => b[1].pts - a[1].pts);
+  const spots: LineupSpot[] = [];
+  spots.push(take(pos("QB"), "QB", "QB"));
+  spots.push(take(pos("RB"), "RB", "RB"));
+  spots.push(take(pos("RB"), "RB", "RB"));
+  spots.push(take(pos("WR"), "WR", "WR"));
+  spots.push(take(pos("WR"), "WR", "WR"));
+  const flexPool = [...pos("RB"), ...pos("WR"), ...pos("TE")].sort((a, b) => b[1].pts - a[1].pts);
+  const flexHit = flexPool.find(([id]) => !used.has(id));
+  spots.push(take(flexPool, "FLEX", flexHit ? flexHit[1].pos : "RB"));
+  spots.push(take(pos("DEF"), "D/ST", "DEF"));
+  spots.push(take(pos("K"), "K", "K"));
+  return spots;
+}
+
 /** Roster depth: scoring that sat behind each team's optimal starters. */
 function depthLines(ix: Index): DepthLine[] {
   return ix.snap.teams.map((t): DepthLine => {
@@ -1236,8 +1279,17 @@ function gradeFromScore(s: number): string {
   return "F";
 }
 
-/** Walk the board in order; for each pick, the best player still available at
- * that slot in a position the drafting team could still use. */
+// A realistic "miss" window and a meaningful-gap floor so the best-available
+// call reads like a plausible, non-repeating alternative instead of "you
+// should have reached for the one round-10 steal four rounds early."
+const BEST_AVAIL_WINDOW = 24; // ~2 rounds in a 12-team league
+const BEST_AVAIL_MIN = 20; // only flag misses worth real points
+
+/** For each pick, the best player a team could realistically have taken
+ * instead: a position they still needed, drafted within ~2 rounds, who
+ * outscored the pick by a meaningful margin. Each alternative is claimed by
+ * the single pick that most whiffed on him, so no player repeats down the
+ * board. */
 function withBestAvailable(ix: Index, rows: DraftReportRow[]): DraftReportRow[] {
   const byOverall = [...ix.snap.draft].sort((a, b) => a.overall - b.overall);
   const seasonPts = new Map<string, number>();
@@ -1245,6 +1297,7 @@ function withBestAvailable(ix: Index, rows: DraftReportRow[]): DraftReportRow[] 
   const rowByOverall = new Map(rows.map((r) => [r.overall, r]));
   const filled = new Map<number, Record<Pos, number>>();
   for (const t of ix.snap.teams) filled.set(t.id, { QB: 0, RB: 0, WR: 0, TE: 0, K: 0, DEF: 0, "?": 0 });
+  const claimed = new Set<string>();
 
   for (let i = 0; i < byOverall.length; i++) {
     const pick = byOverall[i];
@@ -1252,16 +1305,25 @@ function withBestAvailable(ix: Index, rows: DraftReportRow[]): DraftReportRow[] 
     const teamFilled = filled.get(pick.teamId)!;
     const needs = (pos: Pos) => (teamFilled[pos] ?? 0) < (DRAFT_QUOTA[pos] ?? 0);
     const ownPts = seasonPts.get(pick.playerId) ?? 0;
-    let best: { player: PlayerRef; seasonPoints: number } | null = null;
-    for (let j = i + 1; j < byOverall.length; j++) {
+    let best: { id: string; player: PlayerRef; seasonPoints: number } | null = null;
+    for (let j = i + 1; j < byOverall.length && byOverall[j].overall <= pick.overall + BEST_AVAIL_WINDOW; j++) {
       const cand = byOverall[j];
+      if (claimed.has(cand.playerId)) continue;
       const cpos = ix.posOf(cand.playerId);
       if (cpos === "?" || !needs(cpos)) continue;
       const cp = seasonPts.get(cand.playerId) ?? 0;
-      if (cp > ownPts && (!best || cp > best.seasonPoints)) best = { player: ix.player(cand.playerId), seasonPoints: r1(cp) };
+      if (cp - ownPts >= BEST_AVAIL_MIN && (!best || cp > best.seasonPoints)) {
+        best = { id: cand.playerId, player: ix.player(cand.playerId), seasonPoints: r1(cp) };
+      }
     }
-    row.bestAvailable = best;
-    row.optimalDiff = best ? r1(best.seasonPoints - ownPts) : 0;
+    if (best) {
+      claimed.add(best.id);
+      row.bestAvailable = { player: best.player, seasonPoints: best.seasonPoints };
+      row.optimalDiff = r1(best.seasonPoints - ownPts);
+    } else {
+      row.bestAvailable = null;
+      row.optimalDiff = 0;
+    }
     teamFilled[ix.posOf(pick.playerId)] = (teamFilled[ix.posOf(pick.playerId)] ?? 0) + 1;
   }
   return rows;
@@ -1456,6 +1518,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
   const blowouts = [...allMargins].sort((a, b) => b.margin - a.margin).slice(0, 5);
   const nailbiters = [...allMargins].sort((a, b) => a.margin - b.margin).slice(0, 5);
   const posMvps = positionMvps(ix);
+  const lineup = positionLineup(ix);
   const depth = depthLines(ix);
   const variability = variabilityLines(ix);
   const playerAvg = playerAverages(ix);
@@ -1498,6 +1561,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     draftReport: report,
     draftGrades,
     positionMvps: posMvps,
+    lineupMvps: lineup,
     depth,
     variability,
     playerAvg,

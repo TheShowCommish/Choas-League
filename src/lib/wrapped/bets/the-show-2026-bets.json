@@ -1,6 +1,6 @@
 {
-  "pulledAt": "2026-12-05T19:26:17.385Z",
-  "throughWeek": 7,
+  "pulledAt": "2026-12-08T01:43:17.572Z",
+  "throughWeek": 13,
   "bets": [
     {
       "week": 2,
@@ -9,7 +9,8 @@
       "status": "loss",
       "american": -126,
       "decimal": 1.793650794,
-      "confidence": 99
+      "confidence": 99,
+      "details": "15/26, 138 yds, 0 TD, 1 INT (left w/ hamstring) | MIN 9, CHI 3"
     },
     {
       "week": 2,
@@ -18,7 +19,8 @@
       "status": "loss",
       "american": -115,
       "decimal": 1.869565217,
-      "confidence": 97
+      "confidence": 97,
+      "details": "21 rush 48 yds, 4 rec 15 yds, 0 TD | LV 26, LAC 14"
     },
     {
       "week": 2,
@@ -27,7 +29,8 @@
       "status": "loss",
       "american": -203,
       "decimal": 1.492610837,
-      "confidence": 95
+      "confidence": 95,
+      "details": "6 rec, 40 yds | DAL 37, WAS 20"
     },
     {
       "week": 2,
@@ -36,7 +39,8 @@
       "status": "loss",
       "american": -105,
       "decimal": 1.952380952,
-      "confidence": 95
+      "confidence": 95,
+      "details": "17 rush 89 yds, 4 rec 1 yd, 0 TD | CLE 23, TB 19"
     },
     {
       "week": 2,
@@ -45,7 +49,8 @@
       "status": "loss",
       "american": -175,
       "decimal": 1.571428571,
-      "confidence": 99
+      "confidence": 99,
+      "details": "No TD (Falcons scored 3) | CAR 34, ATL 3"
     },
     {
       "week": 2,
@@ -54,7 +59,8 @@
       "status": "backer",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 2,
@@ -63,7 +69,8 @@
       "status": "loss",
       "american": -107,
       "decimal": 1.934579439,
-      "confidence": 97
+      "confidence": 97,
+      "details": "4 rush 9 yds + 1 rec 11 yds (stinger) | PHI 24, TEN 20"
     },
     {
       "week": 2,
@@ -72,7 +79,8 @@
       "status": "loss",
       "american": -135,
       "decimal": 1.740740741,
-      "confidence": 99
+      "confidence": 99,
+      "details": "16 rush 45 yds, 5 rec 54 yds, 0 TD (fumbled at the 1) | MIN 9, CHI 3"
     },
     {
       "week": 2,
@@ -81,7 +89,8 @@
       "status": "win",
       "american": -155,
       "decimal": 1.64516129,
-      "confidence": 99
+      "confidence": 99,
+      "details": "CAR 34, ATL 3"
     },
     {
       "week": 2,
@@ -90,7 +99,8 @@
       "status": "loss",
       "american": -103,
       "decimal": 1.970873786,
-      "confidence": 95
+      "confidence": 95,
+      "details": "5 rec, 57 yds, 1 TD | GB 20, NYJ 17 (OT)"
     },
     {
       "week": 2,
@@ -99,7 +109,8 @@
       "status": "loss",
       "american": -115,
       "decimal": 1.869565217,
-      "confidence": 97
+      "confidence": 97,
+      "details": "No TD (4 rush 9 yds, 1 rec 11 yds) | PHI 24, TEN 20"
     },
     {
       "week": 2,
@@ -108,7 +119,8 @@
       "status": "win",
       "american": -112,
       "decimal": 1.892857143,
-      "confidence": 90
+      "confidence": 90,
+      "details": "NE 20, PIT 3 (won by 17)"
     },
     {
       "week": 3,
@@ -117,7 +129,8 @@
       "status": "backer",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 3,
@@ -126,7 +139,8 @@
       "status": "loss",
       "american": -115,
       "decimal": 1.869565217,
-      "confidence": 95
+      "confidence": 95,
+      "details": "19 rush 56 yds, 3 rec 37 yds, 0 TD | LV 35, NO 27"
     },
     {
       "week": 3,
@@ -135,7 +149,8 @@
       "status": "loss",
       "american": -102,
       "decimal": 1.980392157,
-      "confidence": 99
+      "confidence": 99,
+      "details": "LV 35, NO 27 (Saints lost by 8)"
     },
     {
       "week": 3,
@@ -144,7 +159,8 @@
       "status": "win",
       "american": -130,
       "decimal": 1.769230769,
-      "confidence": 95
+      "confidence": 95,
+      "details": "4 rec, 19 yds, 1 TD | DET 31, NYJ 24"
     },
     {
       "week": 3,
@@ -153,7 +169,8 @@
       "status": "loss",
       "american": 145,
       "decimal": 2.45,
-      "confidence": 95
+      "confidence": 95,
+      "details": "5 rush 15 yds, lost fumble, 0 TD | WAS 33, SEA 31"
     },
     {
       "week": 3,
@@ -162,7 +179,8 @@
       "status": "loss",
       "american": 225,
       "decimal": 3.25,
-      "confidence": 95
+      "confidence": 95,
+      "details": "No TD (caught 2-pt conversion only) | CLE 21, CAR 18"
     },
     {
       "week": 3,
@@ -171,7 +189,8 @@
       "status": "push",
       "american": -115,
       "decimal": 1.869565217,
-      "confidence": 70
+      "confidence": 70,
+      "details": "DET 31, NYJ 24 (Jets lost by 7)"
     },
     {
       "week": 3,
@@ -180,7 +199,8 @@
       "status": "win",
       "american": -295,
       "decimal": 1.338983051,
-      "confidence": 97
+      "confidence": 97,
+      "details": "3 TD (2 rush, 1 rec) | DET 31, NYJ 24"
     },
     {
       "week": 3,
@@ -189,7 +209,8 @@
       "status": "win",
       "american": -248,
       "decimal": 1.403225806,
-      "confidence": 99
+      "confidence": 99,
+      "details": "BUF 24, LAC 16 (won by 8)"
     },
     {
       "week": 3,
@@ -198,7 +219,8 @@
       "status": "win",
       "american": -112,
       "decimal": 1.892857143,
-      "confidence": 95
+      "confidence": 95,
+      "details": "0 rec on 3 targets | BUF 24, LAC 16"
     },
     {
       "week": 3,
@@ -207,7 +229,8 @@
       "status": "win",
       "american": -114,
       "decimal": 1.877192982,
-      "confidence": 95
+      "confidence": 95,
+      "details": "26/48, 291 yds | CLE 21, CAR 18"
     },
     {
       "week": 3,
@@ -216,7 +239,8 @@
       "status": "win",
       "american": -166,
       "decimal": 1.602409639,
-      "confidence": 99
+      "confidence": 99,
+      "details": "BAL 34, DAL 31"
     },
     {
       "week": 4,
@@ -225,7 +249,8 @@
       "status": "backer",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 4,
@@ -234,7 +259,8 @@
       "status": "loss",
       "american": -130,
       "decimal": 1.769230769,
-      "confidence": 95
+      "confidence": 95,
+      "details": "15 rush 58 yds, 0 TD | KC 30, LV 27"
     },
     {
       "week": 4,
@@ -243,7 +269,8 @@
       "status": "push",
       "american": -110,
       "decimal": 1.909090909,
-      "confidence": 90
+      "confidence": 90,
+      "details": "GB 17, TB 14 (won by exactly 3)"
     },
     {
       "week": 4,
@@ -252,7 +279,8 @@
       "status": "win",
       "american": -138,
       "decimal": 1.724637681,
-      "confidence": 95
+      "confidence": 95,
+      "details": "29/41, 329 yds, 2 TD | CAR 32, DET 26"
     },
     {
       "week": 4,
@@ -261,7 +289,8 @@
       "status": "loss",
       "american": -115,
       "decimal": 1.869565217,
-      "confidence": 99
+      "confidence": 99,
+      "details": "SF 24, DEN 14 (lost by 10)"
     },
     {
       "week": 4,
@@ -270,7 +299,8 @@
       "status": "win",
       "american": -147,
       "decimal": 1.680272109,
-      "confidence": 95
+      "confidence": 95,
+      "details": "6 rec, 112 yds, 1 TD | NYG 36, ARI 24"
     },
     {
       "week": 4,
@@ -279,7 +309,8 @@
       "status": "loss",
       "american": 115,
       "decimal": 2.15,
-      "confidence": 99
+      "confidence": 99,
+      "details": "NE 29, BUF 26 (Bills lost)"
     },
     {
       "week": 4,
@@ -288,7 +319,8 @@
       "status": "loss",
       "american": 145,
       "decimal": 2.45,
-      "confidence": 95
+      "confidence": 95,
+      "details": "1 TD, 15 rush 46 yds | CAR 32, DET 26"
     },
     {
       "week": 4,
@@ -297,7 +329,8 @@
       "status": "win",
       "american": 150,
       "decimal": 2.5,
-      "confidence": 99
+      "confidence": 99,
+      "details": "JAX 22, CIN 17 (won outright)"
     },
     {
       "week": 4,
@@ -306,7 +339,8 @@
       "status": "loss",
       "american": 164,
       "decimal": 2.64,
-      "confidence": 99
+      "confidence": 99,
+      "details": "CHI 23, NYJ 12"
     },
     {
       "week": 4,
@@ -315,7 +349,8 @@
       "status": "loss",
       "american": -130,
       "decimal": 1.769230769,
-      "confidence": 95
+      "confidence": 95,
+      "details": "10 rush 24 yds, 19 rec yds, 0 TD | DAL 34, HOU 30"
     },
     {
       "week": 4,
@@ -324,7 +359,8 @@
       "status": "loss",
       "american": -148,
       "decimal": 1.675675676,
-      "confidence": 99
+      "confidence": 99,
+      "details": "DAL 34, HOU 30"
     },
     {
       "week": 5,
@@ -333,7 +369,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "2 rec, 19 yds | GB 31, CHI 7"
     },
     {
       "week": 5,
@@ -342,7 +379,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "10 rush 27 yds, 3 rec 50 yds, 0 TD | NE 45, LV 17"
     },
     {
       "week": 5,
@@ -351,7 +389,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 99
+      "confidence": 99,
+      "details": "NE 45, LV 17 (lost by 28)"
     },
     {
       "week": 5,
@@ -360,7 +399,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "6 rec, 69 yds, 0 TD | DET 45, ARI 21"
     },
     {
       "week": 5,
@@ -369,7 +409,8 @@
       "status": "win",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "25 rush 111 yds, 2 TD | BUF 37, LAR 34 (OT)"
     },
     {
       "week": 5,
@@ -378,7 +419,8 @@
       "status": "win",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "22/31, 235 yds, 3 TD | PIT 34, IND 22"
     },
     {
       "week": 5,
@@ -387,7 +429,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 99
+      "confidence": 99,
+      "details": "GB 31, CHI 7"
     },
     {
       "week": 5,
@@ -396,16 +439,18 @@
       "status": "win",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "2 rush TD, 151 rush yds | DET 45, ARI 21"
     },
     {
       "week": 5,
       "teamId": 11,
-      "wager": "Ultimate cuck",
+      "wager": "Financial Backer",
       "status": "backer",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 5,
@@ -414,7 +459,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "2 rec, 22 yds, 0 TD | CIN 31, MIA 24"
     },
     {
       "week": 5,
@@ -423,7 +469,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 95
+      "confidence": 95,
+      "details": "14 rush 33 yds, 0 TD | DEN 23, LAC 17"
     },
     {
       "week": 5,
@@ -432,7 +479,8 @@
       "status": "loss",
       "american": null,
       "decimal": null,
-      "confidence": 99
+      "confidence": 99,
+      "details": "NYJ 17, CLE 12"
     },
     {
       "week": 6,
@@ -441,7 +489,8 @@
       "status": "win",
       "american": -129,
       "decimal": 1.775193798,
-      "confidence": 95
+      "confidence": 95,
+      "details": "4 rec, 26 yds (plus 2 rush TD) | CHI 31, ATL 23"
     },
     {
       "week": 6,
@@ -450,7 +499,8 @@
       "status": "loss",
       "american": 140,
       "decimal": 2.4,
-      "confidence": 95
+      "confidence": 95,
+      "details": "26/45, 215 yds, 1 TD | CAR 25, PHI 14"
     },
     {
       "week": 6,
@@ -459,7 +509,8 @@
       "status": "win",
       "american": -115,
       "decimal": 1.869565217,
-      "confidence": 99
+      "confidence": 99,
+      "details": "CAR 25, PHI 14 (won by 11)"
     },
     {
       "week": 6,
@@ -468,7 +519,8 @@
       "status": "loss",
       "american": 120,
       "decimal": 2.2,
-      "confidence": 95
+      "confidence": 95,
+      "details": "3 rec, 64 yds, 0 TD (dropped a TD) | GB 23, DAL 13"
     },
     {
       "week": 6,
@@ -477,7 +529,8 @@
       "status": "win",
       "american": -120,
       "decimal": 1.833333333,
-      "confidence": 99
+      "confidence": 99,
+      "details": "CHI 31, ATL 23"
     },
     {
       "week": 6,
@@ -486,7 +539,8 @@
       "status": "win",
       "american": -140,
       "decimal": 1.714285714,
-      "confidence": 95
+      "confidence": 95,
+      "details": "12 rec, 165 yds | NO 34, NYG 27"
     },
     {
       "week": 6,
@@ -495,7 +549,8 @@
       "status": "backer",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 6,
@@ -504,7 +559,8 @@
       "status": "loss",
       "american": 115,
       "decimal": 2.15,
-      "confidence": 95
+      "confidence": 95,
+      "details": "19 rush 76 yds, 0 TD | TEN 26, IND 20"
     },
     {
       "week": 6,
@@ -513,7 +569,8 @@
       "status": "win",
       "american": -108,
       "decimal": 1.925925926,
-      "confidence": 99
+      "confidence": 99,
+      "details": "NO 34, NYG 27"
     },
     {
       "week": 6,
@@ -522,7 +579,8 @@
       "status": "win",
       "american": 207,
       "decimal": 3.07,
-      "confidence": 85
+      "confidence": 85,
+      "details": "252 gross pass yds (227 net) | NE 26, NYJ 19"
     },
     {
       "week": 6,
@@ -531,7 +589,8 @@
       "status": "ducked",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 6,
@@ -540,7 +599,8 @@
       "status": "win",
       "american": -139,
       "decimal": 1.71942446,
-      "confidence": 99
+      "confidence": 99,
+      "details": "BUF 33, LV 30 / KC 22, LAC 6"
     },
     {
       "week": 7,
@@ -549,7 +609,8 @@
       "status": "win",
       "american": -171,
       "decimal": 1.584795322,
-      "confidence": 95
+      "confidence": 95,
+      "details": "59 rec yds | ATL 29, SF 20"
     },
     {
       "week": 7,
@@ -558,7 +619,8 @@
       "status": "win",
       "american": 102,
       "decimal": 2.02,
-      "confidence": 90
+      "confidence": 90,
+      "details": "211 pass yds | DAL 38, PHI 21"
     },
     {
       "week": 7,
@@ -567,7 +629,8 @@
       "status": "win",
       "american": -108,
       "decimal": 1.925925926,
-      "confidence": 99
+      "confidence": 99,
+      "details": "CLE 27, TEN 24 (won by 3)"
     },
     {
       "week": 7,
@@ -576,7 +639,8 @@
       "status": "loss",
       "american": 125,
       "decimal": 2.25,
-      "confidence": 95
+      "confidence": 95,
+      "details": "0 TD | DET 20, GB 17"
     },
     {
       "week": 7,
@@ -585,7 +649,8 @@
       "status": "win",
       "american": 210,
       "decimal": 3.1,
-      "confidence": 95
+      "confidence": 95,
+      "details": "1 TD (48-yd catch) | CIN 35, BAL 13"
     },
     {
       "week": 7,
@@ -594,7 +659,8 @@
       "status": "win",
       "american": 164,
       "decimal": 2.64,
-      "confidence": 95
+      "confidence": 95,
+      "details": "137 rec yds | CIN 35, BAL 13"
     },
     {
       "week": 7,
@@ -603,7 +669,8 @@
       "status": "loss",
       "american": -105,
       "decimal": 1.952380952,
-      "confidence": 95
+      "confidence": 95,
+      "details": "0 TD | CIN 35, BAL 13"
     },
     {
       "week": 7,
@@ -612,7 +679,8 @@
       "status": "win",
       "american": -195,
       "decimal": 1.512820513,
-      "confidence": 99
+      "confidence": 99,
+      "details": "22/30, 292 yds, 4 TD | CIN 35, BAL 13"
     },
     {
       "week": 7,
@@ -621,7 +689,8 @@
       "status": "ducked",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 7,
@@ -630,7 +699,8 @@
       "status": "loss",
       "american": 352,
       "decimal": 4.52,
-      "confidence": 99
+      "confidence": 99,
+      "details": "26 rec yds | MIA 28, NYJ 25"
     },
     {
       "week": 7,
@@ -639,7 +709,8 @@
       "status": "backer",
       "american": null,
       "decimal": null,
-      "confidence": null
+      "confidence": null,
+      "details": ""
     },
     {
       "week": 7,
@@ -648,7 +719,728 @@
       "status": "win",
       "american": 190,
       "decimal": 2.9,
-      "confidence": 95
+      "confidence": 95,
+      "details": "2 TD | CLE 27, TEN 24"
+    },
+    {
+      "week": 8,
+      "teamId": 2,
+      "wager": "Gibbs 25+ Rec Yards",
+      "status": "loss",
+      "american": -166,
+      "decimal": 1.602409639,
+      "confidence": 95,
+      "details": "2 rec, 15 yds | DET 19, MIN 15"
+    },
+    {
+      "week": 8,
+      "teamId": 4,
+      "wager": "Tanner over 200",
+      "status": "win",
+      "american": -137,
+      "decimal": 1.729927007,
+      "confidence": 85,
+      "details": "212 pass yds (played through cracked rib) | WAS 27, PHI 10"
+    },
+    {
+      "week": 8,
+      "teamId": 13,
+      "wager": "Jakobi Lane 30+",
+      "status": "loss",
+      "american": -126,
+      "decimal": 1.793650794,
+      "confidence": 95,
+      "details": "1 rec, 13 yds | BUF 36, BAL 10"
+    },
+    {
+      "week": 8,
+      "teamId": 9,
+      "wager": "Cowboys Cardinals U54.5",
+      "status": "loss",
+      "american": -110,
+      "decimal": 1.909090909,
+      "confidence": 97,
+      "details": "ARI 33, DAL 30 (63 total)"
+    },
+    {
+      "week": 8,
+      "teamId": 3,
+      "wager": "Bills ML",
+      "status": "win",
+      "american": -162,
+      "decimal": 1.617283951,
+      "confidence": 99,
+      "details": "BUF 36, BAL 10"
+    },
+    {
+      "week": 8,
+      "teamId": 5,
+      "wager": "Ollie Gordan Anytime",
+      "status": "loss",
+      "american": 155,
+      "decimal": 2.55,
+      "confidence": 95,
+      "details": "0 TD | NE 24, MIA 19"
+    },
+    {
+      "week": 8,
+      "teamId": 1,
+      "wager": "Falcons ML",
+      "status": "loss",
+      "american": 110,
+      "decimal": 2.1,
+      "confidence": 99,
+      "details": "TB 16, ATL 0"
+    },
+    {
+      "week": 8,
+      "teamId": 12,
+      "wager": "Gibbs 2+ TD",
+      "status": "loss",
+      "american": 230,
+      "decimal": 3.3,
+      "confidence": 90,
+      "details": "1 TD (30-yd rush) | DET 19, MIN 15"
+    },
+    {
+      "week": 8,
+      "teamId": 11,
+      "wager": "Financial Backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null,
+      "details": ""
+    },
+    {
+      "week": 8,
+      "teamId": 7,
+      "wager": "Zay 80+",
+      "status": "loss",
+      "american": -161,
+      "decimal": 1.621118012,
+      "confidence": 99,
+      "details": "0 catches | BUF 36, BAL 10"
+    },
+    {
+      "week": 8,
+      "teamId": 10,
+      "wager": "Jordan Mason Anytime TD",
+      "status": "loss",
+      "american": 175,
+      "decimal": 2.75,
+      "confidence": 97,
+      "details": "8 rush 20 yds, 0 TD | DET 19, MIN 15"
+    },
+    {
+      "week": 8,
+      "teamId": 8,
+      "wager": "Vikings +3.5",
+      "status": "loss",
+      "american": -128,
+      "decimal": 1.78125,
+      "confidence": 97,
+      "details": "DET 19, MIN 15 (lost by 4)"
+    },
+    {
+      "week": 9,
+      "teamId": 2,
+      "wager": "Saints -2.5",
+      "status": "loss",
+      "american": -182,
+      "decimal": 1.549450549,
+      "confidence": 97,
+      "details": "NO 23, CLE 22 OT (won by 1)"
+    },
+    {
+      "week": 9,
+      "teamId": 4,
+      "wager": "Joe Milton Over 184",
+      "status": "loss",
+      "american": -113,
+      "decimal": 1.884955752,
+      "confidence": 99,
+      "details": "18/34, 169 yds | NYG 19, PHI 11"
+    },
+    {
+      "week": 9,
+      "teamId": 13,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 9,
+      "teamId": 9,
+      "wager": "Colts cowboys Under 51.5",
+      "status": "win",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 97,
+      "details": "DAL 27, IND 23 (50 total)"
+    },
+    {
+      "week": 9,
+      "teamId": 3,
+      "wager": "Puka TD",
+      "status": "win",
+      "american": -125,
+      "decimal": 1.8,
+      "confidence": 99,
+      "details": "Scored a TD | LAR 20, WAS 13"
+    },
+    {
+      "week": 9,
+      "teamId": 5,
+      "wager": "Financial Backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null,
+      "details": ""
+    },
+    {
+      "week": 9,
+      "teamId": 1,
+      "wager": "Detroit -6.5",
+      "status": "win",
+      "american": -112,
+      "decimal": 1.892857143,
+      "confidence": 97,
+      "details": "DET 19, MIA 9 (won by 10)"
+    },
+    {
+      "week": 9,
+      "teamId": 12,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 9,
+      "teamId": 11,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 9,
+      "teamId": 7,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 9,
+      "teamId": 10,
+      "wager": "Chuba Hubbard Anytime",
+      "status": "loss",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 97,
+      "details": "0 TD | DEN 26, CAR 21"
+    },
+    {
+      "week": 9,
+      "teamId": 8,
+      "wager": "Broncos ML",
+      "status": "win",
+      "american": -155,
+      "decimal": 1.64516129,
+      "confidence": 99,
+      "details": "DEN 26, CAR 21"
+    },
+    {
+      "week": 10,
+      "teamId": 2,
+      "wager": "Bijan 25+ rec",
+      "status": "loss",
+      "american": -175,
+      "decimal": 1.571428571,
+      "confidence": 97,
+      "details": "4 rec, 6 yds | KC 35, ATL 13"
+    },
+    {
+      "week": 10,
+      "teamId": 4,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 10,
+      "teamId": 13,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 10,
+      "teamId": 9,
+      "wager": "panthers -1.5",
+      "status": "win",
+      "american": -105,
+      "decimal": 1.952380952,
+      "confidence": 97,
+      "details": "CAR 20, NO 17 (won by 3)"
+    },
+    {
+      "week": 10,
+      "teamId": 3,
+      "wager": "Financial Backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null,
+      "details": ""
+    },
+    {
+      "week": 10,
+      "teamId": 5,
+      "wager": "Drake London 80+ Rec",
+      "status": "win",
+      "american": 129,
+      "decimal": 2.29,
+      "confidence": 97,
+      "details": "109 rec yds | KC 35, ATL 13"
+    },
+    {
+      "week": 10,
+      "teamId": 1,
+      "wager": "Josh Allen Anytime",
+      "status": "win",
+      "american": -160,
+      "decimal": 1.625,
+      "confidence": 99,
+      "details": "2 rush TD | BUF 31, NYJ 12"
+    },
+    {
+      "week": 10,
+      "teamId": 12,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 10,
+      "teamId": 11,
+      "wager": "Bengals -2.5",
+      "status": "win",
+      "american": -166,
+      "decimal": 1.602409639,
+      "confidence": 99,
+      "details": "CIN 38, PIT 18 (won by 20)"
+    },
+    {
+      "week": 10,
+      "teamId": 7,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 10,
+      "teamId": 10,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 10,
+      "teamId": 8,
+      "wager": "49ers -4.5",
+      "status": "win",
+      "american": -108,
+      "decimal": 1.925925926,
+      "confidence": 97,
+      "details": "SF 46, DAL 40 (won by 6)"
+    },
+    {
+      "week": 11,
+      "teamId": 2,
+      "wager": "Gibbs 40+ Rec",
+      "status": "loss",
+      "american": 122,
+      "decimal": 2.22,
+      "confidence": 95,
+      "details": "4 rec, 20 yds (plus 2 rush TD) | DET 31, TB 21"
+    },
+    {
+      "week": 11,
+      "teamId": 4,
+      "wager": "Joe Milton 200+",
+      "status": "loss",
+      "american": 125,
+      "decimal": 2.25,
+      "confidence": 99,
+      "details": "11/21, 141 yds | PHI 19, PIT 16"
+    },
+    {
+      "week": 11,
+      "teamId": 13,
+      "wager": "Panthers -2.5",
+      "status": "loss",
+      "american": -110,
+      "decimal": 1.909090909,
+      "confidence": 97,
+      "details": "CAR 35, BAL 33 (won by 2)"
+    },
+    {
+      "week": 11,
+      "teamId": 9,
+      "wager": "Jonah Coleman Anytime",
+      "status": "win",
+      "american": -160,
+      "decimal": 1.625,
+      "confidence": 99,
+      "details": "24 rush 111 yds, 3 TD | DEN 38, LV 24"
+    },
+    {
+      "week": 11,
+      "teamId": 3,
+      "wager": "Vikings ML",
+      "status": "loss",
+      "american": 148,
+      "decimal": 2.48,
+      "confidence": 99,
+      "details": "SF 35, MIN 10"
+    },
+    {
+      "week": 11,
+      "teamId": 5,
+      "wager": "Malik 80+",
+      "status": "loss",
+      "american": 136,
+      "decimal": 2.36,
+      "confidence": 99,
+      "details": "7 rec, 55 yds, 1 TD | NYG 23, JAX 18"
+    },
+    {
+      "week": 11,
+      "teamId": 1,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 11,
+      "teamId": 12,
+      "wager": "Tony Pollard 2+",
+      "status": "loss",
+      "american": 450,
+      "decimal": 5.5,
+      "confidence": 99,
+      "details": "21 rush 110 yds, 0 TD | DAL 51, TEN 30"
+    },
+    {
+      "week": 11,
+      "teamId": 11,
+      "wager": "Financial Backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null,
+      "details": ""
+    },
+    {
+      "week": 11,
+      "teamId": 7,
+      "wager": "Did not bet",
+      "status": "ducked",
+      "american": null,
+      "decimal": null,
+      "confidence": 100,
+      "details": ""
+    },
+    {
+      "week": 11,
+      "teamId": 10,
+      "wager": "Cardinals Chiefs o38.5",
+      "status": "win",
+      "american": -149,
+      "decimal": 1.67114094,
+      "confidence": 97,
+      "details": "KC 34, ARI 7 (41 total)"
+    },
+    {
+      "week": 11,
+      "teamId": 8,
+      "wager": "Pittsburg Spread",
+      "status": "loss",
+      "american": -114,
+      "decimal": 1.877192982,
+      "confidence": 97,
+      "details": "PHI 19, PIT 16 (Steelers lost outright)"
+    },
+    {
+      "week": 12,
+      "teamId": 2,
+      "wager": "Financial Backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null,
+      "details": ""
+    },
+    {
+      "week": 12,
+      "teamId": 4,
+      "wager": "Chig Okonkwo Rec o40",
+      "status": "loss",
+      "american": 101,
+      "decimal": 2.01,
+      "confidence": 95,
+      "details": "4 rec, 28 yds | WAS 27, ARI 17"
+    },
+    {
+      "week": 12,
+      "teamId": 13,
+      "wager": "George Kittle 40+ Rec Yards",
+      "status": "win",
+      "american": -148,
+      "decimal": 1.675675676,
+      "confidence": 99,
+      "details": "2 rec, 55 yds, 1 TD | SF 20, SEA 17"
+    },
+    {
+      "week": 12,
+      "teamId": 9,
+      "wager": "Bucky Irving Anytime TD",
+      "status": "win",
+      "american": -125,
+      "decimal": 1.8,
+      "confidence": 99,
+      "details": "15 rush 144 yds, 2 TD | CAR 38, TB 20"
+    },
+    {
+      "week": 12,
+      "teamId": 3,
+      "wager": "Bengals Saints o9.5 1Q Total",
+      "status": "loss",
+      "american": -125,
+      "decimal": 1.8,
+      "confidence": 97,
+      "details": "1Q: CIN 6, NO 0 (6 total) | CIN 19, NO 9"
+    },
+    {
+      "week": 12,
+      "teamId": 5,
+      "wager": "Jamar anytime",
+      "status": "loss",
+      "american": 102,
+      "decimal": 2.02,
+      "confidence": 97,
+      "details": "swapped late; 1 rec, 15 yds, 0 TD | CIN 19, NO 9"
+    },
+    {
+      "week": 12,
+      "teamId": 1,
+      "wager": "Bengals -9.5",
+      "status": "win",
+      "american": -106,
+      "decimal": 1.943396226,
+      "confidence": 97,
+      "details": "CIN 19, NO 9 (won by 10)"
+    },
+    {
+      "week": 12,
+      "teamId": 12,
+      "wager": "Tony Pollard Anytime TD+",
+      "status": "loss",
+      "american": 135,
+      "decimal": 2.35,
+      "confidence": 97,
+      "details": "20 rush 75 yds, 0 TD | JAX 37, TEN 20"
+    },
+    {
+      "week": 12,
+      "teamId": 11,
+      "wager": "Giants Spread -4.5",
+      "status": "loss",
+      "american": -104,
+      "decimal": 1.961538462,
+      "confidence": 97,
+      "details": "NYG 34, IND 30 (won by 4)"
+    },
+    {
+      "week": 12,
+      "teamId": 7,
+      "wager": "Commanders ML",
+      "status": "win",
+      "american": -313,
+      "decimal": 1.319488818,
+      "confidence": 99,
+      "details": "WAS 27, ARI 17"
+    },
+    {
+      "week": 12,
+      "teamId": 10,
+      "wager": "Justin Jefferson Anytime TD",
+      "status": "loss",
+      "american": 100,
+      "decimal": 2,
+      "confidence": 97,
+      "details": "8 rec, 74 yds, 0 TD (2 TDs wiped by penalties) | MIN 28, ATL 14"
+    },
+    {
+      "week": 12,
+      "teamId": 8,
+      "wager": "Jags Titans o48.5",
+      "status": "win",
+      "american": 102,
+      "decimal": 2.02,
+      "confidence": 97,
+      "details": "JAX 37, TEN 20 (57 total)"
+    },
+    {
+      "week": 13,
+      "teamId": 2,
+      "wager": "Justin Jefferson Anytime TD",
+      "status": "win",
+      "american": -105,
+      "decimal": 1.952380952,
+      "confidence": 99,
+      "details": "13 rec, 219 yds, 1 TD (64 yds) | MIN 30, CAR 17"
+    },
+    {
+      "week": 13,
+      "teamId": 4,
+      "wager": "Joe Milton 220+ Passing Yards",
+      "status": "loss",
+      "american": 118,
+      "decimal": 2.18,
+      "confidence": 97,
+      "details": "15/28, 155 yds | ARI 39, PHI 38"
+    },
+    {
+      "week": 13,
+      "teamId": 13,
+      "wager": "Justin Jefferson 80+ Rec yards",
+      "status": "win",
+      "american": -137,
+      "decimal": 1.729927007,
+      "confidence": 99,
+      "details": "13 rec, 219 yds | MIN 30, CAR 17"
+    },
+    {
+      "week": 13,
+      "teamId": 9,
+      "wager": "Panthers +7",
+      "status": "loss",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 99,
+      "details": "MIN 30, CAR 17 (lost by 13)"
+    },
+    {
+      "week": 13,
+      "teamId": 3,
+      "wager": "Financial backer",
+      "status": "backer",
+      "american": null,
+      "decimal": null,
+      "confidence": null,
+      "details": ""
+    },
+    {
+      "week": 13,
+      "teamId": 5,
+      "wager": "Devin Singleterry 20+ rec yards",
+      "status": "loss",
+      "american": 146,
+      "decimal": 2.46,
+      "confidence": 97,
+      "details": "2 rec, 11 yds, 1 TD | SF 33, NYG 23"
+    },
+    {
+      "week": 13,
+      "teamId": 1,
+      "wager": "Buccannerrs -6",
+      "status": "win",
+      "american": -110,
+      "decimal": 1.909090909,
+      "confidence": 97,
+      "details": "TB 20, LAC 12 (won by 8)"
+    },
+    {
+      "week": 13,
+      "teamId": 12,
+      "wager": "Jags +3",
+      "status": "loss",
+      "american": -105,
+      "decimal": 1.952380952,
+      "confidence": 99,
+      "details": "CHI 27, JAX 9 (lost by 18)"
+    },
+    {
+      "week": 13,
+      "teamId": 11,
+      "wager": "Packers -6.5",
+      "status": "win",
+      "american": -109,
+      "decimal": 1.917431193,
+      "confidence": 99,
+      "details": "GB 33, NO 20 (won by 13)"
+    },
+    {
+      "week": 13,
+      "teamId": 7,
+      "wager": "Lions -6.5",
+      "status": "win",
+      "american": -115,
+      "decimal": 1.869565217,
+      "confidence": 97,
+      "details": "DET 20, ATL 12 (won by 8)"
+    },
+    {
+      "week": 13,
+      "teamId": 10,
+      "wager": "Jamar Anytime TD",
+      "status": "loss",
+      "american": 100,
+      "decimal": 2,
+      "confidence": 97,
+      "details": "12 rec, 172 yds, 0 TD | CLE 27, CIN 10"
+    },
+    {
+      "week": 13,
+      "teamId": 8,
+      "wager": "Commanders ML",
+      "status": "loss",
+      "american": -198,
+      "decimal": 1.505050505,
+      "confidence": 99,
+      "details": "TEN 27, WAS 20"
     }
   ]
 }

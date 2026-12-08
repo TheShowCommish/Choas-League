@@ -2,8 +2,9 @@ import betsData from "./the-show-2026-bets.json";
 
 /**
  * The weekly-wager recap. One pure pass over the committed bets snapshot:
- * per-owner records, a risk score (average decimal odds), and the
- * superlatives that let every owner be compared on the same slide.
+ * per-owner records, a risk score (average decimal odds), the superlatives
+ * that compare every owner on one slide, and each owner's full graded log
+ * (results + details) for their individual wrap.
  */
 
 export type BetStatus = "win" | "loss" | "push" | "ducked" | "backer";
@@ -16,6 +17,7 @@ export interface BetRecord {
   american: number | null;
   decimal: number | null;
   confidence: number | null;
+  details: string;
 }
 
 export interface BetTeam {
@@ -38,12 +40,15 @@ export interface OwnerBets {
   w: number;
   l: number;
   p: number;
-  ducked: number;
+  ducked: number; // Did Not Bet / Ass Clown weeks
+  backed: number; // Financial Backer weeks
   graded: number; // w + l + p
   pct: number; // w / (w + l), 0..1
   avgDecimal: number | null; // risk score
   bestHit: BetHit | null; // longest-odds win
-  log: BetRecord[]; // graded + ducked rows, for the individual wrap
+  rankPct: number; // 1 = best record
+  rankRisk: number; // 1 = riskiest
+  log: BetRecord[]; // every row (incl. ducked + backer), for the individual wrap
 }
 
 export interface BetAward {
@@ -56,12 +61,14 @@ export interface BetAward {
 
 export interface BetsRecap {
   throughWeek: number;
+  ownerCount: number;
   owners: OwnerBets[]; // best record first
   sharpest: BetAward | null;
   coldest: BetAward | null;
   riskiest: BetAward | null;
   chalkiest: BetAward | null;
   assClown: BetAward | null;
+  deadbeat: BetAward | null; // most ducked + financed (non-participation)
   biggestHit: (BetAward & { wager: string; week: number }) | null;
   maxDecimal: number; // for scaling the risk axis
 }
@@ -74,14 +81,13 @@ function americanLabel(a: number | null): string {
 }
 
 export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
-  const byId = new Map(teams.map((t) => [t.id, t]));
-
   const owners: OwnerBets[] = teams.map((t) => {
     const log = ALL.filter((b) => b.teamId === t.id).sort((a, b) => a.week - b.week);
     let w = 0,
       l = 0,
       p = 0,
-      ducked = 0;
+      ducked = 0,
+      backed = 0;
     const decs: number[] = [];
     let bestHit: BetHit | null = null;
     for (const b of log) {
@@ -89,6 +95,7 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
       else if (b.status === "loss") l++;
       else if (b.status === "push") p++;
       else if (b.status === "ducked") ducked++;
+      else if (b.status === "backer") backed++;
       if ((b.status === "win" || b.status === "loss" || b.status === "push") && b.decimal != null) {
         decs.push(b.decimal);
       }
@@ -105,16 +112,24 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
       l,
       p,
       ducked,
+      backed,
       graded,
       pct: w + l > 0 ? w / (w + l) : 0,
       avgDecimal: decs.length ? decs.reduce((a, c) => a + c, 0) / decs.length : null,
       bestHit,
-      log: log.filter((b) => b.status !== "backer"),
+      rankPct: 0,
+      rankRisk: 0,
+      log,
     };
   });
 
   // Best record first: win% desc, then more wins, then fewer losses.
   owners.sort((a, b) => b.pct - a.pct || b.w - a.w || a.l - b.l);
+  owners.forEach((o, i) => (o.rankPct = i + 1));
+  // Riskiness rank (riskiest = 1); owners with no priced bets rank last.
+  [...owners]
+    .sort((a, b) => (b.avgDecimal ?? -1) - (a.avgDecimal ?? -1))
+    .forEach((o, i) => (o.rankRisk = i + 1));
 
   const graded = owners.filter((o) => o.graded >= 3);
   const risked = owners.filter((o) => o.avgDecimal != null && o.graded >= 3);
@@ -132,6 +147,9 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
   const assClownO = [...owners]
     .filter((o) => o.ducked > 0)
     .sort((a, b) => b.ducked - a.ducked || a.pct - b.pct)[0];
+  const deadbeatO = [...owners]
+    .filter((o) => o.ducked + o.backed > 0)
+    .sort((a, b) => b.ducked + b.backed - (a.ducked + a.backed) || b.ducked - a.ducked)[0];
 
   // Longest-odds winning bet across the whole league.
   let hitO: OwnerBets | null = null;
@@ -141,16 +159,25 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
 
   const maxDecimal = Math.max(2.5, ...risked.map((o) => o.avgDecimal ?? 0));
 
+  const deadbeatDetail = (o: OwnerBets) => {
+    const bits: string[] = [];
+    if (o.ducked) bits.push(`${o.ducked} no-show${o.ducked > 1 ? "s" : ""}`);
+    if (o.backed) bits.push(`${o.backed}× financier`);
+    return bits.join(" · ");
+  };
+
   return {
     throughWeek: betsData.throughWeek as number,
+    ownerCount: owners.length,
     owners,
     sharpest: award(sharpestO, pctStr(sharpestO!), `${recStr(sharpestO!)} straight up`),
     coldest: award(coldestO, pctStr(coldestO!), `${recStr(coldestO!)} — ice cold`),
     riskiest: award(riskiestO, riskiestO ? `${riskiestO.avgDecimal!.toFixed(2)}x` : "", "avg payout — chasing longshots"),
     chalkiest: award(chalkiestO, chalkiestO ? `${chalkiestO.avgDecimal!.toFixed(2)}x` : "", "avg payout — hugging the chalk"),
     assClown: assClownO
-      ? award(assClownO, `${assClownO.ducked}×`, assClownO.ducked > 1 ? "ducked the bet" : "ducked a week")
+      ? award(assClownO, `${assClownO.ducked}×`, assClownO.ducked > 1 ? "Did Not Bet" : "ducked a week")
       : null,
+    deadbeat: deadbeatO ? award(deadbeatO, `${deadbeatO.ducked + deadbeatO.backed}×`, deadbeatDetail(deadbeatO)) : null,
     biggestHit:
       hitO && hitO.bestHit
         ? {
