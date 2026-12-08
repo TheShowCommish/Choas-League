@@ -69,9 +69,6 @@ export default async function LeagueWrappedPage({
 
   const highOut = L.scoreOutliers.filter((o) => o.kind === "high").sort((a, b) => b.points - a.points).slice(0, 3);
   const lowOut = L.scoreOutliers.filter((o) => o.kind === "low").sort((a, b) => a.points - b.points).slice(0, 3);
-
-  const blowMax = Math.max(1, ...L.blowouts.map((g) => g.margin));
-  const nailMax = Math.max(1, ...L.nailbiters.map((g) => g.margin));
   const depthMax = Math.max(1, ...L.depth.map((d) => d.benchPoints));
 
   // Points-against standouts, for the schedule-luck callout.
@@ -194,29 +191,27 @@ export default async function LeagueWrappedPage({
         <Scene wash1="rgba(240,70,70,0.3)" wash2="rgba(20,20,40,0.6)">
           <Reveal i={0}><p className="kicker">The margins</p></Reveal>
           <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>Beatdowns &amp; nailbiters</h2></Reveal>
-          <div className="grid gap-4 lg:grid-cols-2 mt-4">
+          <div className="margins-stack mt-4">
             <Reveal i={2}>
               <p className="kicker mb-2" style={{ color: "#f04646" }}>Biggest beatdowns</p>
               <div className="marginlist">
                 {L.blowouts.map((g, i) => (
                   <div className="ml-row" key={i}>
                     <span className="ml-wk">Wk{g.week}</span>
-                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">—</span> {pts(g.loserScore)} {nick(g.loserTeamId)}</span>
-                    <span className="ml-bar"><span style={{ width: `${(g.margin / blowMax) * 100}%`, background: "#f04646" }} /></span>
-                    <span className="ml-mar">+{pts(g.margin)}</span>
+                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">beat</span> <b style={{ color: color(g.loserTeamId) }}>{nick(g.loserTeamId)}</b> {pts(g.loserScore)}</span>
+                    <span className="ml-mar" style={{ color: "#f04646" }}>+{pts(g.margin)}</span>
                   </div>
                 ))}
               </div>
             </Reveal>
             <Reveal i={3}>
-              <p className="kicker mb-2" style={{ color: "#2fc478" }}>Closest calls</p>
+              <p className="kicker mb-2 mt-4" style={{ color: "#2fc478" }}>Closest calls</p>
               <div className="marginlist">
                 {L.nailbiters.map((g, i) => (
                   <div className="ml-row" key={i}>
                     <span className="ml-wk">Wk{g.week}</span>
-                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">—</span> {pts(g.loserScore)} {nick(g.loserTeamId)}</span>
-                    <span className="ml-bar"><span style={{ width: `${(1 - g.margin / nailMax) * 100}%`, background: "#2fc478" }} /></span>
-                    <span className="ml-mar">{pts(g.margin)}</span>
+                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">edged</span> <b style={{ color: color(g.loserTeamId) }}>{nick(g.loserTeamId)}</b> {pts(g.loserScore)}</span>
+                    <span className="ml-mar" style={{ color: "#2fc478" }}>{pts(g.margin)}</span>
                   </div>
                 ))}
               </div>

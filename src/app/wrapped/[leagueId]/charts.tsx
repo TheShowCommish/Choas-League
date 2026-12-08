@@ -384,12 +384,10 @@ export function PeakBars({
               <rect className="pb-bar pb-outline" x={x0} y={yTotalTop} width={bw} height={Math.max(0.1, totalH)} rx={4} fill="none" stroke={color} strokeOpacity={0.55} strokeWidth={1.5} />
               <rect className="pb-bar pb-fill" x={x0} y={yFillTop} width={bw} height={Math.max(0.1, topH)} rx={4} fill={color} />
               <text className="pb-total" x={cx} y={yTotalTop - 5} textAnchor="middle" fontSize="12.5" fontFamily="var(--font-display)" fontWeight="700" fill="var(--scene-ink)">{Math.round(d.total)}</text>
-              {topH > 16 && (
-                <text className="pb-top" x={cx} y={yFillTop + topH - 6} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#0b0b0f">{Math.round(d.topPoints)}</text>
-              )}
-              {topH > 58 && (
-                <text className="pb-name" transform={`translate(${cx - 6},${yFillTop + topH - 20}) rotate(-90)`} fontSize="10" fontWeight="700" fill="#0b0b0f">{lastName(d.topName)}</text>
-              )}
+              {/* top scorer's points: inside the fill when it's tall enough, else just above it */}
+              <text className="pb-top" x={cx} y={topH > 14 ? yFillTop + topH - 6 : yFillTop - 5} textAnchor="middle" fontSize="10.5" fontWeight="800" fill={topH > 14 ? "#0b0b0f" : color}>{Math.round(d.topPoints)}</text>
+              {/* top scorer's name: always shown, rotated up through the open space above the fill */}
+              <text className="pb-name" transform={`translate(${cx},${yFillTop - (topH > 14 ? 10 : 20)}) rotate(-90)`} textAnchor="start" dominantBaseline="central" fontSize="10.5" fontWeight="700" fill={color}>{lastName(d.topName)}</text>
               <text className="pb-wk" x={cx} y={H - 6} textAnchor="middle" fontSize="11" fill="rgba(255,255,255,0.5)">{d.week}</text>
             </g>
           );

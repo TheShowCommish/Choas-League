@@ -554,15 +554,14 @@
 
 /* ---- margin ranked lists ---------------------------------------------- */
 
-.marginlist { display: flex; flex-direction: column; gap: 0.45rem; }
-.ml-row { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) 4rem 2.6rem; align-items: center; gap: 0.5rem; font-size: 0.82rem; }
+.margins-stack { display: flex; flex-direction: column; }
+.marginlist { display: flex; flex-direction: column; gap: 0.3rem; }
+.ml-row { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr) auto; align-items: baseline; gap: 0.5rem; font-size: 0.86rem; padding: 0.15rem 0; }
+.ml-row + .ml-row { border-top: 1px solid rgba(255,255,255,0.06); }
 .ml-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
-.ml-teams { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.ml-vs { color: var(--scene-dim); }
-.ml-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.ml-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.8s cubic-bezier(0.2,0.7,0.2,1); }
-.scene:not(.in) .ml-bar > span { width: 0 !important; }
-.ml-mar { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.ml-teams { font-variant-numeric: tabular-nums; line-height: 1.25; }
+.ml-vs { color: var(--scene-dim); font-size: 0.78rem; }
+.ml-mar { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* ---- position MVPs ---------------------------------------------------- */
 
