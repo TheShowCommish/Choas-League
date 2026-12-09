@@ -887,25 +887,99 @@ function teamHeadline(ix: Index, t: TeamRecap): string {
   return pick(["A season of vibes.", "Brave participation.", "There's always next year."], seed);
 }
 
+/**
+ * A verdict that fits THIS team's season. The archetype is chosen by the
+ * facts (deterministic), so each owner gets the storyline that actually
+ * defined their year -- the champion gets credit, the unlucky get sympathy,
+ * the bench-waster gets the receipt. Phrasing varies by team seed for colour.
+ */
 function teamRoast(ix: Index, t: TeamRecap): string {
-  const s = t.team.id;
+  // seed that mixes id + rank so two teams in the same archetype don't land on
+  // the same phrasing (pure id collides mod the small variant counts)
+  const s = t.team.id + t.pointsRank;
   const mgr = t.team.nickname;
-  const teamCount = ix.snap.teams.length;
-  const lines: string[] = [];
-  if (t.management.leftOnBench > 60) lines.push(`${mgr} left ${r1(t.management.leftOnBench)} points stapled to the bench — a whole extra player's season, wasted.`);
-  if (t.blunder && t.blunder.gap > 12) lines.push(`Week ${t.blunder.week}: started ${t.blunder.started.name} (${t.blunder.started.points}) over ${t.blunder.benched.name} (${t.blunder.benched.points}). Bold. Wrong, but bold.`);
-  if (t.bust) lines.push(`Spent pick ${t.bust.overall} on ${t.bust.name} and got ${t.bust.startedPoints} startable points for the trouble.`);
-  if (t.worstPickup && t.worstPickup.regret > 10 && t.worstPickup.dropped) lines.push(`Dropped ${t.worstPickup.dropped.name} to grab ${t.worstPickup.name}. ${t.worstPickup.dropped.name} would've helped more. Oops.`);
-  if (t.losses > t.wins && t.pointsRank <= 4) lines.push(`Top-${t.pointsRank} in scoring and still under .500 — a special kind of unlucky, or a special kind of scheduling karma.`);
-  if (t.wins > t.losses && t.pointsRank > Math.ceil(teamCount / 2)) lines.push(`A winning record on #${t.pointsRank} scoring. ${mgr} is winning the weeks that matter and daring you to call it luck.`);
+  const n = ix.snap.teams.length;
+  const half = Math.ceil(n / 2);
+  const rec = `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`;
+  const eff = Math.round(t.management.efficiency * 100);
+  const bench = r1(t.management.leftOnBench);
+  const grade = t.draftTeam.endGrade ?? "solid";
+  const art = /^[aeiou]/i.test(grade) ? "an" : "a";
+  const winDiff = t.wins - t.losses;
+  const draftGood = /^[AB]/.test(t.draftTeam.endGrade ?? "") || (t.draftTeam.endScore ?? 0) >= 78;
 
-  // Always have a pointed, fact-driven close -- never a limp "tidy ship".
-  if (t.pointsRank === 1) lines.push(`Led the whole league in scoring (${r1(t.pointsFor)}). ${mgr} wasn't quiet about it, and frankly, shouldn't have been.`);
-  else if (t.pointsRank === teamCount) lines.push(`Dead last in scoring (${r1(t.pointsFor)}). ${mgr}, the offense never showed up — and the bench wasn't hiding the answer.`);
-  else if (t.management.efficiency >= 0.92) lines.push(`${(t.management.efficiency * 100).toFixed(0)}% lineup efficiency — ${mgr} set a nearly perfect card all year. The roster, not the coach, is the excuse.`);
-  else lines.push(`${mgr}: ${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}, #${t.pointsRank} in scoring, ${r1(t.management.leftOnBench)} points left on the bench. The receipts are below.`);
-
-  return pick(lines, s);
+  // 1. Dominant / champion-tier -- big winning record or league-best scoring.
+  if (winDiff >= 6 || (t.pointsRank === 1 && t.wins > t.losses)) {
+    if (draftGood && t.pointsRank <= 3)
+      return pick([
+        `${mgr} drafted the roster they were supposed to and never looked back — ${rec}, #${t.pointsRank} in points, ${art} ${grade} team that did exactly what it was built to do.`,
+        `This is the plan working to spec: ${mgr} nailed the board, fielded it, and went ${rec}. Nothing lucky about #${t.pointsRank} scoring — that's just talent, started.`,
+      ], s);
+    return pick([
+      `${mgr} went ${rec} and bullied the whole schedule. #${t.pointsRank} in scoring — your problem, every single Sunday.`,
+      `${rec}. ${mgr} turned the regular season into a formality and the rest of the league into content.`,
+    ], s);
+  }
+  // 2. Strong two-way season -- winning record AND top-3 scoring.
+  if (t.wins > t.losses && t.pointsRank <= 3) {
+    return pick([
+      `${rec} with #${t.pointsRank} scoring — ${mgr} was a genuine problem all year. A couple of cleaner lineup calls and this is a title.`,
+      `${mgr} finished ${rec} and #${t.pointsRank} in points. No gimmicks, no schedule luck — just one of the two or three best teams in the league.`,
+      `No asterisks on ${mgr}'s ${rec}: #${t.pointsRank} in scoring means they earned every bit of it. A quietly loaded roster, well run.`,
+    ], s);
+  }
+  // 3. Elite scoring, cursed record -- scored like a contender, lost anyway.
+  if (t.losses > t.wins && t.pointsRank <= Math.min(4, half)) {
+    return pick([
+      `#${t.pointsRank} in the entire league in points and somehow ${rec}. ${mgr} didn't get outplayed — they got out-scheduled. Cosmically, historically unlucky.`,
+      `${mgr} scored like a playoff team (#${t.pointsRank} in points) and finished ${rec}. File the schedule under unsolved crimes.`,
+    ], s);
+  }
+  // 4. Won without the points -- the close-game, right-matchup merchant.
+  if (t.wins > t.losses && t.pointsRank > half) {
+    return pick([
+      `${rec} on #${t.pointsRank} scoring. ${mgr} keeps winning the weeks that count and daring you to call it luck. (It is a little bit luck.)`,
+      `${mgr} is ${rec} despite #${t.pointsRank} in points — a maestro of the one-point win and the perfectly-timed soft matchup.`,
+    ], s);
+  }
+  // 5. The cellar -- lowest scoring in the league.
+  if (t.pointsRank === n) {
+    return pick([
+      `Dead last in scoring (${r1(t.pointsFor)}) at ${rec}. ${mgr}, the offense never clocked in — and the bench wasn't hiding the fix.`,
+      `${rec}, ${r1(t.pointsFor)} points, #${n} of ${n}. ${mgr} rebuilds this offseason. All of it.`,
+    ], s);
+  }
+  // 6. The draft sank it -- one early pick cratered (a real whiff, not a dinger).
+  if (t.bust && t.bust.startedPoints < 22 && t.bust.overall <= 60) {
+    return pick([
+      `${mgr}'s season turned on pick ${t.bust.overall}: ${t.bust.name}, just ${t.bust.startedPoints} startable points. Hard to climb out of a hole you drafted yourself.`,
+      `Pick ${t.bust.overall} was supposed to be a cornerstone. ${t.bust.name} gave ${mgr} ${t.bust.startedPoints} points and a season-long headache instead.`,
+    ], s);
+  }
+  // 7. Loaded roster, left it on the bench -- the coaching tape is the story.
+  if (t.management.leftOnBench > 70 && eff < 90) {
+    if (t.blunder && t.blunder.gap > 12)
+      return pick([
+        `${mgr}'s whole year was one start/sit away — headliner: Week ${t.blunder.week}, ${t.blunder.started.name} (${t.blunder.started.points}) in, ${t.blunder.benched.name} (${t.blunder.benched.points}) on the pine. ${bench} points wasted in all.`,
+        `The roster was fine; the Sunday-morning calls were not. ${mgr} benched ${bench} points of production, capped by Week ${t.blunder.week}'s ${t.blunder.benched.name}-over-${t.blunder.started.name} faceplant.`,
+        `${mgr} didn't get outscored so much as out-coached by their own bench — ${bench} points left to rot, the worst a Week ${t.blunder.week} that needed ${t.blunder.benched.name}, not ${t.blunder.started.name}.`,
+      ], s);
+    return `${mgr} left ${bench} points stapled to the bench at ${eff}% efficiency. The talent was there; the lineup card kept betraying it.`;
+  }
+  // 8. Bottom third (but not dead last) -- a rough year, named as one.
+  if (t.pointsRank >= n - 2) {
+    const draftBite = t.bust ? ` Pick ${t.bust.overall} (${t.bust.name}, ${t.bust.startedPoints}) didn't help.` : "";
+    return pick([
+      `${rec}, #${t.pointsRank} of ${n} in scoring — ${mgr} spent the year in the league's basement.${draftBite}`,
+      `A long ${rec} for ${mgr}: #${t.pointsRank} in points, ${bench} stranded on the bench on top of it. File under rebuild.`,
+    ], s);
+  }
+  // 9. Middle of the pack -- still make it specific to the season.
+  return pick([
+    `${rec}, #${t.pointsRank} of ${n} in scoring, ${bench} left on the bench. ${mgr} lived in the middle — a few better lineup calls from a completely different story.`,
+    `${mgr}: ${rec}, ${eff}% efficiency, #${t.pointsRank} in points. Not a cautionary tale, not a highlight reel — the receipts are below.`,
+    `Respectably, forgettably ${rec}. ${mgr} ran it at ${eff}% and finished #${t.pointsRank} in points — a fine team that never quite picked a lane.`,
+  ], s);
 }
 
 // ---------------------------------------------------------------------------
