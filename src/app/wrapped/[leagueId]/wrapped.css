@@ -1036,6 +1036,22 @@
 .lu2-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.4rem; padding: 0.32rem 0.1rem; }
 .lu2-row + .lu2-row { border-top: 1px solid rgba(255,255,255,0.06); }
 .lu2-name { font-weight: 600; font-size: 0.82rem; overflow-wrap: anywhere; line-height: 1.18; }
+/* owner photo(s) in place of the position pill; two = the player was traded */
+.lu-owners { display: inline-flex; align-items: center; flex: none; }
+.lu-face { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; object-position: center; border: 1.5px solid var(--accent); background: rgba(255,255,255,0.08); flex: none; }
+.lu-face + .lu-face { margin-left: -10px; }
+.lu-face-txt { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 0.6rem; color: #0b0b0f; }
+
+/* owner cut-out hero on the team intro slide */
+.owner-hero { display: flex; justify-content: center; }
+.owner-hero-img {
+  height: clamp(130px, 26vh, 240px);
+  width: auto;
+  max-width: 88%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.55))
+          drop-shadow(0 0 22px color-mix(in srgb, var(--tc) 45%, transparent));
+}
 
 /* ---- the whole board: one pick per row, with a verdict comment --------- */
 .board { display: flex; flex-direction: column; }

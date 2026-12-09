@@ -6,6 +6,7 @@ import { Scene, Reveal, WeekSpark, pts } from "./ui";
 import { RaceBars, StandingsLine, VarianceChart, BetScatter, Headshot, CountUp, type BarSeries, type OutlierMark, type RaceTeam } from "./charts";
 import { TradeCard } from "./trade-card";
 import { buildBetsRecap } from "@/lib/wrapped/bets/compute";
+import { ownerFace } from "@/lib/wrapped/avatars";
 
 export async function generateMetadata({
   params,
@@ -49,14 +50,22 @@ export default async function LeagueWrappedPage({
   const raceTeams: RaceTeam[] = recap.teams.map((t) => ({ id: t.team.id, nickname: t.team.nickname, color: t.team.color, iconUrl: t.team.iconUrl }));
 
   const bets = buildBetsRecap(recap.teams.map((t) => ({ id: t.team.id, nick: t.team.nickname, color: t.team.color })));
-  // If everyone had staked $10 on every bet they actually made, this is what
-  // each owner would have put at risk across the season.
+  // If everyone had staked $10 on every graded bet, this is the season's
+  // net PROFIT: a win pays $10 x (decimal odds - 1), a loss costs $10, a push
+  // is a wash. Ranked richest to most broke.
   const stakePerBet = 10;
-  const riskedList = bets.owners
+  const profitList = bets.owners
     .filter((o) => o.graded > 0)
-    .map((o) => ({ teamId: o.teamId, nick: o.nick, color: o.color, bets: o.graded, risked: o.graded * stakePerBet }))
-    .sort((a, b) => b.risked - a.risked);
-  const riskedMax = Math.max(1, ...riskedList.map((r) => r.risked));
+    .map((o) => {
+      let profit = 0;
+      for (const b of o.log) {
+        if (b.status === "win") profit += stakePerBet * ((b.decimal ?? 2) - 1);
+        else if (b.status === "loss") profit -= stakePerBet;
+      }
+      return { teamId: o.teamId, nick: o.nick, color: o.color, bets: o.graded, profit };
+    })
+    .sort((a, b) => b.profit - a.profit);
+  const profitMax = Math.max(1, ...profitList.map((r) => Math.abs(r.profit)));
   const betScatter = bets.owners
     .filter((o) => o.avgDecimal != null && o.graded >= 3)
     .map((o) => ({ teamId: o.teamId, nick: o.nick, color: o.color, pct: o.pct, avgDecimal: o.avgDecimal as number }));
@@ -261,7 +270,17 @@ export default async function LeagueWrappedPage({
                   <div className="lineup">
                     {col.team.filter((s) => s.player).map((s, i) => (
                       <div className="lu2-row" key={i}>
-                        <span className={`lu-slot pill-pos pos-${s.pos.toLowerCase()}`}>{s.slot}</span>
+                        <span className="lu-owners">
+                          {(s.ownerTeamIds.length ? s.ownerTeamIds : [s.player!.teamId]).slice(0, 2).map((tid) => {
+                            const a = ownerFace(tid);
+                            return a ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img key={tid} className="lu-face" src={a} alt={nick(tid)} title={nick(tid)} style={{ borderColor: color(tid) }} />
+                            ) : (
+                              <span key={tid} className="lu-face lu-face-txt" title={nick(tid)} style={{ background: color(tid) }}>{nick(tid).slice(0, 2).toUpperCase()}</span>
+                            );
+                          })}
+                        </span>
                         <span className="lu2-name">{s.player!.name}</span>
                         <span className="lu-pts">{pts(s.player!.points)}</span>
                       </div>
@@ -498,16 +517,20 @@ export default async function LeagueWrappedPage({
             <Reveal i={2}><p className="lede mt-2">Up the wall is win rate. Across the floor is how long a price they chase. Top-left: cashing chalk. Bottom-right: lighting money on fire with a smile.</p></Reveal>
             <Reveal i={3} className="mt-4"><BetScatter owners={betScatter} xMax={bets.maxDecimal} /></Reveal>
             <Reveal i={4} className="mt-5">
-              <p className="kicker mb-2">If everyone staked ${stakePerBet} a bet · total put at risk</p>
+              <p className="kicker mb-2">If everyone staked ${stakePerBet} a bet · season profit</p>
               <div className="riskedlist">
-                {riskedList.map((r) => (
-                  <div className="rk-row" key={r.teamId} style={{ ["--tc" as string]: r.color }}>
-                    <span className="rk-name">{r.nick}</span>
-                    <span className="rk-bar"><span style={{ width: `${(r.risked / riskedMax) * 100}%`, background: r.color }} /></span>
-                    <span className="rk-amt">${r.risked}</span>
-                    <span className="rk-bets">{r.bets} bets</span>
-                  </div>
-                ))}
+                {profitList.map((r) => {
+                  const up = r.profit >= 0;
+                  const c = up ? "#2fc478" : "#f04646";
+                  return (
+                    <div className="rk-row" key={r.teamId} style={{ ["--tc" as string]: r.color }}>
+                      <span className="rk-name">{r.nick}</span>
+                      <span className="rk-bar"><span style={{ width: `${(Math.abs(r.profit) / profitMax) * 100}%`, background: c }} /></span>
+                      <span className="rk-amt" style={{ color: c }}>{up ? "+" : "−"}${Math.abs(Math.round(r.profit))}</span>
+                      <span className="rk-bets">{r.bets} bets</span>
+                    </div>
+                  );
+                })}
               </div>
             </Reveal>
           </Scene>

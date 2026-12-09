@@ -7,6 +7,7 @@ import { Scene, Reveal, PlayerLine, StatBox, WeekSpark, pts } from "../ui";
 import { SeasonLine, PeakBars, Headshot, CountUp } from "../charts";
 import { TradeCard } from "../trade-card";
 import { buildBetsRecap, type BetRecord } from "@/lib/wrapped/bets/compute";
+import { ownerAvatar, ownerFace } from "@/lib/wrapped/avatars";
 
 /** Escalating mockery for every week an owner ducked the weekly bet. */
 function duckRoast(n: number): string {
@@ -105,6 +106,12 @@ export default async function TeamWrappedPage({
         {/* intro */}
         <Scene wash1={w1} wash2={w2} cue>
           <Reveal i={0}><p className="kicker">{season} Wrapped · {t.nickname}</p></Reveal>
+          {ownerAvatar(t.id) && (
+            <Reveal i={1} className="owner-hero mt-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="owner-hero-img" src={ownerAvatar(t.id)!} alt={t.nickname} style={{ ["--tc" as string]: t.color }} />
+            </Reveal>
+          )}
           <Reveal i={1}><h1 className="scene-title mt-3">{t.name}</h1></Reveal>
           <Reveal i={2}><p className="mega mt-1" style={{ color: t.color }}>{tr.wins}&ndash;{tr.losses}{tr.ties ? `-${tr.ties}` : ""}</p></Reveal>
           <Reveal i={3}><p className="lede mt-3">{tr.headline}</p></Reveal>
@@ -416,7 +423,10 @@ export default async function TeamWrappedPage({
             {recap.teams.map((o) => (
               <Link key={o.team.id} href={`/wrapped/${leagueId}/${o.team.id}`} className={`team-card${o.team.id === t.id ? " is-current" : ""}`} style={{ ["--tc" as string]: o.team.color }}>
                 <span className="team-card-icon" style={{ ["--tc" as string]: o.team.color }}>
-                  {o.team.iconUrl ? (
+                  {ownerFace(o.team.id) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={ownerFace(o.team.id)!} alt="" />
+                  ) : o.team.iconUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={o.team.iconUrl} alt="" />
                   ) : (

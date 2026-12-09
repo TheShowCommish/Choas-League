@@ -243,6 +243,9 @@ export interface LineupSpot {
   slot: string;
   pos: Pos;
   player: MvpLine | null;
+  /** Every team that started this player, biggest contributor first. More
+   * than one means the player was traded (or waiver-shuffled) mid-season. */
+  ownerTeamIds: number[];
 }
 
 /** A team's record in the counterfactual where every team starts its optimal
@@ -1143,21 +1146,30 @@ function positionMvps(ix: Index): PosMvp[] {
  * fantasy slots (1 QB, 2 RB, 2 WR, 1 FLEX, 1 D/ST, 1 K). Returns `teamsCount`
  * full lineups -- 1st team all-league, then 2nd team from the next-best left. */
 function positionLineup(ix: Index, teamsCount = 2): LineupSpot[][] {
-  const totals = new Map<string, { pts: number; teamId: number; pos: Pos }>();
+  // started points per player, broken out by the team that started them,
+  // so a traded player credits every owner who played him.
+  const totals = new Map<string, { pts: number; teamId: number; pos: Pos; byTeam: Map<number, number> }>();
   for (const t of ix.snap.teams) for (const w of ix.weeks) for (const e of ix.entries(t.id, w)) {
     if (!e.started) continue;
     const pos = ix.posOf(e.playerId);
-    const cur = totals.get(e.playerId) ?? { pts: 0, teamId: t.id, pos };
-    cur.pts += e.points; cur.teamId = t.id;
+    const cur = totals.get(e.playerId) ?? { pts: 0, teamId: t.id, pos, byTeam: new Map<number, number>() };
+    cur.pts += e.points;
+    cur.byTeam.set(t.id, (cur.byTeam.get(t.id) ?? 0) + e.points);
     totals.set(e.playerId, cur);
   }
+  // primary owner = the team that got the most started points out of him
+  for (const v of totals.values()) {
+    v.teamId = [...v.byTeam.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  }
+  const ownersOf = (v: { byTeam: Map<number, number> }): number[] =>
+    [...v.byTeam.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
   const used = new Set<string>();
-  const take = (pool: [string, { pts: number; teamId: number; pos: Pos }][], slot: string, pos: Pos): LineupSpot => {
+  const take = (pool: [string, { pts: number; teamId: number; pos: Pos; byTeam: Map<number, number> }][], slot: string, pos: Pos): LineupSpot => {
     const hit = pool.find(([id]) => !used.has(id));
-    if (!hit) return { slot, pos, player: null };
+    if (!hit) return { slot, pos, player: null, ownerTeamIds: [] };
     used.add(hit[0]);
     const v = hit[1];
-    return { slot, pos, player: { ...ix.player(hit[0]), teamId: v.teamId, points: r1(v.pts), weekly: playerWeeklyStarted(ix, hit[0]) } };
+    return { slot, pos, player: { ...ix.player(hit[0]), teamId: v.teamId, points: r1(v.pts), weekly: playerWeeklyStarted(ix, hit[0]) }, ownerTeamIds: ownersOf(v) };
   };
   const pos = (p: Pos) => [...totals.entries()].filter(([, v]) => v.pos === p).sort((a, b) => b[1].pts - a[1].pts);
   const buildTeam = (): LineupSpot[] => {

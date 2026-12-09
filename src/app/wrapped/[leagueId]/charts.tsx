@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ownerFace } from "@/lib/wrapped/avatars";
 
 /**
  * The animated graphics for the recap. Client islands, no chart library --
@@ -289,7 +290,18 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
         ))}
         {teams.map((t) => {
           const v = lineOf(t.id);
-          return <circle key={t.id} cx={x(cur)} cy={y(v[cur])} r="4" fill={t.color} className="standline-head" />;
+          const cx = x(cur), cy = y(v[cur]);
+          const face = ownerFace(t.id);
+          if (!face) return <circle key={t.id} cx={cx} cy={cy} r="4" fill={t.color} className="standline-head" />;
+          const R = 12;
+          return (
+            <g key={t.id} className="standline-head">
+              <clipPath id={`sl-clip-${t.id}`}><circle cx={cx} cy={cy} r={R} /></clipPath>
+              <circle cx={cx} cy={cy} r={R + 1.5} fill="#0b0b0f" />
+              <image href={face} x={cx - R} y={cy - R} width={2 * R} height={2 * R} clipPath={`url(#sl-clip-${t.id})`} preserveAspectRatio="xMidYMid slice" />
+              <circle cx={cx} cy={cy} r={R} fill="none" stroke={t.color} strokeWidth="2.5" />
+            </g>
+          );
         })}
         <text x={W - padR} y={padT + 2} textAnchor="end" fill="rgba(255,255,255,0.5)" fontSize="12" fontFamily="var(--font-display)" fontWeight="700">
           Week {weeks[cur]}
