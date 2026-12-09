@@ -35,6 +35,14 @@ export function TradeCard({
   const graded = !trade.tooFresh && trade.winnerTeamId != null;
   return (
     <div className={`trade-card${graded ? " is-graded" : ""}`}>
+      <div className="trade-card-head">
+        {trade.sides.map((s, i) => (
+          <span key={s.teamId} className="trade-head-wrap">
+            {i > 0 && <span className="trade-head-x" aria-hidden="true">⇄</span>}
+            <span className="trade-head-name" style={{ color: color(s.teamId) }}>{name(s.teamId)}</span>
+          </span>
+        ))}
+      </div>
       <div className="trade-sides">
         {trade.sides.map((s) => {
           const isWinner = trade.winnerTeamId === s.teamId;

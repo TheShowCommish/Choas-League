@@ -462,7 +462,7 @@
   border-left: 3px solid var(--tc, var(--accent));
 }
 .cb-rank { grid-area: rank; font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: right; }
-.cb-name { grid-area: name; font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-name { grid-area: name; font-weight: 600; font-size: 0.88rem; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
 .cb-bar { grid-area: bar; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .cb-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .scene:not(.in) .cb-bar > span { width: 0 !important; }
@@ -534,7 +534,7 @@
 
 .variance { display: flex; flex-direction: column; gap: 0.5rem; }
 .var-row { display: grid; grid-template-columns: 5.5rem 1fr 3rem; align-items: center; gap: 0.6rem; }
-.var-name { font-weight: 600; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.var-name { font-weight: 600; font-size: 0.82rem; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
 .var-track { position: relative; height: 22px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
 .var-mean { position: absolute; top: 2px; bottom: 2px; width: 2px; background: rgba(255, 255, 255, 0.4); transform: translateX(-1px); }
 .var-dot {
@@ -611,20 +611,22 @@
 .pb-best { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 560px) { .pb-row { grid-template-columns: 2.2rem auto minmax(0,1fr) 2.4rem auto; } .pb-best { display: none; } }
 
-.wl-row { grid-template-columns: 2.4rem 1.2rem auto minmax(0, 1fr) auto auto; }
-.wl-kind { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; text-align: center; }
-.wl-k-add { color: #2fc478; }
-.wl-k-drop { color: #f04646; }
+.wl-row { grid-template-columns: 2.3rem auto minmax(0, 1fr) auto auto; }
 .wl-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
-.wl-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl-name { font-weight: 600; min-width: 0; overflow-wrap: break-word; line-height: 1.18; }
 .wl-avg { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; }
 .wl-avg b { color: var(--scene-ink); }
-@media (max-width: 560px) { .wl-row { grid-template-columns: 2.2rem 1.1rem auto minmax(0,1fr) auto; } .wl-avg { display: none; } }
+.wirecol { min-width: 0; }
+@media (max-width: 560px) {
+  .wl-row { grid-template-columns: 1.9rem auto minmax(0,1fr) auto; gap: 0.3rem; }
+  .wl-avg { display: none; }
+  .wl-name { font-size: 0.72rem; }
+}
 
 .cw-row { grid-template-columns: 2.4rem 5.5rem minmax(0, 1fr); }
 .cw-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
 .cw-wasted { font-family: var(--font-display); font-weight: 700; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
-.cw-sub { font-size: 0.74rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cw-sub { font-size: 0.74rem; color: var(--scene-dim); overflow-wrap: anywhere; line-height: 1.2; }
 
 /* ---- team draft before/after grade ------------------------------------ */
 
@@ -636,24 +638,25 @@
 /* ---- weekly wager: leaderboard ---------------------------------------- */
 
 .betboard { display: flex; flex-direction: column; gap: 0.35rem; }
-.bb-row {
-  display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 3rem minmax(0, 1.4fr) 2.6rem 3rem;
+.bb-head, .bb-row {
+  display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 3rem 2.8rem 4.2rem 3.4rem;
   align-items: center; gap: 0.5rem; padding: 0.4rem 0.55rem;
+}
+.bb-head { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.64rem; color: var(--scene-dim); padding-bottom: 0.1rem; }
+.bb-head .bb-clowns, .bb-head .bb-cash { font-size: 0.85rem; }
+.bb-row {
   border-radius: 0.6rem; background: rgba(255,255,255,0.04); border-left: 3px solid var(--tc);
   font-size: 0.86rem;
 }
 .bb-rank { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: center; font-size: 0.78rem; }
-.bb-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bb-duck { font-size: 0.8rem; }
+.bb-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .bb-rec { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--scene-dim); }
-.bb-bar { height: 9px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.bb-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.9s cubic-bezier(0.2,0.7,0.2,1); }
-.scene:not(.in) .bb-bar > span { width: 0 !important; }
 .bb-pct { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.bb-odds { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--scene-dim); font-size: 0.78rem; }
+/* clown / cash count columns: fixed width + left-aligned so they stack and
+   count straight down the leaderboard */
+.bb-clowns, .bb-cash { font-size: 0.68rem; line-height: 1; letter-spacing: -0.06em; white-space: nowrap; text-align: left; }
 @media (max-width: 560px) {
-  .bb-row { grid-template-columns: 1.4rem minmax(0, 1fr) 2.8rem 2.4rem 2.8rem; }
-  .bb-bar { display: none; }
+  .bb-head, .bb-row { grid-template-columns: 1.3rem minmax(0, 1fr) 2.5rem 2.3rem 3.6rem 2.8rem; gap: 0.35rem; }
 }
 
 /* ---- weekly wager: risk/reward scatter -------------------------------- */
@@ -712,7 +715,7 @@
 .hl-match { font-size: 0.72rem; color: var(--scene-dim); margin-top: 0.15rem; line-height: 1.25; }
 .hl-players { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .hl-p { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.4rem; }
-.hl-p-name { font-size: 0.78rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hl-p-name { font-size: 0.78rem; font-weight: 600; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
 .hl-p-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 
 /* ---- all-league lineup (vertical, fantasy-app style) ------------------ */
@@ -765,10 +768,10 @@
 /* ---- individual bet log (two columns, no scroll) ---------------------- */
 .betlog-cols, .pickbreak-cols, .wirelog-cols, .coachweeks-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: start; }
 .betlog { display: flex; flex-direction: column; border-radius: 0.6rem; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); overflow: hidden; }
-.bl-row { display: grid; grid-template-columns: 2rem 3.3rem minmax(0,1fr); align-items: start; gap: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.74rem; }
+.bl-row { display: grid; grid-template-columns: 2rem 3.7rem minmax(0,1fr); align-items: start; gap: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.74rem; }
 .bl-row + .bl-row { border-top: 1px solid rgba(255,255,255,0.06); }
 .bl-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.66rem; padding-top: 0.1rem; }
-.bl-res { font-family: var(--font-display); font-weight: 800; font-size: 0.58rem; letter-spacing: 0.03em; align-self: start; padding: 0.12rem 0.2rem; border-radius: 0.3rem; text-align: center; white-space: nowrap; }
+.bl-res { font-family: var(--font-display); font-weight: 800; font-size: 0.58rem; letter-spacing: 0.03em; align-self: start; padding: 0.12rem 0.2rem; border-radius: 0.3rem; text-align: center; line-height: 1.15; }
 .bl-res-won { color: #2fc478; background: rgba(47,196,120,0.14); }
 .bl-res-lost { color: #f04646; background: rgba(240,70,70,0.14); }
 .bl-res-push { color: #9aa3af; background: rgba(154,163,175,0.14); }
@@ -776,7 +779,7 @@
 .bl-res-backer { color: #c678dd; background: rgba(198,120,221,0.16); }
 .bl-body { min-width: 0; }
 .bl-wager { display: block; font-weight: 600; line-height: 1.2; }
-.bl-det { display: block; font-size: 0.64rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-det { display: block; font-size: 0.64rem; color: var(--scene-dim); line-height: 1.25; overflow-wrap: anywhere; }
 .bl-row.bl-duck .bl-wager { color: #ffb020; }
 .duck-warn { border: 1px solid rgba(240,70,70,0.45) !important; }
 
@@ -802,7 +805,7 @@
 @media (max-width: 560px) {
   .lu-row { grid-template-columns: 2.6rem auto minmax(0,1fr) auto; }
   .lu-team { display: none; }
-  .bl-row { grid-template-columns: 1.8rem 3rem minmax(0,1fr); font-size: 0.7rem; }
+  .bl-row { grid-template-columns: 1.8rem 3.5rem minmax(0,1fr); font-size: 0.7rem; }
   .hl-match { font-size: 0.66rem; }
   /* two-column draft board: drop per-pick grade chip (shown in steals/busts),
      shrink row and let the name + whiff flag wrap so nothing clips off-screen */
@@ -828,10 +831,12 @@
   align-items: flex-end;
   gap: clamp(2px, 1vw, 8px);
   height: clamp(150px, 26vh, 240px);
-  overflow-x: auto;
-  padding-bottom: 2px;
+  /* room below the bars for the hung vertical owner labels */
+  padding-bottom: 4.2rem;
+  overflow: visible;
 }
 .racecol {
+  position: relative;
   flex: 1 1 0;
   min-width: 20px;
   display: flex;
@@ -864,17 +869,20 @@
   border-bottom: 1px solid rgba(6, 7, 10, 0.55);
 }
 .racecol-label {
+  position: absolute;
+  top: 100%;
+  left: 50%;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(0.5rem, 1.4vw, 0.68rem);
+  font-size: clamp(0.5rem, 1.4vw, 0.64rem);
   letter-spacing: 0.01em;
   color: var(--scene-dim);
-  margin-top: 0.4rem;
-  max-width: 100%;
+  /* hang the full name vertically below the bar — no truncation */
+  writing-mode: vertical-rl;
+  transform: translateX(-50%);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
+  max-height: 5.2rem;
+  margin-top: 0.3rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .raceseg { transition: none; }
@@ -957,7 +965,7 @@
 .team-card-icon span { font-family: var(--font-display); font-weight: 700; font-size: 0.78rem; color: #fff; }
 .team-card-body { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
 .team-card-abbr { font-family: var(--font-display); font-weight: 700; font-size: 0.82rem; color: var(--tc); letter-spacing: 0.02em; }
-.team-card-name { font-weight: 600; font-size: 0.88rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-card-name { font-weight: 600; font-size: 0.88rem; line-height: 1.15; overflow-wrap: break-word; }
 .team-card-mgr { font-size: 0.74rem; color: var(--scene-dim); }
 
 /* ---- trade card ------------------------------------------------------- */
@@ -1009,3 +1017,49 @@
 }
 .trade-verdict.tone-good { border-color: rgba(47, 196, 120, 0.4); }
 .trade-verdict.tone-bad { border-color: rgba(240, 70, 70, 0.4); }
+
+/* ======================================================================== */
+/* Iteration 5 — 2 all-league teams, FAAB book, commented draft board,      */
+/* optimal records, trade headers, $10 risk, clown/cash columns             */
+/* ======================================================================== */
+
+/* ---- big owner names atop every trade card ---------------------------- */
+.trade-card-head { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.4rem 0.6rem; margin-bottom: 0.8rem; text-align: center; }
+.trade-head-wrap { display: inline-flex; align-items: center; gap: 0.4rem 0.6rem; }
+.trade-head-x { color: var(--scene-dim); font-size: 1.1rem; }
+.trade-head-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.3rem, 5.5vw, 2.1rem); line-height: 1; }
+
+/* ---- 1st & 2nd team all-league (two lineups side by side) -------------- */
+.lineups2 { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(0.6rem, 3vw, 1.4rem); }
+.lineup-col { min-width: 0; }
+.lineup-col-head { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.72rem; color: var(--scene-dim); margin-bottom: 0.45rem; }
+.lu2-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.4rem; padding: 0.32rem 0.1rem; }
+.lu2-row + .lu2-row { border-top: 1px solid rgba(255,255,255,0.06); }
+.lu2-name { font-weight: 600; font-size: 0.82rem; overflow-wrap: anywhere; line-height: 1.18; }
+
+/* ---- the whole board: one pick per row, with a verdict comment --------- */
+.board { display: flex; flex-direction: column; }
+.board-row { display: grid; grid-template-columns: 2.6rem 30px minmax(0, 1fr); align-items: start; gap: 0.5rem; padding: 0.5rem 0.15rem; }
+.board-row + .board-row { border-top: 1px solid rgba(255,255,255,0.07); }
+.br-pick { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.74rem; font-variant-numeric: tabular-nums; padding-top: 0.2rem; }
+.br-body { min-width: 0; }
+.br-top { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.br-name { font-weight: 700; font-size: 0.92rem; }
+.br-pos { font-size: 0.58rem; }
+.br-pts { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--scene-dim); font-size: 0.78rem; margin-left: auto; }
+.br-note { font-size: 0.78rem; color: var(--scene-dim); line-height: 1.3; margin-top: 0.2rem; overflow-wrap: anywhere; }
+.br-miss { color: #f0886e; }
+
+/* ---- $10-a-bet money-at-risk strip ------------------------------------ */
+.riskedlist { display: flex; flex-direction: column; gap: 0.35rem; }
+.rk-row { display: grid; grid-template-columns: minmax(0, 1fr) 1fr 3rem 3.2rem; align-items: center; gap: 0.5rem; font-size: 0.82rem; border-left: 3px solid var(--tc); padding: 0.32rem 0.55rem; background: rgba(255,255,255,0.04); border-radius: 0.5rem; }
+.rk-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.rk-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.rk-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.9s cubic-bezier(0.2,0.7,0.2,1); }
+.scene:not(.in) .rk-bar > span { width: 0 !important; }
+.rk-amt { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.rk-bets { font-size: 0.7rem; color: var(--scene-dim); text-align: right; white-space: nowrap; }
+@media (max-width: 560px) {
+  .rk-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .rk-bar { display: none; }
+}

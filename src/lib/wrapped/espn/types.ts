@@ -118,6 +118,21 @@ export interface SnapFaabMove {
   amount?: number;
 }
 
+/**
+ * One FAAB waiver claim ESPN processed. A claim either won (status EXECUTED)
+ * or lost; a lost claim is `outbid` when another team won that same player that
+ * week, which is the "tried to spend but got beat" the recap counts.
+ */
+export interface SnapWaiverBid {
+  week: number;
+  teamId: number;
+  /** The player the team bid to add. */
+  playerId: string;
+  bid: number;
+  won: boolean;
+  outbid: boolean;
+}
+
 export interface ShowSnapshot {
   pulledAt: string;
   league: {
@@ -141,4 +156,8 @@ export interface ShowSnapshot {
   moves: SnapMove[];
   /** FAAB-for-player trade legs, recovered from ESPN trade proposals. */
   faabMoves: SnapFaabMove[];
+  /** Every processed FAAB waiver claim (won and lost), for the FAAB report.
+   * Optional so hand-built test fixtures can omit it; engine treats missing
+   * as none. */
+  waiverBids?: SnapWaiverBid[];
 }

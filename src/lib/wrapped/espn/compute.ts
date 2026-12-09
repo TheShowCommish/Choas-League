@@ -245,6 +245,37 @@ export interface LineupSpot {
   player: MvpLine | null;
 }
 
+/** A team's record in the counterfactual where every team starts its optimal
+ * lineup every week -- the "nobody ever benches a stud" league. */
+export interface OptimalRecord {
+  teamId: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  actualWins: number;
+  actualLosses: number;
+  actualTies: number;
+  /** optimal wins - actual wins. Positive => good coaching cost them nothing. */
+  deltaWins: number;
+  optimalPointsFor: number;
+}
+
+/** A team's FAAB waiver ledger: what they won, spent, and got beat on. */
+export interface WaiverFaab {
+  teamId: number;
+  /** Successful waiver claims (won bids). */
+  txns: number;
+  /** Total FAAB spent on won claims. */
+  faabSpent: number;
+  /** FAAB tied up in bids they lost to a higher bidder. */
+  faabBlocked: number;
+  bidsWon: number;
+  /** Contested bids: won + outbid (the ones that were a real head-to-head). */
+  bidsContested: number;
+  /** bidsWon / bidsContested, 0..1. */
+  winPct: number;
+}
+
 /** How much scoring a team left behind its optimal starters -- roster depth. */
 export interface DepthLine {
   teamId: number;
@@ -355,6 +386,8 @@ export interface TeamRecap {
   weeklyCoaching: WeekCoach[];
   /** Every waiver/FA transaction, graded, with avg score since. */
   waiverLog: WaiverLogRow[];
+  /** The team's FAAB waiver ledger: spent, blocked, win rate. */
+  faab: WaiverFaab;
   /** The team's whole draft, recapped and regraded. */
   draftTeam: DraftTeamRecap;
   headline: string;
@@ -408,6 +441,10 @@ export interface LeagueRecap {
   positionMvps: PosMvp[];
   /** The all-league starting lineup (QB/RB/RB/WR/WR/FLEX/D-ST/K). */
   lineupMvps: LineupSpot[];
+  /** The 2nd-team all-league lineup (next-best at every spot). */
+  lineupMvps2: LineupSpot[];
+  /** Every team's record if everyone always started their optimal lineup. */
+  optimalStandings: OptimalRecord[];
   /** Roster depth: scoring that sat behind the optimal starters, per team. */
   depth: DepthLine[];
   /** Week-to-week scoring spread per team -- consistency vs chaos. */
@@ -1102,9 +1139,10 @@ function positionMvps(ix: Index): PosMvp[] {
   });
 }
 
-/** The all-league starting lineup: season started-points leaders, filled into
- * fantasy slots (1 QB, 2 RB, 2 WR, 1 FLEX, 1 D/ST, 1 K). */
-function positionLineup(ix: Index): LineupSpot[] {
+/** The all-league starting lineups: season started-points leaders, filled into
+ * fantasy slots (1 QB, 2 RB, 2 WR, 1 FLEX, 1 D/ST, 1 K). Returns `teamsCount`
+ * full lineups -- 1st team all-league, then 2nd team from the next-best left. */
+function positionLineup(ix: Index, teamsCount = 2): LineupSpot[][] {
   const totals = new Map<string, { pts: number; teamId: number; pos: Pos }>();
   for (const t of ix.snap.teams) for (const w of ix.weeks) for (const e of ix.entries(t.id, w)) {
     if (!e.started) continue;
@@ -1122,18 +1160,74 @@ function positionLineup(ix: Index): LineupSpot[] {
     return { slot, pos, player: { ...ix.player(hit[0]), teamId: v.teamId, points: r1(v.pts), weekly: playerWeeklyStarted(ix, hit[0]) } };
   };
   const pos = (p: Pos) => [...totals.entries()].filter(([, v]) => v.pos === p).sort((a, b) => b[1].pts - a[1].pts);
-  const spots: LineupSpot[] = [];
-  spots.push(take(pos("QB"), "QB", "QB"));
-  spots.push(take(pos("RB"), "RB", "RB"));
-  spots.push(take(pos("RB"), "RB", "RB"));
-  spots.push(take(pos("WR"), "WR", "WR"));
-  spots.push(take(pos("WR"), "WR", "WR"));
-  const flexPool = [...pos("RB"), ...pos("WR"), ...pos("TE")].sort((a, b) => b[1].pts - a[1].pts);
-  const flexHit = flexPool.find(([id]) => !used.has(id));
-  spots.push(take(flexPool, "FLEX", flexHit ? flexHit[1].pos : "RB"));
-  spots.push(take(pos("DEF"), "D/ST", "DEF"));
-  spots.push(take(pos("K"), "K", "K"));
-  return spots;
+  const buildTeam = (): LineupSpot[] => {
+    const spots: LineupSpot[] = [];
+    spots.push(take(pos("QB"), "QB", "QB"));
+    spots.push(take(pos("RB"), "RB", "RB"));
+    spots.push(take(pos("RB"), "RB", "RB"));
+    spots.push(take(pos("WR"), "WR", "WR"));
+    spots.push(take(pos("WR"), "WR", "WR"));
+    const flexPool = [...pos("RB"), ...pos("WR"), ...pos("TE")].sort((a, b) => b[1].pts - a[1].pts);
+    const flexHit = flexPool.find(([id]) => !used.has(id));
+    spots.push(take(flexPool, "FLEX", flexHit ? flexHit[1].pos : "RB"));
+    spots.push(take(pos("DEF"), "D/ST", "DEF"));
+    spots.push(take(pos("K"), "K", "K"));
+    return spots;
+  };
+  return Array.from({ length: teamsCount }, () => buildTeam());
+}
+
+/** Every team's record in the counterfactual where everyone starts their
+ * optimal lineup every week -- the schedule replayed on best-ball scores. */
+function optimalStandings(ix: Index): OptimalRecord[] {
+  const optWk = new Map<string, number>(); // teamId:week -> optimal score
+  for (const t of ix.snap.teams) for (const w of ix.weeks) {
+    const entries = ix.entries(t.id, w);
+    if (!entries.length) continue;
+    optWk.set(`${t.id}:${w}`, optimalTotal(entries.map((e) => ({ pos: ix.posOf(e.playerId), points: e.points })), ix.snap.starterSlots));
+  }
+  const rec = new Map<number, { w: number; l: number; t: number; pf: number }>();
+  for (const tm of ix.snap.teams) rec.set(tm.id, { w: 0, l: 0, t: 0, pf: 0 });
+  for (const g of ix.snap.schedule) {
+    if (g.week > ix.lastWeek || g.awayId == null) continue;
+    const hp = optWk.get(`${g.homeId}:${g.week}`);
+    const ap = optWk.get(`${g.awayId}:${g.week}`);
+    if (hp == null || ap == null) continue;
+    const h = rec.get(g.homeId)!, a = rec.get(g.awayId)!;
+    h.pf += hp; a.pf += ap;
+    if (hp > ap) { h.w++; a.l++; } else if (ap > hp) { a.w++; h.l++; } else { h.t++; a.t++; }
+  }
+  const { recs } = standings(ix);
+  return ix.snap.teams
+    .map((tm): OptimalRecord => {
+      const o = rec.get(tm.id)!;
+      const ac = recs.get(tm.id)!;
+      return {
+        teamId: tm.id, wins: o.w, losses: o.l, ties: o.t,
+        actualWins: ac.wins, actualLosses: ac.losses, actualTies: ac.ties,
+        deltaWins: o.w - ac.wins, optimalPointsFor: r1(o.pf),
+      };
+    })
+    .sort((a, b) => b.wins - a.wins || b.optimalPointsFor - a.optimalPointsFor);
+}
+
+/** A team's FAAB waiver ledger from the captured bid list. */
+function waiverFaab(ix: Index, teamId: number): WaiverFaab {
+  const bids = (ix.snap.waiverBids ?? []).filter((b) => b.teamId === teamId && b.week <= ix.lastWeek);
+  const won = bids.filter((b) => b.won);
+  const outbid = bids.filter((b) => b.outbid);
+  const spent = won.reduce((s, b) => s + b.bid, 0);
+  const blocked = outbid.reduce((s, b) => s + b.bid, 0);
+  const contested = won.length + outbid.length;
+  return {
+    teamId,
+    txns: won.length,
+    faabSpent: spent,
+    faabBlocked: blocked,
+    bidsWon: won.length,
+    bidsContested: contested,
+    winPct: contested > 0 ? won.length / contested : 0,
+  };
 }
 
 /** Roster depth: scoring that sat behind each team's optimal starters. */
@@ -1437,6 +1531,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
       weeklyPeaks: weeklyPeaks(ix, team.id),
       weeklyCoaching: weeklyCoaching(ix, team.id),
       waiverLog: waiverLog(ix, team.id),
+      faab: waiverFaab(ix, team.id),
       draftTeam: draftTeamRecap(team, report, endScore.get(team.id) ?? 73),
       headline: "",
       roast: "",
@@ -1518,7 +1613,8 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
   const blowouts = [...allMargins].sort((a, b) => b.margin - a.margin).slice(0, 5);
   const nailbiters = [...allMargins].sort((a, b) => a.margin - b.margin).slice(0, 5);
   const posMvps = positionMvps(ix);
-  const lineup = positionLineup(ix);
+  const lineupTeams = positionLineup(ix, 2);
+  const optStandings = optimalStandings(ix);
   const depth = depthLines(ix);
   const variability = variabilityLines(ix);
   const playerAvg = playerAverages(ix);
@@ -1561,7 +1657,9 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     draftReport: report,
     draftGrades,
     positionMvps: posMvps,
-    lineupMvps: lineup,
+    lineupMvps: lineupTeams[0] ?? [],
+    lineupMvps2: lineupTeams[1] ?? [],
+    optimalStandings: optStandings,
     depth,
     variability,
     playerAvg,

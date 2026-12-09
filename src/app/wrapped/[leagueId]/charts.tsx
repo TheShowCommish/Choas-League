@@ -241,18 +241,24 @@ export function StandingsRace({ standings, teams }: { standings: StandingWk[]; t
  * team, Y = wins minus losses, drawn in week by week. Legend top-left.
  */
 export function StandingsLine({ standings, teams }: { standings: StandingWk[]; teams: RaceTeam[] }) {
-  const n = standings.length;
+  // Start the race at week 0, where everyone sits level at .500 (0 games above).
+  const zero: StandingWk = {
+    week: 0,
+    rows: teams.map((t) => ({ teamId: t.id, rank: 0, wins: 0, losses: 0, ties: 0, pointsFor: 0 })),
+  };
+  const data = [zero, ...standings];
+  const n = data.length;
   // ~1 second per week: the race literally builds in front of you.
   const { ref, step } = useStepOnView(n, 1000);
   const cur = Math.min(Math.max(step, 0), n - 1); // highest week index shown so far
   const W = 760;
   const H = 440;
   const padL = 40, padR = 14, padT = 16, padB = 34;
-  const weeks = standings.map((s) => s.week);
+  const weeks = data.map((s) => s.week);
 
   // Each team's games-from-.500 (wins - losses) after each week.
   const lineOf = (teamId: number) =>
-    standings.map((s) => {
+    data.map((s) => {
       const row = s.rows.find((r) => r.teamId === teamId);
       return row ? row.wins - row.losses : 0;
     });

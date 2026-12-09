@@ -26,6 +26,7 @@ import type {
   SnapPick,
   SnapMove,
   SnapFaabMove,
+  SnapWaiverBid,
   SnapSlot,
   Pos,
 } from "../src/lib/wrapped/espn/types.ts";
@@ -311,9 +312,27 @@ interface Proposal { playerLegs: { pid: string; from: number; to: number }[]; fa
 // proposal we see and dedupe by id; execution is confirmed by roster movement
 // below, which discards the canceled / declined / vetoed ones anyway.
 const proposalById = new Map<string, Proposal>();
+// Every FAAB waiver claim ESPN processed, deduped by transaction id. A claim
+// wins (status EXECUTED) or fails; a failed claim is "outbid" when another team
+// won that same player that week. CANCELED claims are manual withdrawals, not
+// real attempts, so we drop them.
+interface RawBid { week: number; teamId: number; pid: string; bid: number; won: boolean; }
+const bidById = new Map<string, RawBid>();
 for (let w = 1; w <= latest; w++) {
   const tx = await get(`${BASE}?view=mTransactions2&scoringPeriodId=${w}`);
   for (const t of tx.transactions ?? []) {
+    if (t.type === "WAIVER" && !bidById.has(t.id) && t.status !== "CANCELED") {
+      const add = (t.items ?? []).find((it: any) => it.type === "ADD");
+      if (add && add.playerId != null && t.teamId != null) {
+        bidById.set(t.id, {
+          week: t.scoringPeriodId ?? w,
+          teamId: t.teamId,
+          pid: resolvePid(add.playerId),
+          bid: typeof t.bidAmount === "number" ? t.bidAmount : 0,
+          won: t.status === "EXECUTED",
+        });
+      }
+    }
     if (!String(t.type).startsWith("TRADE_PROPOSAL") || proposalById.has(t.id)) continue;
     const playerLegs: Proposal["playerLegs"] = [];
     const faabLegs: Proposal["faabLegs"] = [];
@@ -328,6 +347,18 @@ for (let w = 1; w <= latest; w++) {
   }
 }
 const proposals = [...proposalById.values()];
+
+// A lost bid is "outbid" when some other team won that player that same week.
+const wonPlayerWeek = new Set<string>();
+for (const b of bidById.values()) if (b.won) wonPlayerWeek.add(`${b.pid}:${b.week}`);
+const waiverBids: SnapWaiverBid[] = [...bidById.values()].map((b) => ({
+  week: b.week,
+  teamId: b.teamId,
+  playerId: b.pid,
+  bid: b.bid,
+  won: b.won,
+  outbid: !b.won && wonPlayerWeek.has(`${b.pid}:${b.week}`),
+}));
 
 // ---- reconstruct adds / drops / trades from week-to-week roster diffs ----
 // Every week's full roster is public, so diffing consecutive weeks recovers
@@ -417,9 +448,10 @@ for (const kt of KNOWN_FAAB_TRADES) {
   faabMoves.push({ week, fromTeamId: kt.toTeamId, toTeamId: kt.fromTeamId, amount: kt.faab });
 }
 
-// Resolve any draft/move player we never saw in a boxscore (unlikely).
+// Resolve any draft/move/bid player we never saw in a boxscore (unlikely).
 for (const p of draft) if (!players[p.playerId]) players[p.playerId] = { name: p.playerId, pos: "?", proTeam: null };
 for (const m of moves) if (!players[m.playerId]) players[m.playerId] = { name: m.playerId, pos: "?", proTeam: null };
+for (const b of waiverBids) if (!players[b.playerId]) players[b.playerId] = { name: b.playerId, pos: "?", proTeam: null };
 
 const snapshot: ShowSnapshot = {
   pulledAt: new Date().toISOString(),
@@ -439,12 +471,16 @@ const snapshot: ShowSnapshot = {
   draft,
   moves,
   faabMoves,
+  waiverBids,
 };
 
 const out = join(here, "..", "src", "lib", "wrapped", "espn", "the-show-2026.json");
 writeFileSync(out, JSON.stringify(snapshot));
 console.log(`\nWrote ${out}`);
 const tradeLegs = moves.filter((m) => m.kind === "trade").length;
+const bidsWon = waiverBids.filter((b) => b.won).length;
+const faabSpent = waiverBids.filter((b) => b.won).reduce((s, b) => s + b.bid, 0);
+console.log(`  waiver bids ${waiverBids.length} (won ${bidsWon}, outbid ${waiverBids.filter((b) => b.outbid).length}, $${faabSpent} spent)`);
 const withAdp = draft.filter((p) => p.adp != null).length;
 console.log(
   `  teams ${teams.length} | players ${Object.keys(players).length} | scored wk1-${completedThroughWeek} ` +

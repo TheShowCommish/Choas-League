@@ -78,6 +78,15 @@ export default async function TeamWrappedPage({
   const myBets = bets.owners.find((o) => o.teamId === t.id) ?? null;
   const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 >= 11 && n % 100 <= 13 ? 0 : Math.min(n % 10, 4)] ?? "th"}`;
 
+  // Optimal-lineup record: who you'd be if you always started your best players.
+  const myOpt = L.optimalStandings.find((o) => o.teamId === t.id) ?? null;
+
+  // Top / bottom pickups by what they averaged after you added them.
+  const waiverAdds = tr.waiverLog.filter((m) => m.kind === "add");
+  const addsByVal = [...waiverAdds].sort((a, b) => b.avgSince - a.avgSince || b.gamesSince - a.gamesSince);
+  const topAdds = addsByVal.slice(0, 10);
+  const bottomAdds = addsByVal.length > 10 ? addsByVal.slice(-10).reverse() : [];
+
   // A verdict that always lands on something real.
   const verdictFacts: string[] = [];
   verdictFacts.push(`${tr.wins}-${tr.losses}${tr.ties ? `-${tr.ties}` : ""}, #${tr.pointsRank} of ${L.teamCount} in scoring`);
@@ -201,52 +210,69 @@ export default async function TeamWrappedPage({
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0}><p className="kicker">Every pick, regraded</p></Reveal>
           <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.4rem,5vw,2.4rem)" }}>The whole board</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2" style={{ fontSize: "1rem" }}>Each pick and what it scored. Where a clearly better player was still on the board nearby, we flag the one you whiffed on.</p></Reveal>
+          <Reveal i={2}><p className="lede mt-2" style={{ fontSize: "1rem" }}>Every pick, what it scored, and the verdict — plus the better player on the board nearby when you whiffed.</p></Reveal>
           <Reveal i={3} className="mt-3">
-            <div className="pickbreak-cols">
-              {[0, 1].map((ci) => {
-                const half = Math.ceil(tr.draftTeam.picks.length / 2);
-                const col = tr.draftTeam.picks.slice(ci * half, ci * half + half);
-                return (
-                  <div className="pickbreak" key={ci}>
-                    {col.map((d) => (
-                      <div className="pb-row" key={d.overall}>
-                        <span className="pb-pick">{d.round}.{String(d.roundPick).padStart(2, "0")}</span>
-                        <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={24} />
-                        <span className="pb-name">
-                          {d.name}
-                          {d.bestAvailable && <span className="pb-miss"> · missed {d.bestAvailable.player.name.split(/\s+/).slice(-1)[0]} −{pts(d.optimalDiff)}</span>}
-                        </span>
-                        <span className="pb-pts">{pts(d.startedPoints)}</span>
-                        <span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>
-                      </div>
-                    ))}
+            <div className="board">
+              {tr.draftTeam.picks.map((d) => (
+                <div className="board-row" key={d.overall}>
+                  <span className="br-pick">{d.round}.{String(d.roundPick).padStart(2, "0")}</span>
+                  <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={30} />
+                  <div className="br-body">
+                    <div className="br-top">
+                      <span className="br-name">{d.name}</span>
+                      <span className={`pill-pos pos-${d.pos.toLowerCase()} br-pos`}>{d.pos}</span>
+                      <span className="br-pts">{pts(d.startedPoints)} pts</span>
+                      <span className={`db-grade grade-${d.grade.toLowerCase()}`}>{d.grade}</span>
+                    </div>
+                    <p className="br-note">
+                      {d.verdict}
+                      {d.bestAvailable && <span className="br-miss"> Could&apos;ve had {d.bestAvailable.player.name} ({pts(d.bestAvailable.seasonPoints)}) — {pts(d.optimalDiff)} more.</span>}
+                    </p>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </Reveal>
         </Scene>
 
-        {/* waiver wire — every transaction, graded */}
+        {/* waiver wire — FAAB ledger + best/worst pickups */}
         <Scene wash1={w1} wash2={w2}>
-          <Reveal i={0}><p className="kicker">Waiver wire · {tr.waiverLog.length} transactions</p></Reveal>
+          <Reveal i={0}><p className="kicker">Waiver wire · the FAAB book</p></Reveal>
           <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.4rem,5vw,2.4rem)" }}>The whole wire</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2" style={{ fontSize: "1rem" }}>Every add and drop you made, graded — adds on what they scored for you after, drops on whether they came back to haunt you.</p></Reveal>
-          {tr.waiverLog.length === 0 ? (
+          <Reveal i={2} className="mt-3">
+            <div className="grid grid-cols-2 gap-3">
+              <StatBox label="Claims won" value={tr.faab.txns} foot={`${tr.waiverLog.length} total moves`} />
+              <StatBox label="FAAB spent" value={`$${tr.faab.faabSpent}`} foot="on winning claims" />
+              <StatBox label="FAAB blocked" value={`$${tr.faab.faabBlocked}`} foot="bid but got outbid" />
+              <StatBox label="Bids won" value={`${Math.round(tr.faab.winPct * 100)}%`} foot={`${tr.faab.bidsWon} of ${tr.faab.bidsContested} contested`} />
+            </div>
+          </Reveal>
+          {topAdds.length === 0 ? (
             <Reveal i={3}><p className="lede mt-4">You never touched the wire. Disciplined, or asleep. We&apos;ll say disciplined.</p></Reveal>
           ) : (
-            <Reveal i={3} className="mt-3">
+            <Reveal i={3} className="mt-4">
               <div className="wirelog-cols">
-                {[0, 1].map((ci) => {
-                  const half = Math.ceil(tr.waiverLog.length / 2);
-                  const col = tr.waiverLog.slice(ci * half, ci * half + half);
-                  return (
-                    <div className="wirelog" key={ci}>
-                      {col.map((m, i) => (
-                        <div className={`wl-row wl-${m.kind}`} key={i}>
+                <div className="wirecol">
+                  <p className="kicker mb-2" style={{ color: "#2fc478" }}>Best pickups</p>
+                  <div className="wirelog">
+                    {topAdds.map((m, i) => (
+                      <div className="wl-row wl-add" key={i}>
+                        <span className="wl-wk">Wk{m.week}</span>
+                        <Headshot playerId={m.playerId} pos={m.pos} name={m.name} size={22} />
+                        <span className="wl-name">{m.name}</span>
+                        <span className="wl-avg">{pts(m.avgSince)}/gm</span>
+                        <span className={`db-grade grade-${gradeClass(m.grade)}`}>{m.grade}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {bottomAdds.length > 0 && (
+                  <div className="wirecol">
+                    <p className="kicker mb-2" style={{ color: "#f04646" }}>Worst pickups</p>
+                    <div className="wirelog">
+                      {bottomAdds.map((m, i) => (
+                        <div className="wl-row wl-add" key={i}>
                           <span className="wl-wk">Wk{m.week}</span>
-                          <span className={`wl-kind wl-k-${m.kind}`}>{m.kind === "add" ? "＋" : "－"}</span>
                           <Headshot playerId={m.playerId} pos={m.pos} name={m.name} size={22} />
                           <span className="wl-name">{m.name}</span>
                           <span className="wl-avg">{pts(m.avgSince)}/gm</span>
@@ -254,8 +280,8 @@ export default async function TeamWrappedPage({
                         </div>
                       ))}
                     </div>
-                  );
-                })}
+                  </div>
+                )}
               </div>
             </Reveal>
           )}
@@ -266,6 +292,14 @@ export default async function TeamWrappedPage({
           <Reveal i={0}><p className="kicker">Coaching tape</p></Reveal>
           <Reveal i={1}><p className="mega mt-1" style={{ color: t.color }}>{(tr.management.efficiency * 100).toFixed(0)}%</p></Reveal>
           <Reveal i={2}><p className="lede mt-1">lineup efficiency — you captured {(tr.management.efficiency * 100).toFixed(1)}% of your roster&apos;s best possible points.</p></Reveal>
+          {myOpt && (
+            <Reveal i={2} className="glass optrec mt-3 p-4">
+              <p className="kicker" style={{ color: "var(--scene-dim)" }}>If everyone always started their best</p>
+              <p className="lede mt-1" style={{ fontSize: "1.05rem" }}>
+                Replay the season with every team at its optimal lineup and you finish <b style={{ color: t.color }}>{myOpt.wins}&ndash;{myOpt.losses}</b> instead of your real {myOpt.actualWins}&ndash;{myOpt.actualLosses} — a swing of <b style={{ color: myOpt.deltaWins > 0 ? "#2fc478" : myOpt.deltaWins < 0 ? "#f04646" : "var(--scene-dim)" }}>{myOpt.deltaWins > 0 ? "+" : ""}{myOpt.deltaWins} win{Math.abs(myOpt.deltaWins) === 1 ? "" : "s"}</b>.
+              </p>
+            </Reveal>
+          )}
           <Reveal i={2} className="glass mt-3 p-4">
             <p className="kicker" style={{ color: "var(--scene-dim)" }}>If you&apos;d managed perfectly</p>
             <p className="lede mt-1" style={{ fontSize: "1rem" }}>Starting your optimal lineup every week, you&apos;d have scored <b style={{ color: t.color }}>{pts(tr.management.optimalTotal)}</b> instead of {pts(tr.management.startedTotal)} — a <b>{pts(tr.management.leftOnBench)}</b>-point ceiling left on the bench. That&apos;s the team a perfect manager fields.</p>

@@ -36,7 +36,6 @@ export default async function LeagueWrappedPage({
 
   const L = recap.league;
   const season = L.season;
-  const name = (id: number | null | undefined) => (id != null ? recap.teamsById[id]?.name ?? "—" : "—");
   const nick = (id: number | null | undefined) => (id != null ? recap.teamsById[id]?.nickname ?? "—" : "—");
   const color = (id: number | null | undefined) => (id != null ? recap.teamsById[id]?.color ?? "var(--accent)" : "var(--accent)");
 
@@ -50,7 +49,14 @@ export default async function LeagueWrappedPage({
   const raceTeams: RaceTeam[] = recap.teams.map((t) => ({ id: t.team.id, nickname: t.team.nickname, color: t.team.color, iconUrl: t.team.iconUrl }));
 
   const bets = buildBetsRecap(recap.teams.map((t) => ({ id: t.team.id, nick: t.team.nickname, color: t.team.color })));
-  const betMaxPct = Math.max(0.01, ...bets.owners.map((o) => (o.w + o.l > 0 ? o.pct : 0)));
+  // If everyone had staked $10 on every bet they actually made, this is what
+  // each owner would have put at risk across the season.
+  const stakePerBet = 10;
+  const riskedList = bets.owners
+    .filter((o) => o.graded > 0)
+    .map((o) => ({ teamId: o.teamId, nick: o.nick, color: o.color, bets: o.graded, risked: o.graded * stakePerBet }))
+    .sort((a, b) => b.risked - a.risked);
+  const riskedMax = Math.max(1, ...riskedList.map((r) => r.risked));
   const betScatter = bets.owners
     .filter((o) => o.avgDecimal != null && o.graded >= 3)
     .map((o) => ({ teamId: o.teamId, nick: o.nick, color: o.color, pct: o.pct, avgDecimal: o.avgDecimal as number }));
@@ -243,16 +249,24 @@ export default async function LeagueWrappedPage({
         <Scene wash1="rgba(255,196,0,0.26)" wash2="rgba(30,25,10,0.6)">
           <Reveal i={0}><p className="kicker">Position by position</p></Reveal>
           <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>Best at every spot</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2">The all-league starting lineup — the top scorer at every slot, by started points.</p></Reveal>
+          <Reveal i={2}><p className="lede mt-2">The all-league starting lineups — the top scorer at every slot by started points, then the second team from everyone left.</p></Reveal>
           <Reveal i={3} className="mt-4">
-            <div className="lineup">
-              {L.lineupMvps.filter((s) => s.player).map((s, i) => (
-                <div className="lu-row" key={i}>
-                  <span className={`lu-slot pill-pos pos-${s.pos.toLowerCase()}`}>{s.slot}</span>
-                  <Headshot playerId={s.player!.playerId} pos={s.pos} name={s.player!.name} size={34} />
-                  <span className="lu-name">{s.player!.name}</span>
-                  <span className="lu-team">{nick(s.player!.teamId)}</span>
-                  <span className="lu-pts">{pts(s.player!.points)}</span>
+            <div className="lineups2">
+              {[
+                { label: "1st team all-league", team: L.lineupMvps },
+                { label: "2nd team all-league", team: L.lineupMvps2 },
+              ].map((col) => (
+                <div className="lineup-col" key={col.label}>
+                  <p className="lineup-col-head">{col.label}</p>
+                  <div className="lineup">
+                    {col.team.filter((s) => s.player).map((s, i) => (
+                      <div className="lu2-row" key={i}>
+                        <span className={`lu-slot pill-pos pos-${s.pos.toLowerCase()}`}>{s.slot}</span>
+                        <span className="lu2-name">{s.player!.name}</span>
+                        <span className="lu-pts">{pts(s.player!.points)}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ))}
             </div>
@@ -417,9 +431,9 @@ export default async function LeagueWrappedPage({
         <Scene wash1="rgba(174,62,201,0.26)" wash2="rgba(20,12,30,0.6)">
           <Reveal i={0}><p className="kicker">Consistency vs chaos</p></Reveal>
           <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>All over the place</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2">Each team&apos;s weekly scores, scattered on one scale. Watch them spring out from their average — the wild ones fling everywhere, {nick(L.variability[L.variability.length - 1].teamId)} barely moves.</p></Reveal>
+          <Reveal i={2}><p className="lede mt-2">Each team&apos;s weekly scores, scattered on one scale. The steadiest sit at the top — {nick(L.variability[L.variability.length - 1].teamId)} barely moves week to week — and the wild ones fling everywhere down below.</p></Reveal>
           <Reveal i={3} className="mt-4">
-            <VarianceChart teams={L.variability.map((v) => ({ teamId: v.teamId, nickname: nick(v.teamId), color: color(v.teamId), weekly: v.weekly, mean: v.mean, std: v.std }))} />
+            <VarianceChart teams={[...L.variability].reverse().map((v) => ({ teamId: v.teamId, nickname: nick(v.teamId), color: color(v.teamId), weekly: v.weekly, mean: v.mean, std: v.std }))} />
           </Reveal>
         </Scene>
 
@@ -447,32 +461,33 @@ export default async function LeagueWrappedPage({
           <Reveal i={3} className="mt-5"><StandingsLine standings={L.standingsByWeek} teams={raceTeams} /></Reveal>
         </Scene>
 
-        {/* weekly wager — intro */}
-        <Scene wash1="rgba(47,196,120,0.26)" wash2="rgba(8,24,16,0.7)">
-          <Reveal i={0}><p className="kicker">Side action</p></Reveal>
-          <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.8rem,7vw,3.4rem)" }}>The Weekly Wager</h2></Reveal>
-          <Reveal i={2}><p className="lede mt-2">Every week, every owner posts one bet. Duck it and you&apos;re the week&apos;s Ass Clown. Through Week {bets.throughWeek}, here&apos;s who&apos;s actually good at this — and who should never touch a sportsbook again.</p></Reveal>
-        </Scene>
-
-        {/* weekly wager — leaderboard */}
+        {/* weekly wager — leaderboard (straight to the results) */}
         <Scene wash1="rgba(47,196,120,0.3)" wash2="rgba(8,24,16,0.72)">
-          <Reveal i={0}><p className="kicker">The book · ranked by win rate</p></Reveal>
+          <Reveal i={0}><p className="kicker">The weekly wager · ranked by win rate</p></Reveal>
           <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>Against the spread</h2></Reveal>
           <Reveal i={2} className="mt-4">
             <div className="betboard">
+              <div className="bb-head">
+                <span className="bb-rank">#</span>
+                <span className="bb-name">Owner</span>
+                <span className="bb-rec">Rec</span>
+                <span className="bb-pct">Win%</span>
+                <span className="bb-clowns" title="Did Not Bet">🤡</span>
+                <span className="bb-cash" title="Financial Backer">💸</span>
+              </div>
               {bets.owners.map((o, i) => (
                 <div className="bb-row" key={o.teamId} style={{ ["--tc" as string]: o.color }}>
                   <span className="bb-rank">{i + 1}</span>
-                  <span className="bb-name">{o.nick}{o.ducked > 0 ? <span className="bb-duck" title={`Did Not Bet ${o.ducked}×`}> 🤡</span> : null}{o.backed > 0 ? <span className="bb-duck" title={`Financial Backer ${o.backed}×`}> 💸</span> : null}</span>
+                  <span className="bb-name">{o.nick}</span>
                   <span className="bb-rec">{o.w}-{o.l}{o.p ? `-${o.p}` : ""}</span>
-                  <span className="bb-bar"><span style={{ width: `${(o.w + o.l > 0 ? o.pct / betMaxPct : 0) * 100}%`, background: o.color }} /></span>
                   <span className="bb-pct">{o.w + o.l > 0 ? `${Math.round(o.pct * 100)}%` : "—"}</span>
-                  <span className="bb-odds">{o.avgDecimal != null ? `${o.avgDecimal.toFixed(2)}x` : "—"}</span>
+                  <span className="bb-clowns">{"🤡".repeat(o.ducked)}</span>
+                  <span className="bb-cash">{"💸".repeat(o.backed)}</span>
                 </div>
               ))}
             </div>
           </Reveal>
-          <Reveal i={3}><p className="muted-fine mt-3">Win rate = wins ÷ (wins + losses); pushes set aside. Right column is average payout — how big a price they take on. 🤡 = Did Not Bet (deadbeat), 💸 = had to be the Financial Backer.</p></Reveal>
+          <Reveal i={3}><p className="muted-fine mt-3">Win rate = wins ÷ (wins + losses); pushes set aside. One 🤡 for every week they Did Not Bet, one 💸 for every week they had to be the Financial Backer — count the columns. Through Week {bets.throughWeek}.</p></Reveal>
         </Scene>
 
         {/* weekly wager — risk vs reward */}
@@ -482,6 +497,19 @@ export default async function LeagueWrappedPage({
             <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>Who&apos;s a sharp, who&apos;s a degenerate</h2></Reveal>
             <Reveal i={2}><p className="lede mt-2">Up the wall is win rate. Across the floor is how long a price they chase. Top-left: cashing chalk. Bottom-right: lighting money on fire with a smile.</p></Reveal>
             <Reveal i={3} className="mt-4"><BetScatter owners={betScatter} xMax={bets.maxDecimal} /></Reveal>
+            <Reveal i={4} className="mt-5">
+              <p className="kicker mb-2">If everyone staked ${stakePerBet} a bet · total put at risk</p>
+              <div className="riskedlist">
+                {riskedList.map((r) => (
+                  <div className="rk-row" key={r.teamId} style={{ ["--tc" as string]: r.color }}>
+                    <span className="rk-name">{r.nick}</span>
+                    <span className="rk-bar"><span style={{ width: `${(r.risked / riskedMax) * 100}%`, background: r.color }} /></span>
+                    <span className="rk-amt">${r.risked}</span>
+                    <span className="rk-bets">{r.bets} bets</span>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
           </Scene>
         )}
 
