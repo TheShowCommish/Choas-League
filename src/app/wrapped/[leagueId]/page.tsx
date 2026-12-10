@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { loadWrapped } from "./data";
 import { Scenes } from "./scenes";
-import { Scene, Reveal, WeekSpark, pts } from "./ui";
+import { Scene, Reveal, WeekSpark, pts, OwnerFace } from "./ui";
 import { RaceBars, StandingsLine, VarianceChart, BetScatter, Headshot, CountUp, type BarSeries, type OutlierMark, type RaceTeam } from "./charts";
 import { TradeCard } from "./trade-card";
 import { buildBetsRecap } from "@/lib/wrapped/bets/compute";
@@ -152,9 +152,12 @@ export default async function LeagueWrappedPage({
           <Reveal i={2}><p className="lede mt-2">The schedule doesn&apos;t care about your feelings. Here&apos;s what everyone had to outscore.</p></Reveal>
           <Reveal i={3} className="mt-6"><RaceBars series={againstSeries} weeks={L.weeks} accent="#f04646" /></Reveal>
           <Reveal i={4} className="glass mt-4 p-4">
-            <p className="lede" style={{ fontSize: "1rem" }}>
-              Spare a thought for <b style={{ color: color(paLeader.teamId) }}>{nick(paLeader.teamId)}</b>: <b>{pts(paLeader.pa)}</b> points thrown at them all season — the most in the league, <b>{pts(paGap)}</b> clear of anyone else and <b>{pts(paPerWeek)}</b>/week on average. The schedule had a personal vendetta.
-            </p>
+            <div className="owner-callout">
+              <OwnerFace teamId={paLeader.teamId} nick={nick(paLeader.teamId)} color={color(paLeader.teamId)} size={66} />
+              <p className="lede" style={{ fontSize: "1rem" }}>
+                Spare a thought for <b style={{ color: color(paLeader.teamId) }}>{nick(paLeader.teamId)}</b>: <b>{pts(paLeader.pa)}</b> points thrown at them all season — the most in the league, <b>{pts(paGap)}</b> clear of anyone else and <b>{pts(paPerWeek)}</b>/week on average. The schedule had a personal vendetta.
+              </p>
+            </div>
           </Reveal>
         </Scene>
 
@@ -167,6 +170,7 @@ export default async function LeagueWrappedPage({
               {L.topWeek && (
                 <div className="hl-col hl-high">
                   <p className="hl-tag">Highest week</p>
+                  <OwnerFace teamId={L.topWeek.teamId} nick={nick(L.topWeek.teamId)} color={color(L.topWeek.teamId)} size={60} className="hl-face" />
                   <p className="hl-mega" style={{ color: color(L.topWeek.teamId) }}>{pts(L.topWeek.points)}</p>
                   <p className="hl-nick" style={{ color: color(L.topWeek.teamId) }}>{nick(L.topWeek.teamId)}</p>
                   <p className="hl-match">Wk {L.topWeek.week} · {L.topWeek.result === "W" ? "beat" : "fell to"} {nick(L.topWeek.opponentId)} {pts(L.topWeek.points)}–{pts(L.topWeek.opponentPoints)}</p>
@@ -184,6 +188,7 @@ export default async function LeagueWrappedPage({
               {L.lowWeek && (
                 <div className="hl-col hl-low">
                   <p className="hl-tag">Lowest week</p>
+                  <OwnerFace teamId={L.lowWeek.teamId} nick={nick(L.lowWeek.teamId)} color={color(L.lowWeek.teamId)} size={60} className="hl-face" />
                   <p className="hl-mega" style={{ color: "#9aa3af" }}>{pts(L.lowWeek.points)}</p>
                   <p className="hl-nick" style={{ color: "#9aa3af" }}>{nick(L.lowWeek.teamId)}</p>
                   <p className="hl-match">Wk {L.lowWeek.week} · lost to {nick(L.lowWeek.opponentId)} {pts(L.lowWeek.points)}–{pts(L.lowWeek.opponentPoints)}{L.lowWeekDetail ? ` · ${pts(L.lowWeekDetail.benchLeft)} benched` : ""}</p>
@@ -213,7 +218,7 @@ export default async function LeagueWrappedPage({
                 {L.blowouts.map((g, i) => (
                   <div className="ml-row" key={i}>
                     <span className="ml-wk">Wk{g.week}</span>
-                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">beat</span> <b style={{ color: color(g.loserTeamId) }}>{nick(g.loserTeamId)}</b> {pts(g.loserScore)}</span>
+                    <span className="ml-teams"><OwnerFace teamId={g.winnerTeamId} nick={nick(g.winnerTeamId)} color={color(g.winnerTeamId)} size={18} /><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">beat</span> <OwnerFace teamId={g.loserTeamId} nick={nick(g.loserTeamId)} color={color(g.loserTeamId)} size={18} /><b style={{ color: color(g.loserTeamId) }}>{nick(g.loserTeamId)}</b> {pts(g.loserScore)}</span>
                     <span className="ml-mar" style={{ color: "#f04646" }}>+{pts(g.margin)}</span>
                   </div>
                 ))}
@@ -225,7 +230,7 @@ export default async function LeagueWrappedPage({
                 {L.nailbiters.map((g, i) => (
                   <div className="ml-row" key={i}>
                     <span className="ml-wk">Wk{g.week}</span>
-                    <span className="ml-teams"><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">edged</span> <b style={{ color: color(g.loserTeamId) }}>{nick(g.loserTeamId)}</b> {pts(g.loserScore)}</span>
+                    <span className="ml-teams"><OwnerFace teamId={g.winnerTeamId} nick={nick(g.winnerTeamId)} color={color(g.winnerTeamId)} size={18} /><b style={{ color: color(g.winnerTeamId) }}>{nick(g.winnerTeamId)}</b> {pts(g.winnerScore)} <span className="ml-vs">edged</span> <OwnerFace teamId={g.loserTeamId} nick={nick(g.loserTeamId)} color={color(g.loserTeamId)} size={18} /><b style={{ color: color(g.loserTeamId) }}>{nick(g.loserTeamId)}</b> {pts(g.loserScore)}</span>
                     <span className="ml-mar" style={{ color: "#2fc478" }}>{pts(g.margin)}</span>
                   </div>
                 ))}
@@ -242,7 +247,7 @@ export default async function LeagueWrappedPage({
               <Headshot playerId={L.mvp.playerId} pos={L.mvp.pos} name={L.mvp.name} size={84} />
               <div>
                 <h2 className="scene-title" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>{L.mvp.name}</h2>
-                <p className="lede" style={{ fontSize: "1rem" }}>{L.mvp.pos} · {L.mvp.proTeam ?? "FA"} · carried {nick(L.mvp.teamId)}</p>
+                <p className="lede" style={{ fontSize: "1rem", display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>{L.mvp.pos} · {L.mvp.proTeam ?? "FA"} · carried <OwnerFace teamId={L.mvp.teamId} nick={nick(L.mvp.teamId)} color={color(L.mvp.teamId)} size={26} /> <b style={{ color: color(L.mvp.teamId) }}>{nick(L.mvp.teamId)}</b></p>
               </div>
             </Reveal>
             <Reveal i={2}><p className="mega mt-2" style={{ color: "#ffc400", fontSize: "clamp(3rem,16vw,8rem)" }}>{pts(L.mvp.points)}</p></Reveal>
@@ -305,7 +310,7 @@ export default async function LeagueWrappedPage({
                     <Headshot playerId={L.steal.playerId} pos={L.steal.pos} name={L.steal.name} size={52} />
                     <span className="sb-name">{L.steal.name}</span>
                   </div>
-                  <p className="sb-line">Pick <b>{L.steal.overall}</b> (Rd {L.steal.round}) · <b style={{ color: "#2fc478" }}>{pts(L.steal.startedPoints)}</b> pts in {L.steal.gamesStarted} starts for {nick(L.steal.teamId)}.</p>
+                  <p className="sb-line">Pick <b>{L.steal.overall}</b> (Rd {L.steal.round}) · <b style={{ color: "#2fc478" }}>{pts(L.steal.startedPoints)}</b> pts in {L.steal.gamesStarted} starts for <OwnerFace teamId={L.steal.teamId} nick={nick(L.steal.teamId)} color={color(L.steal.teamId)} size={22} /> <b style={{ color: color(L.steal.teamId) }}>{nick(L.steal.teamId)}</b>.</p>
                   <p className="sb-sub">Drafted like an afterthought, produced like a first-rounder.</p>
                 </div>
               )}
@@ -316,7 +321,7 @@ export default async function LeagueWrappedPage({
                     <Headshot playerId={L.bust.playerId} pos={L.bust.pos} name={L.bust.name} size={52} />
                     <span className="sb-name">{L.bust.name}</span>
                   </div>
-                  <p className="sb-line">Pick <b>{L.bust.overall}</b> (Rd {L.bust.round}) · just <b style={{ color: "#f04646" }}>{pts(L.bust.startedPoints)}</b> startable pts for {nick(L.bust.teamId)}.</p>
+                  <p className="sb-line">Pick <b>{L.bust.overall}</b> (Rd {L.bust.round}) · just <b style={{ color: "#f04646" }}>{pts(L.bust.startedPoints)}</b> startable pts for <OwnerFace teamId={L.bust.teamId} nick={nick(L.bust.teamId)} color={color(L.bust.teamId)} size={22} /> <b style={{ color: color(L.bust.teamId) }}>{nick(L.bust.teamId)}</b>.</p>
                   <p className="sb-sub">{nick(L.bust.teamId)} does not want to talk about it. So naturally, here it is.</p>
                 </div>
               )}
@@ -334,7 +339,7 @@ export default async function LeagueWrappedPage({
               <div className="gc-head"><span>Owner</span><span>Draft day</span><span>Swing</span><span>Season end</span></div>
               {L.draftGrades.map((g) => (
                 <div className="gc-row" key={g.teamId} style={{ ["--tc" as string]: color(g.teamId) }}>
-                  <span className="gc-name">{nick(g.teamId)}</span>
+                  <span className="gc-name"><OwnerFace teamId={g.teamId} nick={nick(g.teamId)} color={color(g.teamId)} size={20} />{nick(g.teamId)}</span>
                   <span className={`gc-grade gc-${(g.postGrade ?? "").replace("+", "p").replace("-", "m").toLowerCase() || "na"}`}>{g.postGrade ?? "—"}</span>
                   <span className={`gc-arrow ${g.delta != null && g.delta > 0.5 ? "up" : g.delta != null && g.delta < -0.5 ? "down" : "flat"}`}>
                     {g.delta != null && g.delta > 0.5 ? "▲" : g.delta != null && g.delta < -0.5 ? "▼" : "▬"} {g.delta != null ? `${g.delta > 0 ? "+" : ""}${pts(g.delta)} pts` : ""}
@@ -355,7 +360,7 @@ export default async function LeagueWrappedPage({
               <Headshot playerId={L.bestWaiver.playerId} pos={L.bestWaiver.pos} name={L.bestWaiver.name} size={72} />
               <h2 className="scene-title" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>{L.bestWaiver.name}</h2>
             </Reveal>
-            <Reveal i={2}><p className="lede mt-3">Grabbed in Week {L.bestWaiver.week} by {nick(L.bestWaiver.teamId)} — then added <b style={{ color: "#6b8cff" }}>{pts(L.bestWaiver.valueAdded)}</b> points to their best lineup. Free money.</p></Reveal>
+            <Reveal i={2}><p className="lede mt-3" style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap", justifyContent: "center" }}>Grabbed in Week {L.bestWaiver.week} by <OwnerFace teamId={L.bestWaiver.teamId} nick={nick(L.bestWaiver.teamId)} color={color(L.bestWaiver.teamId)} size={26} /> <b style={{ color: color(L.bestWaiver.teamId) }}>{nick(L.bestWaiver.teamId)}</b> — then added <b style={{ color: "#6b8cff" }}>{pts(L.bestWaiver.valueAdded)}</b> points to their best lineup. Free money.</p></Reveal>
             {L.bestWaiver.dropped && (
               <Reveal i={3}><p className="lede mt-2" style={{ color: "var(--scene-dim)" }}>Dropped {L.bestWaiver.dropped.name} to do it. Nobody remembers the player you cut when the pickup hits.</p></Reveal>
             )}
@@ -367,7 +372,7 @@ export default async function LeagueWrappedPage({
           <Scene wash1="rgba(240,120,40,0.3)" wash2="rgba(30,15,10,0.6)">
             <Reveal i={0}><p className="kicker">The one they&apos;d take back</p></Reveal>
             <Reveal i={1}><h2 className="scene-title mt-2">{L.worstPickup.dropped.name} <span style={{ color: "var(--scene-dim)" }}>→</span> {L.worstPickup.name}</h2></Reveal>
-            <Reveal i={2}><p className="lede mt-2">{nick(L.worstPickup.teamId)} dropped <b>{L.worstPickup.dropped.name}</b> ({L.worstPickup.dropped.pos}) to pick up <b>{L.worstPickup.name}</b> ({L.worstPickup.pos}).</p></Reveal>
+            <Reveal i={2}><p className="lede mt-2" style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}><OwnerFace teamId={L.worstPickup.teamId} nick={nick(L.worstPickup.teamId)} color={color(L.worstPickup.teamId)} size={26} /> <b style={{ color: color(L.worstPickup.teamId) }}>{nick(L.worstPickup.teamId)}</b> dropped <b>{L.worstPickup.dropped.name}</b> ({L.worstPickup.dropped.pos}) to pick up <b>{L.worstPickup.name}</b> ({L.worstPickup.pos}).</p></Reveal>
             <Reveal i={3}>
               <div className="glass mt-4 p-4">
                 <p className="lede" style={{ fontSize: "1rem" }}>Keeping {L.worstPickup.dropped.name} would have added <b style={{ color: "#2fc478" }}>{pts(L.worstPickup.droppedValue)}</b> to the lineup. The pickup added <b style={{ color: "#f04646" }}>{pts(L.worstPickup.valueAdded)}</b>.</p>
@@ -387,7 +392,7 @@ export default async function LeagueWrappedPage({
               {L.coaching.map((c, i) => (
                 <div className="cb-row" key={c.line.teamId} style={{ ["--tc" as string]: color(c.line.teamId) }}>
                   <span className="cb-rank">{i + 1}</span>
-                  <span className="cb-name">{nick(c.line.teamId)}</span>
+                  <span className="cb-name"><OwnerFace teamId={c.line.teamId} nick={nick(c.line.teamId)} color={color(c.line.teamId)} size={22} />{nick(c.line.teamId)}</span>
                   <span className="cb-bar"><span style={{ width: `${c.line.efficiency * 100}%`, background: color(c.line.teamId) }} /></span>
                   <span className="cb-eff">{(c.line.efficiency * 100).toFixed(1)}%</span>
                   <span className="cb-bench">{pts(c.line.leftOnBench)} benched</span>
@@ -436,7 +441,7 @@ export default async function LeagueWrappedPage({
               {L.depth.map((d, i) => (
                 <div className="cb-row" key={d.teamId} style={{ ["--tc" as string]: color(d.teamId), gridTemplateAreas: "'rank name bar eff bench'" }}>
                   <span className="cb-rank">{i + 1}</span>
-                  <span className="cb-name">{nick(d.teamId)}</span>
+                  <span className="cb-name"><OwnerFace teamId={d.teamId} nick={nick(d.teamId)} color={color(d.teamId)} size={22} />{nick(d.teamId)}</span>
                   <span className="cb-bar"><span style={{ width: `${(d.benchPoints / depthMax) * 100}%`, background: color(d.teamId) }} /></span>
                   <span className="cb-eff">{pts(d.benchPoints)}</span>
                   <span className="cb-bench">peak Wk{d.bestWeek} ({pts(d.bestWeekPoints)})</span>
@@ -497,7 +502,7 @@ export default async function LeagueWrappedPage({
               {bets.owners.map((o, i) => (
                 <div className="bb-row" key={o.teamId} style={{ ["--tc" as string]: o.color }}>
                   <span className="bb-rank">{i + 1}</span>
-                  <span className="bb-name">{o.nick}</span>
+                  <span className="bb-name"><OwnerFace teamId={o.teamId} nick={o.nick} color={o.color} size={20} />{o.nick}</span>
                   <span className="bb-rec">{o.w}-{o.l}{o.p ? `-${o.p}` : ""}</span>
                   <span className="bb-pct">{o.w + o.l > 0 ? `${Math.round(o.pct * 100)}%` : "—"}</span>
                   <span className="bb-clowns">{"🤡".repeat(o.ducked)}</span>
@@ -524,7 +529,7 @@ export default async function LeagueWrappedPage({
                   const c = up ? "#2fc478" : "#f04646";
                   return (
                     <div className="rk-row" key={r.teamId} style={{ ["--tc" as string]: r.color }}>
-                      <span className="rk-name">{r.nick}</span>
+                      <span className="rk-name"><OwnerFace teamId={r.teamId} nick={r.nick} color={r.color} size={20} />{r.nick}</span>
                       <span className="rk-bar"><span style={{ width: `${(Math.abs(r.profit) / profitMax) * 100}%`, background: c }} /></span>
                       <span className="rk-amt" style={{ color: c }}>{up ? "+" : "−"}${Math.abs(Math.round(r.profit))}</span>
                       <span className="rk-bets">{r.bets} bets</span>
@@ -544,7 +549,10 @@ export default async function LeagueWrappedPage({
             <div className="betawards">
               {betAwards.map((x) => (
                 <div className="ba" key={x.label} style={{ ["--tc" as string]: x.a!.color }}>
-                  <span className="ba-icon" aria-hidden="true">{x.icon}</span>
+                  <span className="ba-facewrap">
+                    <OwnerFace teamId={x.a!.teamId} nick={x.a!.nick} color={x.a!.color} size={56} />
+                    <span className="ba-icon" aria-hidden="true">{x.icon}</span>
+                  </span>
                   <span className="ba-label">{x.label}</span>
                   <span className="ba-name">{x.a!.nick}</span>
                   <span className="ba-value">{x.a!.value}</span>
@@ -564,7 +572,10 @@ export default async function LeagueWrappedPage({
             {recap.teams.map((t) => (
               <Link key={t.team.id} href={`/wrapped/${leagueId}/${t.team.id}`} className="team-card" style={{ ["--tc" as string]: t.team.color }}>
                 <span className="team-card-icon" style={{ ["--tc" as string]: t.team.color }}>
-                  {t.team.iconUrl ? (
+                  {ownerFace(t.team.id) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={ownerFace(t.team.id)!} alt="" />
+                  ) : t.team.iconUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={t.team.iconUrl} alt="" />
                   ) : (

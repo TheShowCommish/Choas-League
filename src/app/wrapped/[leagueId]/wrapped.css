@@ -1079,3 +1079,44 @@
   .rk-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .rk-bar { display: none; }
 }
+
+/* =======================================================================
+   Owner faces — the one face system, reused across every scene
+   ======================================================================= */
+.ownerface {
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 2px solid var(--tc, var(--accent));
+  background: #0b0b0f;
+  flex: none;
+  vertical-align: middle;
+  display: inline-block;
+}
+.ownerface-txt {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 800; color: #0b0b0f;
+  font-size: 0.7em; line-height: 1; letter-spacing: 0.02em;
+}
+/* a single owner, spotlighted */
+.owner-callout { display: flex; align-items: center; gap: 0.85rem; text-align: left; }
+.owner-callout .ownerface { box-shadow: 0 0 0 3px rgba(0,0,0,0.35), 0 6px 18px rgba(0,0,0,0.45); }
+.hl-face { display: block; margin: 0.45rem auto 0.1rem; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+.verdict-face { display: block; margin: 0 auto; box-shadow: 0 0 40px -6px var(--tc); }
+.trade-head-face { box-shadow: 0 2px 12px rgba(0,0,0,0.45); }
+/* a face tucked into a leaderboard name cell */
+.cb-name, .bb-name, .rk-name { display: flex; align-items: center; gap: 0.4rem; }
+.gc-name {
+  display: flex; align-items: center; gap: 0.4rem;
+  white-space: normal; overflow: visible; text-overflow: clip;
+  font-weight: 600; font-size: 0.86rem; min-width: 0;
+}
+.ml-teams .ownerface { margin: 0 0.1rem; }
+/* bet-award: the owner's face carries the card, emoji becomes a badge */
+.ba-facewrap { grid-row: 1 / 3; grid-column: 1; position: relative; display: inline-flex; align-self: center; }
+.ba-facewrap .ba-icon {
+  position: absolute; right: -5px; bottom: -5px; grid-row: auto;
+  font-size: 1rem; line-height: 1; padding: 1px 2px;
+  background: #0b0b0f; border-radius: 50%;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+}

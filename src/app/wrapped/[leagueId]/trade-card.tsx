@@ -1,4 +1,4 @@
-import { PlayerLine, pts } from "./ui";
+import { PlayerLine, pts, OwnerFace } from "./ui";
 import type { Trade } from "@/lib/wrapped/espn/compute";
 import type { SnapTeam } from "@/lib/wrapped/espn/types";
 
@@ -39,6 +39,7 @@ export function TradeCard({
         {trade.sides.map((s, i) => (
           <span key={s.teamId} className="trade-head-wrap">
             {i > 0 && <span className="trade-head-x" aria-hidden="true">⇄</span>}
+            <OwnerFace teamId={s.teamId} nick={name(s.teamId)} color={color(s.teamId)} size={52} className="trade-head-face" />
             <span className="trade-head-name" style={{ color: color(s.teamId) }}>{name(s.teamId)}</span>
           </span>
         ))}

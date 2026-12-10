@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { loadWrapped } from "../data";
 import { Scenes } from "../scenes";
-import { Scene, Reveal, PlayerLine, StatBox, WeekSpark, pts } from "../ui";
+import { Scene, Reveal, PlayerLine, StatBox, WeekSpark, pts, OwnerFace } from "../ui";
 import { SeasonLine, PeakBars, Headshot, CountUp } from "../charts";
 import { TradeCard } from "../trade-card";
 import { buildBetsRecap, type BetRecord } from "@/lib/wrapped/bets/compute";
@@ -349,7 +349,7 @@ export default async function TeamWrappedPage({
         {myBets && (
           <Scene wash1={w1} wash2={w2}>
             <Reveal i={0}><p className="kicker">The weekly wager</p></Reveal>
-            <Reveal i={1}><p className="mega mt-1" style={{ color: t.color }}>{myBets.w}-{myBets.l}{myBets.p ? `-${myBets.p}` : ""}</p></Reveal>
+            <Reveal i={1}><p className="mega mt-1" style={{ color: t.color, display: "flex", alignItems: "center", gap: "0.7rem", flexWrap: "wrap" }}><OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={64} />{myBets.w}-{myBets.l}{myBets.p ? `-${myBets.p}` : ""}</p></Reveal>
             <Reveal i={2}><p className="lede mt-1">
               {myBets.w + myBets.l > 0 ? `${Math.round(myBets.pct * 100)}% against the book` : "no graded bets yet"} — <b>{ord(myBets.rankPct)}</b> of {bets.ownerCount} by record, <b>{ord(myBets.rankRisk)}</b> riskiest{myBets.avgDecimal ? ` (${myBets.avgDecimal.toFixed(2)}× avg payout)` : ""}.
             </p></Reveal>
@@ -405,6 +405,9 @@ export default async function TeamWrappedPage({
         {/* verdict — now with receipts */}
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0}><p className="kicker">The verdict</p></Reveal>
+          {ownerFace(t.id) && (
+            <Reveal i={1} className="mt-3"><OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} className="verdict-face" /></Reveal>
+          )}
           <Reveal i={1}><p className="lede mt-3" style={{ fontSize: "clamp(1.3rem,4vw,2rem)", color: "var(--scene-ink)", lineHeight: 1.3 }}>{tr.roast}</p></Reveal>
           <Reveal i={2} className="mt-5">
             <ul className="receipts">

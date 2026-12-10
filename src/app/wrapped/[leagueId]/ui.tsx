@@ -1,5 +1,36 @@
 import type { PlayerRef } from "@/lib/wrapped/espn/compute";
 import { Headshot } from "./charts";
+import { ownerFace } from "@/lib/wrapped/avatars";
+
+/**
+ * An owner's circular cut-out face (or their initials, if we have no photo).
+ * The one way faces get drawn across the recap so they read as one system.
+ */
+export function OwnerFace({
+  teamId,
+  nick,
+  color,
+  size = 44,
+  className = "",
+}: {
+  teamId: number;
+  nick: string;
+  color: string;
+  size?: number;
+  className?: string;
+}) {
+  const src = ownerFace(teamId);
+  const style = { width: size, height: size, ["--tc" as string]: color } as React.CSSProperties;
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className={`ownerface ${className}`} src={src} alt={nick} style={style} />;
+  }
+  return (
+    <span className={`ownerface ownerface-txt ${className}`} style={{ ...style, background: color }}>
+      {nick.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
 
 /**
  * Presentational pieces of the recap, shared by the league and team

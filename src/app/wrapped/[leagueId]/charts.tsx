@@ -288,21 +288,42 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
         {teams.map((t) => (
           <path key={t.id} d={path(t.id)} fill="none" stroke={t.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}
-        {teams.map((t) => {
-          const v = lineOf(t.id);
-          const cx = x(cur), cy = y(v[cur]);
-          const face = ownerFace(t.id);
-          if (!face) return <circle key={t.id} cx={cx} cy={cy} r="4" fill={t.color} className="standline-head" />;
+        {(() => {
           const R = 12;
-          return (
-            <g key={t.id} className="standline-head">
-              <clipPath id={`sl-clip-${t.id}`}><circle cx={cx} cy={cy} r={R} /></clipPath>
-              <circle cx={cx} cy={cy} r={R + 1.5} fill="#0b0b0f" />
-              <image href={face} x={cx - R} y={cy - R} width={2 * R} height={2 * R} clipPath={`url(#sl-clip-${t.id})`} preserveAspectRatio="xMidYMid slice" />
-              <circle cx={cx} cy={cy} r={R} fill="none" stroke={t.color} strokeWidth="2.5" />
-            </g>
-          );
-        })}
+          // group heads by their current value so tied teams fan out sideways
+          // instead of stacking on top of each other
+          const byVal = new Map<number, number[]>();
+          for (const t of teams) {
+            const val = lineOf(t.id)[cur];
+            (byVal.get(val) ?? byVal.set(val, []).get(val)!).push(t.id);
+          }
+          const idxOf = new Map<number, { i: number; k: number }>();
+          for (const ids of byVal.values()) {
+            ids.sort((a, b) => a - b);
+            ids.forEach((id, i) => idxOf.set(id, { i, k: ids.length }));
+          }
+          return teams.map((t) => {
+            const v = lineOf(t.id);
+            const cy = y(v[cur]);
+            const { i, k } = idxOf.get(t.id)!;
+            // a tied cluster tiles away from the line end into open space: left
+            // when the heads sit on the right of the plot, right when on the left
+            const end = x(cur);
+            const dir = end > (padL + (W - padR)) / 2 ? -1 : 1;
+            const cx = Math.min(W - padR - R, Math.max(padL + R, end + dir * i * (2 * R + 3)));
+            const face = ownerFace(t.id);
+            if (!face) return <circle key={t.id} cx={cx} cy={cy} r="4" fill={t.color} className="standline-head" />;
+            return (
+              <g key={t.id} className="standline-head">
+                {k > 1 && <line x1={x(cur)} y1={cy} x2={cx} y2={cy} stroke={t.color} strokeWidth="1.5" strokeOpacity="0.5" />}
+                <clipPath id={`sl-clip-${t.id}`}><circle cx={cx} cy={cy} r={R} /></clipPath>
+                <circle cx={cx} cy={cy} r={R + 1.5} fill="#0b0b0f" />
+                <image href={face} x={cx - R} y={cy - R} width={2 * R} height={2 * R} clipPath={`url(#sl-clip-${t.id})`} preserveAspectRatio="xMidYMid slice" />
+                <circle cx={cx} cy={cy} r={R} fill="none" stroke={t.color} strokeWidth="2.5" />
+              </g>
+            );
+          });
+        })()}
         <text x={W - padR} y={padT + 2} textAnchor="end" fill="rgba(255,255,255,0.5)" fontSize="12" fontFamily="var(--font-display)" fontWeight="700">
           Week {weeks[cur]}
         </text>
