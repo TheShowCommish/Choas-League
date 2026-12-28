@@ -92,6 +92,13 @@ export default async function TeamWrappedPage({
   const verdictFacts: string[] = [];
   verdictFacts.push(`${tr.wins}-${tr.losses}${tr.ties ? `-${tr.ties}` : ""}, #${tr.pointsRank} of ${L.teamCount} in scoring`);
   verdictFacts.push(`${(tr.management.efficiency * 100).toFixed(0)}% lineup efficiency, ${pts(tr.management.leftOnBench)} left on the bench`);
+  if (tr.scheduleLuck) {
+    const s = tr.scheduleLuck;
+    const ap = Math.round(s.allPlayPct * 100);
+    if (s.luckWins >= 1) verdictFacts.push(`schedule did them favours — ${s.actualWins}-${s.actualLosses} off a ${ap}% all-play rate, ${s.stolenWins} win${s.stolenWins === 1 ? "" : "s"} stolen in weeks they scored low`);
+    else if (s.luckWins <= -1) verdictFacts.push(`robbed by the schedule — a ${ap}% all-play rate but only ${s.actualWins}-${s.actualLosses}, ${s.robbedLosses} loss${s.robbedLosses === 1 ? "" : "es"} while outscoring most of the league`);
+    else verdictFacts.push(`${ap}% all-play rate — the record is roughly what they earned`);
+  }
   if (tr.mvp) verdictFacts.push(`leaned on ${tr.mvp.name} for ${pts(tr.mvp.points)}`);
   if (tr.blunder && tr.blunder.gap > 10) verdictFacts.push(`still hasn't lived down Week ${tr.blunder.week}`);
 
@@ -399,6 +406,38 @@ export default async function TeamWrappedPage({
             <Reveal i={0}><p className="kicker">The trade desk</p></Reveal>
             <Reveal i={1}><h2 className="scene-title mt-2">Zero trades</h2></Reveal>
             <Reveal i={2}><p className="lede mt-2">Never picked up the phone all year. Either disciplined or antisocial. Probably both.</p></Reveal>
+          </Scene>
+        )}
+
+        {/* the moves that actually swung this team's games */}
+        {tr.decisiveMoves.length > 0 && (
+          <Scene wash1={w1} wash2={w2}>
+            <Reveal i={0}><p className="kicker">The moves that mattered</p></Reveal>
+            <Reveal i={1}><h2 className="scene-title mt-2" style={{ fontSize: "clamp(1.4rem,5vw,2.4rem)" }}>Calls that swung your games</h2></Reveal>
+            <Reveal i={2}><p className="lede mt-2">Every one of these was bigger than the final margin — start it and you win, leave it on the bench and you lose.</p></Reveal>
+            <Reveal i={3} className="mt-4">
+              <div className="moves">
+                {tr.decisiveMoves.map((d, i) => {
+                  const meta = d.kind === "bench" ? { label: "BENCH", c: "#f04646" }
+                    : d.kind === "pickup" ? { label: "PICKUP", c: "#6b8cff" }
+                    : d.kind === "trade" ? { label: "TRADE", c: "#c678dd" }
+                    : { label: "START", c: "#ffc400" };
+                  return (
+                    <div className="move-row glass" key={i}>
+                      <Headshot playerId={d.player.playerId} pos={d.player.pos} name={d.player.name} size={40} />
+                      <div className="move-body">
+                        <p className="move-name">{d.player.name} <span className="move-badge" style={{ color: meta.c, borderColor: meta.c }}>{meta.label}</span></p>
+                        <p className="move-sub">Wk {d.week} · {d.result === "W" ? `won by ${pts(d.margin)}` : `lost by ${pts(d.margin)}`} vs {nick(d.opponentId)}{d.over ? ` · sat behind ${d.over.name} (${pts(d.overPoints ?? 0)})` : ""}</p>
+                      </div>
+                      <div className="move-pts">
+                        <p className="move-big" style={{ color: meta.c }}>{d.kind === "bench" ? "+" : ""}{pts(d.points)}</p>
+                        <p className="move-fine">{d.kind === "bench" ? "swing" : "pts"}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Reveal>
           </Scene>
         )}
 

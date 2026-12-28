@@ -431,6 +431,52 @@ export default async function LeagueWrappedPage({
           </Scene>
         )}
 
+        {/* decisive moves — the calls that actually swung a game */}
+        {L.decisiveMoves.length > 0 && (() => {
+          const groups = [
+            { kind: "start" as const, label: "Clutch starts", color: "#ffc400" },
+            { kind: "pickup" as const, label: "Pickups that won a game", color: "#6b8cff" },
+            { kind: "trade" as const, label: "Trades that won a game", color: "#c678dd" },
+            { kind: "bench" as const, label: "Bench calls that cost a game", color: "#f04646" },
+          ];
+          return (
+            <Scene wash1="rgba(47,196,120,0.24)" wash2="rgba(16,16,28,0.68)">
+              <Reveal i={0}><p className="kicker">The moves that mattered</p></Reveal>
+              <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>Decided on the margin</h2></Reveal>
+              <Reveal i={2}><p className="lede mt-2">The calls that actually swung a result — a start whose points alone covered the win, or a benched player who would have flipped a loss. Every one of these was bigger than the final margin.</p></Reveal>
+              <Reveal i={3} className="mt-4">
+                <div className="moves">
+                  {groups.map((g) => {
+                    const rows = L.decisiveMoves.filter((d) => d.kind === g.kind);
+                    if (!rows.length) return null;
+                    return (
+                      <div className="move-group" key={g.kind}>
+                        <p className="move-head" style={{ color: g.color }}>{g.label}</p>
+                        {rows.map((d, i) => (
+                          <div className="move-row glass" key={i}>
+                            <Headshot playerId={d.player.playerId} pos={d.player.pos} name={d.player.name} size={40} />
+                            <div className="move-body">
+                              <p className="move-name">{d.player.name}</p>
+                              <p className="move-sub">
+                                <OwnerFace teamId={d.teamId} nick={nick(d.teamId)} color={color(d.teamId)} size={16} /> {nick(d.teamId)} · Wk {d.week} · {d.result === "W" ? `won by ${pts(d.margin)}` : `lost by ${pts(d.margin)}`}
+                                {d.over ? ` · sat behind ${d.over.name} (${pts(d.overPoints ?? 0)})` : ` vs ${nick(d.opponentId)}`}
+                              </p>
+                            </div>
+                            <div className="move-pts">
+                              <p className="move-big" style={{ color: g.color }}>{d.kind === "bench" ? "+" : ""}{pts(d.points)}</p>
+                              <p className="move-fine">{d.kind === "bench" ? "swing" : "pts"}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </Reveal>
+            </Scene>
+          );
+        })()}
+
         {/* team depth — bench scoring behind the optimal lineup */}
         <Scene wash1="rgba(12,166,120,0.26)" wash2="rgba(10,30,25,0.6)">
           <Reveal i={0}><p className="kicker">Roster depth</p></Reveal>
@@ -484,6 +530,42 @@ export default async function LeagueWrappedPage({
           <Reveal i={2}><p className="lede mt-2">Every team&apos;s climb (or slide) through the year — wins minus losses, week by week, each owner in their colour.</p></Reveal>
           <Reveal i={3} className="mt-5"><StandingsLine standings={L.standingsByWeek} teams={raceTeams} /></Reveal>
         </Scene>
+
+        {/* schedule luck — real record vs an all-play (vs-everyone) record */}
+        {L.scheduleLuck.length > 0 && (() => {
+          const luckiest = L.scheduleLuck[0];
+          const unluckiest = L.scheduleLuck[L.scheduleLuck.length - 1];
+          const luckMax = Math.max(0.5, ...L.scheduleLuck.map((s) => Math.abs(s.luckWins)));
+          return (
+            <Scene wash1="rgba(255,196,0,0.26)" wash2="rgba(20,14,34,0.66)">
+              <Reveal i={0}><p className="kicker">Schedule luck · all-play vs reality</p></Reveal>
+              <Reveal i={1}><h2 className="scene-title mt-1" style={{ fontSize: "clamp(1.5rem,5.5vw,2.6rem)" }}>The luck of the draw</h2></Reveal>
+              <Reveal i={2}><p className="lede mt-2">What if everyone played <i>everyone</i> every week? That all-play record strips out who you happened to be scheduled against. Above the line, the schedule did you favours; below it, you got robbed.</p></Reveal>
+              <Reveal i={3} className="mt-4">
+                <div className="luckboard">
+                  {L.scheduleLuck.map((s) => {
+                    const up = s.luckWins >= 0;
+                    const c = up ? "#2fc478" : "#f04646";
+                    return (
+                      <div className="luck-row" key={s.teamId} style={{ ["--tc" as string]: color(s.teamId) }}>
+                        <span className="luck-name"><OwnerFace teamId={s.teamId} nick={nick(s.teamId)} color={color(s.teamId)} size={22} />{nick(s.teamId)}</span>
+                        <span className="luck-rec">{s.actualWins}-{s.actualLosses}{s.actualTies ? `-${s.actualTies}` : ""}</span>
+                        <span className="luck-ap">{Math.round(s.allPlayPct * 100)}%<span className="luck-ap-tag"> all-play</span></span>
+                        <span className="luck-track"><span className="luck-fill" style={{ width: `${(Math.abs(s.luckWins) / luckMax) * 50}%`, [up ? "left" : "right"]: "50%", background: c }} /></span>
+                        <span className="luck-val" style={{ color: c }}>{up ? "+" : "−"}{Math.abs(s.luckWins)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Reveal>
+              <Reveal i={4} className="glass mt-4 p-4">
+                <p className="lede" style={{ fontSize: "1rem" }}>
+                  <b style={{ color: color(luckiest.teamId) }}>{nick(luckiest.teamId)}</b> drew the softest slate in the league: a real <b>{luckiest.actualWins}-{luckiest.actualLosses}</b> off just a <b>{Math.round(luckiest.allPlayPct * 100)}%</b> all-play rate — <b>{luckiest.stolenWins}</b> win{luckiest.stolenWins === 1 ? "" : "s"} came in weeks they scored in the bottom half and won anyway. Meanwhile <b style={{ color: color(unluckiest.teamId) }}>{nick(unluckiest.teamId)}</b> went <b>{unluckiest.actualWins}-{unluckiest.actualLosses}</b> despite a <b>{Math.round(unluckiest.allPlayPct * 100)}%</b> all-play rate and <b>{unluckiest.robbedLosses}</b> loss{unluckiest.robbedLosses === 1 ? "" : "es"} while outscoring most of the league.
+                </p>
+              </Reveal>
+            </Scene>
+          );
+        })()}
 
         {/* weekly wager — leaderboard (straight to the results) */}
         <Scene wash1="rgba(47,196,120,0.3)" wash2="rgba(8,24,16,0.72)">

@@ -289,6 +289,58 @@ export interface DepthLine {
   bestWeekPoints: number;
 }
 
+/**
+ * How kind the schedule was to a team. We compare its real record to an
+ * "all-play" record -- what it would be if it played EVERY other team every
+ * week -- so a team that scored well but kept drawing the week's top teams
+ * (unlucky) is separated from one that scored little but kept drawing the
+ * week's bottom teams (lucky).
+ */
+export interface ScheduleLuck {
+  teamId: number;
+  actualWins: number;
+  actualLosses: number;
+  actualTies: number;
+  /** Record vs the whole league every week (games played = weeks x others). */
+  allPlayWins: number;
+  allPlayLosses: number;
+  allPlayTies: number;
+  /** Win rate across those all-play games, 0-1. */
+  allPlayPct: number;
+  /** Wins the schedule-neutral all-play rate would have earned over the season. */
+  expectedWins: number;
+  /** actualWins - expectedWins. Positive = the schedule did them favors. */
+  luckWins: number;
+  /** Weeks they won despite scoring in the league's bottom half that week. */
+  stolenWins: number;
+  /** Weeks they lost despite scoring in the league's top half that week. */
+  robbedLosses: number;
+}
+
+/**
+ * A single roster decision that visibly decided a game -- a pickup or traded-in
+ * player whose points alone covered a win's margin, or a benched player who,
+ * started in place of an eligible starter, would have flipped a loss.
+ */
+export interface DecisiveMove {
+  teamId: number;
+  week: number;
+  kind: "pickup" | "trade" | "start" | "bench";
+  player: PlayerRef;
+  /** Points that mattered: the player's score (pickup/trade/start) or the
+   * swing a bench swap would have added (bench). */
+  points: number;
+  /** The game's winning margin that week. */
+  margin: number;
+  result: "W" | "L";
+  opponentId: number | null;
+  /** For a bench move: the starter who should have been benched. */
+  over?: PlayerRef;
+  overPoints?: number;
+  /** How decisive: points over the margin (wins) or swing over margin (bench). */
+  impact: number;
+}
+
 /** A team's week-to-week scoring spread -- consistency vs chaos. */
 export interface VarLine {
   teamId: number;
@@ -393,6 +445,10 @@ export interface TeamRecap {
   faab: WaiverFaab;
   /** The team's whole draft, recapped and regraded. */
   draftTeam: DraftTeamRecap;
+  /** How lucky/unlucky this team's schedule was (all-play vs real record). */
+  scheduleLuck: ScheduleLuck | null;
+  /** The roster calls that actually swung this team's games, best first. */
+  decisiveMoves: DecisiveMove[];
   headline: string;
   roast: string;
 }
@@ -434,6 +490,10 @@ export interface LeagueRecap {
   biggestBlunder: Blunder | null;
   /** Coaching leaderboard: every team, efficiency + worst start. */
   coaching: CoachLine[];
+  /** Schedule luck, luckiest team first. */
+  scheduleLuck: ScheduleLuck[];
+  /** The biggest game-deciding roster calls across the whole league. */
+  decisiveMoves: DecisiveMove[];
   /** Started players who smashed low projections, best first. */
   heroStarts: HeroStart[];
   /** Full draft report, graded on market + hindsight. */
@@ -1552,6 +1612,164 @@ function draftTeamRecap(team: SnapTeam, report: DraftReportRow[], endScore: numb
 // Assemble.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Schedule luck -- real record vs an all-play (vs-the-whole-league) record.
+// ---------------------------------------------------------------------------
+
+function scheduleLuck(ix: Index): ScheduleLuck[] {
+  type Acc = { apW: number; apL: number; apT: number; exp: number; stolen: number; robbed: number; actW: number; actL: number; actT: number };
+  const acc = new Map<number, Acc>();
+  for (const t of ix.snap.teams) acc.set(t.id, { apW: 0, apL: 0, apT: 0, exp: 0, stolen: 0, robbed: 0, actW: 0, actL: 0, actT: 0 });
+
+  for (const w of ix.weeks) {
+    const rows: { teamId: number; pts: number; result: "W" | "L" | "T" | "-" }[] = [];
+    for (const t of ix.snap.teams) {
+      const o = ix.oppByWeek.get(`${t.id}:${w}`);
+      if (!o || o.oppId == null) continue;
+      rows.push({ teamId: t.id, pts: o.myPts, result: o.result });
+    }
+    const n = rows.length;
+    if (n < 2) continue;
+    for (const me of rows) {
+      let beaten = 0, tied = 0;
+      for (const other of rows) {
+        if (other.teamId === me.teamId) continue;
+        if (me.pts > other.pts) beaten++;
+        else if (me.pts === other.pts) tied++;
+      }
+      const a = acc.get(me.teamId)!;
+      a.apW += beaten; a.apT += tied; a.apL += n - 1 - beaten - tied;
+      a.exp += (beaten + 0.5 * tied) / (n - 1);
+      if (me.result === "W") a.actW++;
+      else if (me.result === "L") a.actL++;
+      else if (me.result === "T") a.actT++;
+      const half = (n - 1) / 2;
+      if (me.result === "W" && beaten < half) a.stolen++;
+      if (me.result === "L" && beaten > half) a.robbed++;
+    }
+  }
+
+  return ix.snap.teams
+    .map((t): ScheduleLuck => {
+      const a = acc.get(t.id)!;
+      const apGames = a.apW + a.apL + a.apT;
+      return {
+        teamId: t.id,
+        actualWins: a.actW, actualLosses: a.actL, actualTies: a.actT,
+        allPlayWins: a.apW, allPlayLosses: a.apL, allPlayTies: a.apT,
+        allPlayPct: apGames ? r2((a.apW + 0.5 * a.apT) / apGames) : 0,
+        expectedWins: r1(a.exp),
+        luckWins: r1(a.actW - a.exp),
+        stolenWins: a.stolen,
+        robbedLosses: a.robbed,
+      };
+    })
+    .sort((x, y) => y.luckWins - x.luckWins);
+}
+
+// ---------------------------------------------------------------------------
+// Decisive moves -- the roster calls that actually swung a game.
+// ---------------------------------------------------------------------------
+
+function decisiveMoves(ix: Index): DecisiveMove[] {
+  const BENCH = 20, IR = 21;
+  const eligBySlot = new Map<number, Pos[]>();
+  for (const s of ix.snap.starterSlots) eligBySlot.set(s.slotId, s.eligible);
+
+  // How each player arrived on a team, so a decisive start can be tagged a
+  // pickup / trade. Keep the latest arrival at or before the week in question.
+  const arrivals = new Map<string, { week: number; kind: "add" | "trade" }[]>();
+  for (const m of ix.snap.moves) {
+    if (m.kind !== "add" && m.kind !== "trade") continue;
+    const k = `${m.playerId}:${m.teamId}`;
+    const a = arrivals.get(k);
+    if (a) a.push({ week: m.week, kind: m.kind }); else arrivals.set(k, [{ week: m.week, kind: m.kind }]);
+  }
+  const arrivalKind = (playerId: string, teamId: number, week: number): "add" | "trade" | "draft" => {
+    const a = (arrivals.get(`${playerId}:${teamId}`) ?? []).filter((x) => x.week <= week).sort((x, y) => y.week - x.week);
+    return a.length ? a[0].kind : "draft";
+  };
+
+  const out: DecisiveMove[] = [];
+  for (const t of ix.snap.teams) {
+    for (const w of ix.weeks) {
+      const o = ix.oppByWeek.get(`${t.id}:${w}`);
+      if (!o || o.oppId == null || o.result === "T" || o.result === "-") continue;
+      const margin = r2(Math.abs(o.myPts - o.oppPts));
+      if (margin <= 0) continue;
+      const entries = ix.entries(t.id, w);
+      const started = entries.filter((e) => e.started && e.slotId !== BENCH && e.slotId !== IR);
+
+      if (o.result === "W") {
+        // a starter whose points alone covered the margin -- without him it is a loss
+        for (const e of started) {
+          if (e.points < margin) continue;
+          const k = arrivalKind(e.playerId, t.id, w);
+          out.push({
+            teamId: t.id, week: w,
+            kind: k === "add" ? "pickup" : k === "trade" ? "trade" : "start",
+            player: ix.player(e.playerId), points: r1(e.points), margin: r1(margin),
+            result: "W", opponentId: o.oppId, impact: r1(e.points),
+          });
+        }
+      } else {
+        // the single best bench-over-starter swap that would have flipped the loss
+        const bench = entries.filter((e) => !e.started && e.slotId !== IR);
+        let best: DecisiveMove | null = null;
+        for (const b of bench) {
+          const bpos = ix.posOf(b.playerId);
+          for (const s of started) {
+            const elig = eligBySlot.get(s.slotId);
+            if (!elig || !elig.includes(bpos)) continue;
+            const gain = b.points - s.points;
+            if (gain <= margin) continue; // must actually flip the result
+            if (!best || gain > best.points) {
+              best = {
+                teamId: t.id, week: w, kind: "bench",
+                player: ix.player(b.playerId), points: r1(gain), margin: r1(margin),
+                result: "L", opponentId: o.oppId,
+                over: ix.player(s.playerId), overPoints: r1(s.points), impact: r1(gain),
+              };
+            }
+          }
+        }
+        if (best) out.push(best);
+      }
+    }
+  }
+  return out.sort((a, b) => b.impact - a.impact);
+}
+
+const MOVE_KINDS: DecisiveMove["kind"][] = ["start", "pickup", "trade", "bench"];
+
+/**
+ * League highlight reel grouped so every category the managers asked about --
+ * starts, pickups, trades, benches -- is represented, biggest first within each,
+ * instead of one impact-sorted list the drafted studs would monopolise.
+ */
+function curateDecisive(moves: DecisiveMove[]): DecisiveMove[] {
+  const caps: Record<DecisiveMove["kind"], number> = { start: 4, pickup: 3, trade: 3, bench: 3 };
+  const out: DecisiveMove[] = [];
+  for (const kind of MOVE_KINDS) out.push(...moves.filter((m) => m.kind === kind).slice(0, caps[kind]));
+  return out;
+}
+
+/** One team's four most telling calls, with any pickup/trade/bench kept. */
+function teamDecisive(moves: DecisiveMove[], teamId: number): DecisiveMove[] {
+  const mine = moves.filter((m) => m.teamId === teamId);
+  const picked: DecisiveMove[] = [];
+  const used = new Set<DecisiveMove>();
+  for (const kind of ["pickup", "trade", "bench"] as const) {
+    const m = mine.find((x) => x.kind === kind);
+    if (m) { picked.push(m); used.add(m); }
+  }
+  for (const m of mine) {
+    if (picked.length >= 4) break;
+    if (!used.has(m)) { picked.push(m); used.add(m); }
+  }
+  return picked.sort((a, b) => b.impact - a.impact).slice(0, 4);
+}
+
 export function buildRecap(snap: ShowSnapshot): ShowRecap {
   const ix = new Index(snap);
   const { recs, weekly } = standings(ix);
@@ -1575,6 +1793,9 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
 
   const managers = new Map<number, { line: ManagerLine; worstBlunder: Blunder | null }>();
   for (const t of snap.teams) managers.set(t.id, managerLine(ix, t.id));
+
+  const schedLuck = scheduleLuck(ix);
+  const allDecisive = decisiveMoves(ix);
 
   const teams: TeamRecap[] = snap.teams.map((team): TeamRecap => {
     const rec = recs.get(team.id)!;
@@ -1619,6 +1840,8 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
       waiverLog: waiverLog(ix, team.id),
       faab: waiverFaab(ix, team.id),
       draftTeam: draftTeamRecap(team, report, endScore.get(team.id) ?? 73),
+      scheduleLuck: schedLuck.find((s) => s.teamId === team.id) ?? null,
+      decisiveMoves: teamDecisive(allDecisive, team.id),
       headline: "",
       roast: "",
     };
@@ -1739,6 +1962,8 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     headlineTrade,
     bestManager, worstManager, biggestBlunder,
     coaching,
+    scheduleLuck: schedLuck,
+    decisiveMoves: curateDecisive(allDecisive),
     heroStarts: heroes,
     draftReport: report,
     draftGrades,
