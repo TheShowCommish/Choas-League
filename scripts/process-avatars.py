@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 import numpy as np
 import cv2
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from rembg import remove, new_session
 
 _FRONTAL = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
@@ -22,6 +22,8 @@ OUT = Path(__file__).resolve().parent.parent / "public" / "wrapped" / "avatars"
 OUT.mkdir(parents=True, exist_ok=True)
 
 session = new_session("u2net")
+# Slower, but keeps dark detail (sunglasses, tuxedos) that u2net eats.
+FINE = {"jack.jpeg", "mike.jpg"}
 
 # filename -> teamId (owner name confirmed from the ESPN snapshot)
 SINGLES = {
@@ -34,6 +36,7 @@ SINGLES = {
     "casc.jpeg": 11,      # Matt Cascioli    -> Caswoli
     "kyle.jpeg": 12,      # Kyle Self        -> Karl
     "barone.jpeg": 13,    # Baroner          -> Jetpack Joyride
+    "mike.jpg": 10,       # Mike Eveland     -> Dirty Mig
 }
 
 # fractional pre-crop (l,t,r,b as 0..1) to drop neighbors / foreground junk
@@ -42,6 +45,24 @@ PRECROP = {
     "Woodruff.jpeg": (0.0, 0.0, 0.80, 1.0),   # drop neighbor on the right
     "trav.png": (0.06, 0.14, 1.0, 0.66),      # drop light fixture, EXIT sign, foreground plate
 }
+
+# Hand-drawn outlines (source px) for what no model separates.
+ERASE = {
+    # the guitarist's arm and headstock behind his face
+    "jack.jpeg": [(0, 180), (166, 198), (166.5, 222), (163, 232), (150, 240), (131, 250),
+                  (131.5, 268), (135, 285), (139.5, 293), (147, 299), (148, 310), (147, 325),
+                  (148, 342), (140, 348), (0, 348)],
+}
+KEEP = {
+    # head and neck only: he is leaning on a couch
+    "mike.jpg": [(20, 113), (18, 91), (26, 78), (38, 69), (42, 56), (56, 42), (71, 29), (92, 22),
+                 (123, 19), (142, 25), (165, 28), (183, 41), (201, 59), (214, 76), (221, 94), (226, 108),
+                 (230.5, 124), (234, 140), (232, 147), (224, 151), (220, 154), (224.5, 180), (229, 207), (232, 220),
+                 (238, 231), (243, 249), (229, 261), (208, 274), (188, 282), (160, 287), (143, 276), (130, 261),
+                 (121, 247), (111, 235), (93, 220), (80, 204), (74.5, 183), (61, 162), (52, 146), (43, 130),
+                 (34, 119)],
+}
+WHOLE_HEAD = {10}  # already just a head: the face crop is the whole cut-out
 
 # combined snapshot: Don top-left, Coos top-middle (crop boxes in original px)
 COMBINED = ("don top left coos top middle.png", [
@@ -94,7 +115,7 @@ def finish(img: Image.Image, team_id: int):
     square(subj, SIZE, 0.06).save(OUT / f"{team_id}.png")
 
     # face crop: expand the detected face box to include hair + chin
-    face = detect_face(subj)
+    face = None if team_id in WHOLE_HEAD else detect_face(subj)
     if face:
         fx, fy, fw, fh = face
         cx, cy = fx + fw / 2, fy + fh / 2
@@ -105,6 +126,8 @@ def finish(img: Image.Image, team_id: int):
         r, b = min(w, r), min(h, b)
         fimg = subj.crop((l, t, r, b))
         tag = "face"
+    elif team_id in WHOLE_HEAD:
+        fimg, tag = subj, "whole"
     else:  # no face found: take the top square of the subject
         s = min(w, h)
         fimg = subj.crop(((w - s) // 2, 0, (w - s) // 2 + s, s))
@@ -113,8 +136,23 @@ def finish(img: Image.Image, team_id: int):
     print(f"  wrote {team_id}.png + {team_id}-face.png  ({w}x{h} subj, {tag})")
 
 
-def cut(img: Image.Image) -> Image.Image:
-    return remove(img, session=session)
+def outline(size, points) -> Image.Image:
+    """A soft-edged mask of a hand-drawn polygon."""
+    big = Image.new("L", (size[0] * 4, size[1] * 4), 0)
+    ImageDraw.Draw(big).polygon([(x * 4, y * 4) for x, y in points], fill=255)
+    return big.filter(ImageFilter.GaussianBlur(4)).resize(size, Image.LANCZOS)
+
+
+def cut(img: Image.Image, fname: str = "") -> Image.Image:
+    fine = new_session("birefnet-portrait") if fname in FINE else session
+    out = remove(img, session=fine)
+    alpha = out.split()[3]
+    if fname in ERASE:
+        alpha = ImageChops.multiply(alpha, ImageChops.invert(outline(out.size, ERASE[fname])))
+    if fname in KEEP:
+        alpha = ImageChops.multiply(alpha, outline(out.size, KEEP[fname]))
+    out.putalpha(alpha)
+    return out
 
 
 print(f"source: {DL}")
@@ -129,7 +167,7 @@ for fname, tid in SINGLES.items():
         l, t, r, b = PRECROP[fname]
         W, H = im.size
         im = im.crop((int(l * W), int(t * H), int(r * W), int(b * H)))
-    finish(cut(im), tid)
+    finish(cut(im, fname), tid)
 
 cf, crops = COMBINED
 src = DL / cf
