@@ -11,8 +11,13 @@ import theShow2026 from "./the-show-2026.json";
  * exists for a league we actually pulled from ESPN.
  */
 const SNAPSHOTS: Record<string, ShowSnapshot> = {
-  "10f6b4dd-cc0a-4833-bcb0-2427dc48c06a": theShow2026 as ShowSnapshot,
+  "10f6b4dd-cc0a-4833-bcb0-2427dc48c06a": tidy(theShow2026 as ShowSnapshot),
 };
+
+/** ESPN keeps stray spaces on the end of team names. */
+function tidy(snap: ShowSnapshot): ShowSnapshot {
+  return { ...snap, teams: snap.teams.map((t) => ({ ...t, name: t.name.trim() })) };
+}
 
 export function hasSnapshot(appLeagueId: string): boolean {
   return appLeagueId in SNAPSHOTS;

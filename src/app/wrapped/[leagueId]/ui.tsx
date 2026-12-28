@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { MarginGame, PlayerRef, WeekPerf } from "@/lib/wrapped/espn/compute";
-import type { TradeImpact } from "@/lib/wrapped/espn/impact";
+import type { DraftPick, Performance, PlayerSeason, TradeImpact, WhatIf } from "@/lib/wrapped/espn/impact";
 import { Headshot, OwnerFace } from "./charts";
 
 /**
@@ -13,7 +13,10 @@ import { Headshot, OwnerFace } from "./charts";
 
 export interface Owner {
   id: number;
+  /** For what the person did. */
   nick: string;
+  /** For what the team did, or whose roster a player is on. */
+  team: string;
   color: string;
 }
 
@@ -24,6 +27,8 @@ export const record = (r: { wins: number; losses: number; ties: number }) =>
 export const ordinal = (n: number) =>
   `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 export const dollars = (n: number) => `${n < 0 ? "−" : "+"}$${Math.abs(Math.round(n))}`;
+
+export const signed = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}${Math.abs(n).toLocaleString("en-US")}`;
 
 /** One decimal, trimmed. */
 export function pts(n: number): string {
@@ -133,30 +138,135 @@ export function Hero({ o, player, tag, value, line, tone, size = 168 }: {
   );
 }
 
-/** Best and worst single weeks, side by side. */
-export function WeekDuo({ best, worst, owner }: { best: WeekPerf; worst: WeekPerf; owner: (id: number) => Owner }) {
+/** The team that played big, the one it played tucked in behind. */
+function Versus({ a, b, size }: { a: Owner; b: Owner | null; size: number }) {
+  return (
+    <span className="face vs">
+      <OwnerFace teamId={a.id} nick={a.nick} color={a.color} size={size} />
+      {b && <OwnerFace teamId={b.id} nick={b.nick} color={b.color} size={Math.round(size * 0.56)} className="vs-opp" />}
+    </span>
+  );
+}
+
+/** Best and worst single weeks, side by side, with who made them that way. */
+export function WeekDuo({ best, worst, owner, performances }: {
+  best: WeekPerf; worst: WeekPerf; owner: (id: number) => Owner;
+  performances: (teamId: number, week: number, kind: "best" | "worst") => Performance[];
+}) {
   return (
     <div className="duo">
-      {([["Best", best, "good"], ["Worst", worst, "bad"]] as const).map(([tag, w, tone], i) => (
-        <Reveal i={i + 1} key={tag}>
-          <Hero
-            o={owner(w.teamId)}
-            tag={`${tag} · Week ${w.week}`}
-            tone={tone}
-            size={160}
-            value={pts(w.points)}
-            line={
-              <>
-                points
-                <br />
-                {w.result === "W" ? "Beat" : "Lost to"} {w.opponentId != null ? owner(w.opponentId).nick : ""}
-                <br />
-                {pts(w.points)}–{pts(w.opponentPoints)}
-              </>
-            }
-          />
-        </Reveal>
-      ))}
+      {([["best", best, "good"], ["worst", worst, "bad"]] as const).map(([kind, w, tone], i) => {
+        const opp = w.opponentId != null ? owner(w.opponentId) : null;
+        return (
+          <Reveal i={i + 1} key={kind} className="wk">
+            <p className={`wk-tag ${tone}`}>{kind === "best" ? "Best" : "Worst"}: Week {w.week}</p>
+            <Versus a={owner(w.teamId)} b={opp} size={112} />
+            <p className={`hero-val ${tone}`}>{pts(w.points)}</p>
+            <p className="wk-line"><b>{owner(w.teamId).team}</b></p>
+            <p className="wk-line">{w.result === "W" ? "beat" : "lost to"} {opp?.team}, {pts(w.opponentPoints)}</p>
+            <div className="perf">
+              <h3>{kind === "best" ? "Top performances" : "Biggest letdowns"}</h3>
+              {performances(w.teamId, w.week, kind).map((p) => (
+                <div key={p.playerId}>
+                  <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={38} />
+                  <span>{surname(p.name)}{kind === "worst" && <small>projected {pts(p.proj)}</small>}</span>
+                  <b className={tone}>{pts(p.points)}</b>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Points a week as bars, with the average drawn across them. */
+export function WeekBars({ weekly, average, color }: { weekly: (number | null)[]; average: number; color: string }) {
+  const max = Math.max(...weekly.map((v) => v ?? 0), 1);
+  return (
+    <div className="wb">
+      <p className="wb-key">{pts(average)} a game</p>
+      <div className="wb-plot">
+        <span className="wb-avg" style={{ bottom: `${(average / max) * 100}%` }} />
+        {weekly.map((v, i) => (
+          <span key={i} className="wb-bar" style={{ height: `${(Math.max(0, v ?? 0) / max) * 100}%`, background: color }}>
+            <b>{v == null ? "" : Math.round(v)}</b>
+          </span>
+        ))}
+      </div>
+      <div className="wb-weeks">{weekly.map((v, i) => <small key={i}>{v == null ? "–" : i + 1}</small>)}</div>
+    </div>
+  );
+}
+
+/** Whose roster a player is on: a small face and the team name. */
+export function RosterTag({ o, size = 30 }: { o: Owner; size?: number }) {
+  return (
+    <span className="rtag">
+      <OwnerFace teamId={o.id} nick={o.nick} color={o.color} size={size} />
+      <span>{o.team}</span>
+    </span>
+  );
+}
+
+/** A player first, his team second: one all-league spot. */
+export function PlayerRow({ p, o, slot }: { p: PlayerSeason; o: Owner; slot: string }) {
+  return (
+    <div className="pr">
+      <b className="pr-slot">{slot}</b>
+      <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={62} />
+      <div>
+        <b>{p.name}</b>
+        <RosterTag o={o} />
+      </div>
+      <p><b>{pts(p.average)}</b><small>a game</small></p>
+    </div>
+  );
+}
+
+/** A pick against its position and spot, and the season with the next man up. */
+export function PickHero({ pick, o, tag, tone, alt, actual }: {
+  pick: DraftPick; o: Owner; tag: string; tone: "good" | "bad"; alt: WhatIf | null; actual: string;
+}) {
+  return (
+    <div className="hero">
+      <p className={`hero-tag ${tone}`}>{tag}</p>
+      <Face o={o} player={pick} size={136} />
+      <p className="hero-name" style={{ color: o.color }}>{o.nick}</p>
+      <p className="ph-name">{pick.name}<small>Pick {pick.overall}</small></p>
+      <p className={`hero-val ${tone}`}>{signed(Math.round(pick.versus))}</p>
+      <p className="hero-line">
+        <b>{Math.round(pick.points)} points</b>. {pick.pos}s picked near him averaged {Math.round(pick.peerPoints)}.
+      </p>
+      {alt && (
+        <p className="ph-alt">
+          Next {pick.pos} picked: <b>{alt.next.name}</b>, {Math.round(alt.points)} points.
+          <br />
+          {record(alt) === actual ? <>{o.nick} is still <b>{actual}</b>.</> : <>{o.nick} goes <b>{record(alt)}</b> instead of {actual}.</>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Close games as a scoreboard: both scores, and the sliver between them. */
+export function CloseCalls({ games, owner, i }: { games: MarginGame[]; owner: (id: number) => Owner; i: number }) {
+  return (
+    <div className="margins">
+      <Head title="Closest calls" />
+      {games.map((g, n) => {
+        const w = owner(g.winnerTeamId), l = owner(g.loserTeamId);
+        return (
+          <Reveal i={i + n + 1} key={`${g.week}-${g.winnerTeamId}`} className="cc">
+            <OwnerFace teamId={w.id} nick={w.nick} color={w.color} size={70} />
+            <p className="cc-side"><b>{pts(g.winnerScore)}</b><small>{w.team}</small></p>
+            <p className="cc-gap"><small>Week {g.week}</small><b>{pts(g.margin)}</b><small>{pts(g.margin) === "1" ? "point" : "points"}</small></p>
+            <p className="cc-side is-l"><b>{pts(g.loserScore)}</b><small>{l.team}</small></p>
+            <OwnerFace teamId={l.id} nick={l.nick} color={l.color} size={50} className="is-loser" />
+          </Reveal>
+        );
+      })}
     </div>
   );
 }
@@ -175,7 +285,7 @@ export function Margins({ title, games, owner, tone, i }: {
           <Reveal i={i + n + 1} key={`${g.week}-${g.winnerTeamId}`} className="mg">
             <OwnerFace teamId={w.id} nick={w.nick} color={w.color} size={74} />
             <div className="mg-body">
-              <p><b style={{ color: w.color }}>{w.nick}</b> beat {l.nick}</p>
+              <p><b style={{ color: w.color }}>{w.team}</b> beat {l.team}</p>
               <div className="mg-track">
                 <span className={`mg-bar ${tone}`} style={{ ["--w" as string]: g.margin / max }} />
                 <b>{pts(g.margin)} points</b>
@@ -196,13 +306,21 @@ export function TradeRow({ t, owner }: { t: TradeImpact; owner: (id: number) => 
   const got = (id: number) => {
     const s = t.trade.sides.find((x) => x.teamId === id)!;
     const names = s.received.map((p) => p.name);
-    if (s.faabReceived) names.push(s.faabAmount ? `$${s.faabAmount} FAAB` : "FAAB");
+    if (s.faabReceived) names.push(s.faabAmount ? `$${s.faabAmount} FAB` : "FAB");
     return names.join(", ") || "nothing";
   };
   const swing = (id: number) => {
     const n = t.winSwing[id];
     if (n === 0) return "No change";
     return n > 0 ? `+${wins(n)}` : `+${losses(-n)}`;
+  };
+  // The games it decided. One game gets the whole story.
+  const why = (id: number) => {
+    const f = t.flips[id];
+    if (f.length === 0) return null;
+    if (f.length > 1) return `Changed Weeks ${f.map((x) => x.week).join(" and ")}`;
+    const said = (m: number) => `${m > 0 ? "won" : "lost"} by ${pts(Math.abs(m))}`;
+    return `Week ${f[0].week}: ${said(f[0].margin)}. Without the trade, ${said(f[0].without)}.`;
   };
   const tone = (id: number) => (t.winSwing[id] > 0 ? "good" : t.winSwing[id] < 0 ? "bad" : "");
   return (
@@ -213,9 +331,9 @@ export function TradeRow({ t, owner }: { t: TradeImpact; owner: (id: number) => 
       </span>
       <div className="tr-body">
         <p className="tr-top"><b style={{ color: win.color }}>{win.nick}</b><b className={tone(win.id)}>{swing(win.id)}</b></p>
-        <p className="tr-got">Got {got(win.id)}</p>
+        <p className="tr-got">Got {got(win.id)}{why(win.id) && <em>{why(win.id)}</em>}</p>
         <p className="tr-top tr-sub"><b>{lose.nick}</b><b className={tone(lose.id)}>{swing(lose.id)}</b></p>
-        <p className="tr-got">Got {got(lose.id)}</p>
+        <p className="tr-got">Got {got(lose.id)}{why(lose.id) && <em>{why(lose.id)}</em>}</p>
       </div>
     </div>
   );

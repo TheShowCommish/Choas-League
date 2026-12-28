@@ -29,6 +29,10 @@ import {
   Index,
 } from "../src/lib/wrapped/espn/compute.ts";
 import type { ShowSnapshot, SnapSlot } from "../src/lib/wrapped/espn/types.ts";
+import { buildImpact, draftBusts } from "../src/lib/wrapped/espn/impact.ts";
+import { SEASON_NOTES } from "../src/lib/wrapped/espn/notes.ts";
+import { betStat, buildBetsRecap } from "../src/lib/wrapped/bets/compute.ts";
+import theShow from "../src/lib/wrapped/espn/the-show-2026.json" with { type: "json" };
 
 const SLOTS: SnapSlot[] = [
   { slotId: 0, label: "QB", count: 1, eligible: ["QB"] },
@@ -265,5 +269,78 @@ describe("management review", () => {
     assert.equal(t1.management.leftOnBench, 20);
     assert.equal(t1.blunder?.benched.playerId, "RBbench");
     assert.ok(t1.blunder!.gap >= 19);
+  });
+});
+
+describe("the real season", () => {
+  const snap = theShow as unknown as ShowSnapshot;
+  const recap = buildRecap(snap);
+  const impact = buildImpact(snap);
+  const team = (id: number) => recap.teams.find((t) => t.team.id === id)!;
+  const game = (id: number, week: number) => team(id).weekly.find((g) => g.week === week)!;
+  const run = (id: number) => team(id).weekly.map((g) => g.result).join("");
+
+  test("every closing line is still true", () => {
+    assert.equal(Object.keys(SEASON_NOTES).length, recap.teams.length);
+
+    const close = recap.league.nailbiters.slice(0, 3);
+    assert.ok(close.every((g) => g.winnerTeamId === 1 || g.loserTeamId === 1));
+    assert.equal(close.filter((g) => g.loserTeamId === 1).length, 2);
+
+    const adds = (id: number) => snap.moves.filter((m) => m.kind === "add" && m.teamId === id).length;
+    assert.equal(adds(2), 32);
+    assert.ok(recap.teams.every((t) => adds(t.team.id) <= 32 && t.losses <= 9));
+    assert.equal(team(2).losses, 9);
+
+    assert.match(run(3), /LW{5}L{4}W/);
+
+    assert.equal(Math.floor(game(4, 5).pointsFor), 156);
+    assert.equal(game(4, 5).result, "L");
+
+    assert.ok(recap.teams.every((t) => t.pointsAgainst >= team(5).pointsAgainst));
+    assert.equal(team(5).losses, 8);
+    const qbs = snap.weeks.filter((w) => w.teamId === 5).flatMap((w) => w.entries.filter((e) => e.started && e.slotId === 0).map((e) => e.playerId));
+    assert.equal(new Set(qbs).size, 7);
+
+    const wins = team(7).weekly.filter((g) => g.result === "W");
+    assert.equal(wins.length, 9);
+    assert.equal(wins.filter((g) => g.margin < 10).length, 8);
+
+    const cook = impact.trades.find((t) => t.trade.sides.some((s) => s.teamId === 7 && s.received.some((p) => p.name.startsWith("James Cook"))))!;
+    assert.ok(cook.trade.sides.some((s) => s.teamId === 8));
+    assert.equal(cook.winSwing[7], 2);
+
+    assert.equal(team(9).team.name, "Unlucky");
+    assert.ok(team(9).scheduleLuck!.luckWins > 0.5);
+
+    assert.equal(game(10, 2).opponentId, 1);
+    assert.equal(Math.round(game(10, 2).margin), -49);
+    assert.equal(game(10, 13).opponentId, 1);
+    assert.equal(Math.round(game(10, 13).margin), 64);
+
+    assert.equal(team(11).pointsRank, 12);
+    const bets = buildBetsRecap(snap.teams.map((t) => ({ id: t.id, nick: t.nickname, color: t.color })));
+    assert.equal([...bets.owners].sort((a, b) => b.profit - a.profit)[0].teamId, 11);
+
+    const stroud = impact.playerWins.find((p) => p.name === "C.J. Stroud" && p.teamId === 12)!;
+    assert.equal(stroud.wins, 3);
+    assert.equal(impact.paid(12, stroud.playerId), 0);
+
+    const busts = new Set(draftBusts(impact.draft).map((d) => d.teamId));
+    assert.deepEqual(recap.teams.map((t) => t.team.id).filter((id) => !busts.has(id)), [13]);
+    assert.deepEqual(team(12).weekly.filter((g) => g.result === "L").map((g) => g.opponentId).sort(), [13, 7]);
+  });
+
+  test("a start is only worth a mention if it was a real decision", () => {
+    const round = new Map(snap.draft.map((d) => [d.playerId, d.round]));
+    assert.ok(impact.smartStarts.length > 0);
+    assert.ok(impact.smartStarts.every((s) => (round.get(s.started.playerId) ?? 99) > 3));
+  });
+
+  test("a yardage bet shows yards, not catches", () => {
+    const bet = { week: 1, teamId: 1, status: "win" as const, american: null, decimal: null, confidence: null };
+    assert.equal(betStat({ ...bet, wager: "Swift 15+ receiving yards", details: "4 rec, 26 yds (plus 2 rush TD) | CHI 31, ATL 23" }), "26 rec yds");
+    assert.equal(betStat({ ...bet, wager: "Malik 5+ rec", details: "6 rec, 112 yds, 1 TD | NYG 36, ARI 24" }), "6 catches");
+    assert.equal(betStat({ ...bet, wager: "Bears ML", details: "CHI 31, ATL 23" }), "CHI 31, ATL 23");
   });
 });

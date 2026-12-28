@@ -71,6 +71,8 @@ export interface FaceRow {
   detail?: string;
   /** Text past the face, with its unit. */
   tip?: string[];
+  /** Steps worth calling out: lit up on the bar and labelled once reached. */
+  marks?: { step: number; label: string }[];
 }
 
 const at = <T,>(arr: T[], i: number): T => arr[Math.min(i, arr.length - 1)];
@@ -94,7 +96,7 @@ export function FaceBars({ rows, mode, steps, rowH = 42, face = 38, sort = true,
   tipRoom?: number;
 }) {
   const last = Math.max(1, ...rows.map((r) => r.values.length));
-  const { ref, step } = useStepOnView(last, last > 1 ? 620 : 150);
+  const { ref, step } = useStepOnView(last, last > 1 ? 900 : 150);
   const i = Math.max(0, step - 1);
   const value = (r: FaceRow) => (step === 0 ? 0 : at(r.values, i));
   const max = Math.max(1e-6, ...rows.flatMap((r) => (mode === "total" ? [r.values[r.values.length - 1]] : r.values.map(Math.abs))));
@@ -115,8 +117,18 @@ export function FaceBars({ rows, mode, steps, rowH = 42, face = 38, sort = true,
             style={{ height: rowH, transform: `translateY(${(rank.get(r.key) ?? 0) * rowH}px)`, ["--f" as string]: Math.abs(v) / max }}
           >
             <span className="fb-bar" style={{ background: tone }} />
+            {r.marks?.filter((m) => m.step < step).map((m) => (
+              <span
+                key={m.step}
+                className="fb-mark"
+                style={{ background: r.color, ["--a" as string]: (r.values[m.step - 1] ?? 0) / max, ["--b" as string]: r.values[m.step] / max }}
+              />
+            ))}
             <span className="fb-text">
               <b>{at(r.title, i)}</b>
+              {r.marks && r.marks.some((m) => m.step < step) && (
+                <small>{r.marks.filter((m) => m.step < step).map((m) => <span key={m.step}>{m.label}</span>)}</small>
+              )}
               {r.detail && <small style={mode === "split" ? { color: at(r.values, r.values.length - 1) < 0 ? "var(--bad)" : "var(--good)" } : undefined}>{r.detail}</small>}
             </span>
             <span className="fb-face"><OwnerFace teamId={r.teamId} nick={r.nick} color={r.color} size={face} /></span>
@@ -124,6 +136,139 @@ export function FaceBars({ rows, mode, steps, rowH = 42, face = 38, sort = true,
           </div>
         );
       })}
+    </div>
+  );
+}
+
+export interface RaceTeam {
+  teamId: number;
+  nick: string;
+  color: string;
+  team: string;
+  /** Games over .500 after each week. */
+  values: number[];
+  records: string[];
+}
+
+const STEP_MS = 1700;
+
+/**
+ * Games over .500, week by week: a line per team with the owner's face at the
+ * front of it. Tied teams line up side by side. Tapping a face dims the rest,
+ * so one team can be followed through the whole season.
+ */
+export function RaceLines({ teams, weeks }: { teams: RaceTeam[]; weeks: number[] }) {
+  const n = weeks.length;
+  const [run, setRun] = useState(0);
+  const [follow, setFollow] = useState<number | null>(null);
+  return (
+    <div className="race">
+      <RacePlot key={run} teams={teams} weeks={weeks} n={n} follow={follow} setFollow={setFollow} />
+      <p className="race-foot">
+        <span>{follow == null ? "Tap a face to follow one team" : teams.find((t) => t.teamId === follow)!.team}</span>
+        <button type="button" onClick={() => setRun((r) => r + 1)}>Replay</button>
+      </p>
+    </div>
+  );
+}
+
+function RacePlot({ teams, weeks, n, follow, setFollow }: {
+  teams: RaceTeam[]; weeks: number[]; n: number; follow: number | null; setFollow: (id: number | null) => void;
+}) {
+  const { ref, step } = useStepOnView(n, STEP_MS);
+  const lim = Math.max(...teams.flatMap((t) => t.values.map(Math.abs))) + 1;
+  // Everything is a percentage of the plot, so faces and lines stay together.
+  const L = 13, R = 6;
+  const x = (i: number) => L + (i / n) * (100 - L - R);
+  const y = (v: number) => 4 + ((lim - v) / (2 * lim)) * 92;
+  const now = (t: RaceTeam) => (step === 0 ? 0 : t.values[step - 1]);
+
+  // Tied faces sit side by side, away from the nearer edge.
+  const GAP = 10.6;
+  const groups = new Map<number, RaceTeam[]>();
+  for (const t of teams) groups.set(now(t), [...(groups.get(now(t)) ?? []), t]);
+  const left = (t: RaceTeam) => {
+    const g = groups.get(now(t))!;
+    const dir = x(step) > 50 ? -1 : 1;
+    const room = dir < 0 ? x(step) - L + 6 : 100 - R - x(step);
+    return x(step) + dir * g.indexOf(t) * Math.min(GAP, room / Math.max(1, g.length - 1));
+  };
+
+  return (
+    <div className="race-plot" ref={ref} style={{ ["--ms" as string]: `${STEP_MS}ms` }}>
+      <b className="race-week">{step === 0 ? "Start" : `Week ${weeks[step - 1]}`}</b>
+      {Array.from({ length: Math.floor(lim / 3) * 2 + 1 }, (_, i) => (i - Math.floor(lim / 3)) * 3).map((v) => (
+        <span key={v} className={`race-grid${v === 0 ? " is-even" : ""}`} style={{ top: `${y(v)}%` }}>
+          <small>{v > 0 ? `+${v}` : v === 0 ? ".500" : `−${-v}`}</small>
+        </span>
+      ))}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={{ clipPath: `inset(0 ${100 - x(step)}% 0 0)` }}>
+        {teams.map((t, k) => (
+          <polyline
+            key={t.teamId}
+            points={[0, ...t.values].map((v, i) => `${x(i)},${y(v) + (k - teams.length / 2) * 0.12}`).join(" ")}
+            fill="none"
+            stroke={t.color}
+            strokeWidth={follow === t.teamId ? 5 : 3}
+            strokeOpacity={follow == null ? 0.75 : follow === t.teamId ? 1 : 0.12}
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+      {teams.map((t) => (
+        <button
+          key={t.teamId}
+          type="button"
+          className={`race-face${follow != null && follow !== t.teamId ? " is-dim" : ""}${follow === t.teamId ? " is-on" : ""}`}
+          style={{ left: `${left(t)}%`, top: `${y(now(t))}%` }}
+          aria-label={`Follow ${t.team}`}
+          aria-pressed={follow === t.teamId}
+          onClick={() => setFollow(follow === t.teamId ? null : t.teamId)}
+        >
+          <OwnerFace teamId={t.teamId} nick={t.nick} color={t.color} size={38} />
+          {follow === t.teamId && step > 0 && <b>{t.records[step - 1]}</b>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Win rate up the side, average odds along the bottom, faces as the dots. */
+export function RiskPlot({ owners }: {
+  owners: { teamId: number; nick: string; color: string; pct: number; decimal: number }[];
+}) {
+  const ds = owners.map((o) => o.decimal);
+  const lo = Math.min(...ds) - 0.06, hi = Math.max(...ds) + 0.06;
+  const top = Math.ceil(Math.max(...owners.map((o) => o.pct)) * 10) / 10 + 0.05;
+  const low = Math.floor(Math.min(...owners.map((o) => o.pct)) * 10) / 10 - 0.05;
+  const x = (d: number) => 15 + ((d - lo) / (hi - lo)) * 78;
+  const y = (p: number) => 4 + ((top - p) / (top - low)) * 88;
+  // Push overlapping faces apart until every one can be seen.
+  const spots = owners.map((o) => ({ o, x: x(o.decimal), y: y(o.pct) }));
+  for (let pass = 0; pass < 200; pass++) for (const a of spots) for (const b of spots) {
+    if (a === b) continue;
+    const dx = b.x - a.x || 0.01, dy = (b.y - a.y) * 1.2;
+    const d = Math.hypot(dx, dy);
+    if (d >= 13.5) continue;
+    const push = (13.5 - d) / 4;
+    a.x -= (dx / d) * push; b.x += (dx / d) * push;
+    a.y -= (dy / d) * push; b.y += (dy / d) * push;
+  }
+  const ticks: [number, string][] = [[1.6667, "−150"], [1.8333, "−120"], [2, "+100"], [2.2, "+120"], [2.4, "+140"], [2.6, "+160"]];
+  return (
+    <div className="risk">
+      {[0.2, 0.4, 0.5, 0.6, 0.8].filter((p) => p > low && p < top).map((p) => (
+        <span key={p} className={`risk-h${p === 0.5 ? " is-even" : ""}`} style={{ top: `${y(p)}%` }}><small>{Math.round(p * 100)}%</small></span>
+      ))}
+      {ticks.filter(([d]) => d > lo && d < hi).map(([d, label]) => (
+        <span key={label} className="risk-v" style={{ left: `${x(d)}%` }}><small>{label}</small></span>
+      ))}
+      {spots.map(({ o, x: left, y: up }) => (
+        <span key={o.teamId} className="risk-face" style={{ left: `${Math.min(94, Math.max(16, left))}%`, top: `${Math.min(92, Math.max(5, up))}%` }}>
+          <OwnerFace teamId={o.teamId} nick={o.nick} color={o.color} size={46} />
+        </span>
+      ))}
     </div>
   );
 }

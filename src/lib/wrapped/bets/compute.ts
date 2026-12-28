@@ -1,4 +1,4 @@
-import betsData from "./the-show-2026-bets.json";
+import betsData from "./the-show-2026-bets.json" with { type: "json" };
 
 /**
  * The weekly-wager recap. One pure pass over the committed bets snapshot:
@@ -76,9 +76,51 @@ export interface BetsRecap {
 
 const ALL = betsData.bets as BetRecord[];
 
-function americanLabel(a: number | null): string {
+export function americanLabel(a: number | null): string {
   if (a == null) return "";
-  return a > 0 ? `+${a}` : `${a}`;
+  return a > 0 ? `+${a}` : `−${Math.abs(a)}`;
+}
+
+/** Decimal odds as an American price, e.g. 2.1 is +110. */
+export function toAmerican(decimal: number): string {
+  return americanLabel(Math.round(decimal >= 2 ? (decimal - 1) * 100 : -100 / (decimal - 1)));
+}
+
+/**
+ * The one real-life number a bet was riding on: receiving yards for a yardage
+ * bet, touchdowns for an anytime bet, the final score for a team bet.
+ */
+export function betStat(b: BetRecord): string {
+  const [line, ...games] = b.details.split("|").map((x) => x.trim());
+  const w = b.wager.toLowerCase();
+  const grab = (re: RegExp) => line.match(re)?.[1];
+  const receiving = () => grab(/(\d+) rec yds/) ?? grab(/\d+ rec,? (\d+) yds/);
+
+  // Team bets carry only a score.
+  if (games.length === 0) return line.replace(/\s*\(.*?\)/g, "");
+  if (/total/.test(w)) return line;
+
+  if (/\btds?\b|anytim|anyone|2\+$/.test(w)) {
+    if (/no td|2-pt/i.test(line)) return "0 TDs";
+    if (/scored a td/i.test(line)) return "1 TD";
+    const n = grab(/(\d+) (?:rush |rec |total )?TD/);
+    if (n) return `${n} TD${n === "1" ? "" : "s"}`;
+  }
+  if (/pass|over|bryce|geno|tanner|milton/.test(w)) {
+    const n = grab(/(\d+) (?:gross )?(?:pass )?yds/);
+    if (n) return `${n} pass yds`;
+  }
+  if (/recept|\b\d\+ rec/.test(w)) {
+    const n = grab(/(\d+) rec/);
+    if (n) return `${n} catches`;
+  }
+  const rush = grab(/\d+ rush (\d+) yds/);
+  if (rush && !/rec/.test(w)) return `${rush} rush yds`;
+  if (/0 catches/.test(line)) return "0 rec yds";
+  const rec = receiving();
+  if (rec) return `${rec} rec yds`;
+  if (/0 rec/.test(line)) return "0 rec yds";
+  return line;
 }
 
 export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
@@ -144,7 +186,6 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
     o ? { teamId: o.teamId, nick: o.nick, color: o.color, value, detail } : null;
 
   const pctStr = (n: number) => `${Math.round(n * 100)}%`;
-  const payout = (decimal: number) => `$${(decimal * 10).toFixed(2)}`; // on a $10 bet
   const weeks = (n: number) => `${n} week${n === 1 ? "" : "s"}`;
   const recStr = (o: OwnerBets) => `${o.w}-${o.l}${o.p ? `-${o.p}` : ""}`;
 
@@ -180,8 +221,8 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
     owners,
     sharpest: award(sharpestO, recStr(sharpestO!), `wins ${pctStr(sharpestO!.pct)} of their bets.`),
     coldest: award(coldestO, recStr(coldestO!), `loses ${pctStr(1 - coldestO!.pct)} of their bets. Fade them.`),
-    riskiest: award(riskiestO, riskiestO ? payout(riskiestO.avgDecimal!) : "", "average payout on a $10 bet. Always chasing longshots."),
-    chalkiest: award(chalkiestO, chalkiestO ? payout(chalkiestO.avgDecimal!) : "", "average payout on a $10 bet. Never met a favorite they didn't hug."),
+    riskiest: award(riskiestO, riskiestO ? toAmerican(riskiestO.avgDecimal!) : "", "takes the longest odds in the league."),
+    chalkiest: award(chalkiestO, chalkiestO ? toAmerican(chalkiestO.avgDecimal!) : "", "takes the safest odds in the league. Never met a favorite they didn't hug."),
     assClown: assClownO
       ? award(assClownO, weeks(assClownO.ducked), "did not bet. Most in the league.")
       : null,
@@ -192,8 +233,7 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
             teamId: hitO.teamId,
             nick: hitO.nick,
             color: hitO.color,
-            value: hitO.bestHit.decimal ? payout(hitO.bestHit.decimal) : "",
-            detail: americanLabel(hitO.bestHit.american),
+            value: americanLabel(hitO.bestHit.american),
             wager: hitO.bestHit.wager,
             week: hitO.bestHit.week,
           }

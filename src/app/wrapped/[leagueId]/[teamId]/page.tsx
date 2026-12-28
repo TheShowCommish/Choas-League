@@ -4,12 +4,13 @@ import type { Metadata } from "next";
 import { loadWrapped } from "../data";
 import { Scenes } from "../scenes";
 import {
-  Scene, Reveal, Head, MoveRow, Hero, WeekDuo, TradeRow, TeamGrid,
-  pts, wins, losses, record, ordinal, dollars, surname, type Owner,
+  Scene, Reveal, Head, MoveRow, WeekDuo, WeekBars, TradeRow, TeamGrid,
+  pts, losses, record, ordinal, dollars, signed, surname, type Owner,
 } from "../ui";
 import { FaceBars, Headshot, OwnerFace } from "../charts";
-import { buildBetsRecap, type BetStatus } from "@/lib/wrapped/bets/compute";
-import { draftBusts, draftSteals, gamesWonBy, type DraftWin } from "@/lib/wrapped/espn/impact";
+import { americanLabel, betStat, buildBetsRecap, type BetStatus } from "@/lib/wrapped/bets/compute";
+import { draftBusts, draftSteals, draftVersus, type DraftPick, type WhatIf } from "@/lib/wrapped/espn/impact";
+import { SEASON_NOTES } from "@/lib/wrapped/espn/notes";
 import { ownerAvatar } from "@/lib/wrapped/avatars";
 import type { TeamRecap } from "@/lib/wrapped/espn/compute";
 
@@ -54,45 +55,47 @@ export default async function TeamWrappedPage({ params }: {
   const w2 = wash(t.secondary, 60);
   const owner = (id: number): Owner => {
     const x = recap.teamsById[id];
-    return { id, nick: x?.nickname ?? "—", color: x?.color ?? "var(--accent)" };
+    return { id, nick: x?.nickname ?? "—", team: x?.name ?? "—", color: x?.color ?? "var(--accent)" };
   };
-  const me = owner(t.id);
   const mine = <T extends { teamId: number }>(rows: T[]) => rows.filter((r) => r.teamId === t.id);
   const byRecord = [...recap.teams].sort((a, b) => b.wins - a.wins || b.pointsFor - a.pointsFor);
 
   const bets = buildBetsRecap(recap.teams.map((x) => ({ id: x.team.id, nick: x.team.nickname, color: x.team.color })));
   const myBets = bets.owners.find((o) => o.teamId === t.id);
 
-  // ---- the ledger: every stat with its league rank, 1st always best --------
+  // ---- the ledger: every stat with its league rank and who leads it -------
   const thrown = (x: TeamRecap) => impact.winnable.filter((g) => g.teamId === x.team.id).length;
   const profit = (x: TeamRecap) => bets.owners.find((o) => o.teamId === x.team.id)?.profit ?? 0;
-  const luck = (x: TeamRecap) => x.scheduleLuck?.luckWins ?? 0;
-  const line = (label: string, get: (x: TeamRecap) => number, show: string, lowIsBest = false) => {
+  const pickedUp = (x: TeamRecap) =>
+    impact.playerWins.filter((p) => p.teamId === x.team.id && p.arrival === "pickup").reduce((n, p) => n + p.startedPoints, 0);
+  const whole = (n: number) => `${Math.round(n).toLocaleString("en-US")} points`;
+  const line = (label: string, get: (x: TeamRecap) => number, show: (n: number, x: TeamRecap) => string, lowIsBest = false) => {
+    const order = [...byRecord].sort((a, b) => (lowIsBest ? get(a) - get(b) : get(b) - get(a)));
     const v = get(tr);
-    const ahead = recap.teams.filter((x) => (lowIsBest ? get(x) < v : get(x) > v)).length;
-    return { label, show, rank: ahead + 1 };
+    const rank = order.findIndex((x) => get(x) === v) + 1;
+    const top = get(tr) === get(order[0]) ? tr : order[0];
+    return { label, show: show(v, tr), rank, top: owner(top.team.id), topShow: show(get(top), top) };
   };
   const ledger = [
-    { label: "Record", show: record(tr), rank: byRecord.findIndex((x) => x.team.id === t.id) + 1 },
-    line("Points for", (x) => x.pointsFor, `${Math.round(tr.pointsFor).toLocaleString("en-US")} points`),
-    line("Points against", (x) => x.pointsAgainst, `${Math.round(tr.pointsAgainst).toLocaleString("en-US")} points`, true),
-    line("Best week", (x) => x.bestWeek?.points ?? 0, `${pts(tr.bestWeek?.points ?? 0)} points`),
-    line("Worst week", (x) => x.worstWeek?.points ?? 0, `${pts(tr.worstWeek?.points ?? 0)} points`),
-    line("Won by draft picks", (x) => gamesWonBy(impact, x.team.id, "draft"), wins(gamesWonBy(impact, t.id, "draft"))),
-    line("Won by pickups", (x) => gamesWonBy(impact, x.team.id, "pickup"), wins(gamesWonBy(impact, t.id, "pickup"))),
-    line("Lost on the bench", thrown, losses(thrown(tr)), true),
-    line("Schedule luck", luck, `${Math.abs(luck(tr)).toFixed(1)} extra ${luck(tr) < 0 ? "losses" : "wins"}`),
-    line("Betting $10 a week", profit, dollars(profit(tr))),
+    line("Record", (x) => -byRecord.indexOf(x), (_, x) => record(x)),
+    line("Points scored", (x) => x.pointsFor, whole),
+    line("Points against", (x) => x.pointsAgainst, whole, true),
+    line("Best week", (x) => x.bestWeek?.points ?? 0, (n) => `${pts(n)} points`),
+    line("Worst week", (x) => x.worstWeek?.points ?? 0, (n) => `${pts(n)} points`),
+    line("Draft vs similar picks", (x) => draftVersus(impact.draft, x.team.id), (n) => `${signed(n)} points`),
+    line("From pickups", pickedUp, whole),
+    line("Lost on the bench", thrown, losses, true),
+    line("Schedule luck", (x) => Math.round((x.scheduleLuck?.luckWins ?? 0) * 10) / 10, (n) => `${signed(n)} wins`),
+    line("Betting $10 a week", profit, dollars),
   ];
 
-  const stars = mine(impact.playerWins).filter((p) => p.wins > 0);
-  const pickups = stars.filter((p) => p.arrival === "pickup");
+  const skill = (p: { pos: string }) => p.pos !== "K" && p.pos !== "DEF";
+  const stars = mine(impact.playerWins).sort((a, b) => b.startedPoints - a.startedPoints);
+  const mvp = stars[0];
+  const mvpGames = mvp?.weekly.filter((v) => v != null).length ?? 0;
+  const pickups = stars.filter((p) => p.arrival === "pickup" && skill(p));
   const cuts = mine(impact.dropCosts);
-  const calls = mine(impact.winningCalls)
-    .filter((c) => c.proj > 0 && c.player.pos !== "K" && c.player.pos !== "DEF")
-    .sort((a, b) => b.points - b.proj - (a.points - a.proj))
-    .filter((c, i, all) => all.findIndex((x) => x.week === c.week) === i)
-    .slice(0, 5);
+  const calls = mine(impact.smartStarts).slice(0, 5);
   const lost = mine(impact.winnable);
   const trades = impact.trades.filter((x) => x.winnerTeamId != null && x.trade.sides.some((s) => s.teamId === t.id));
 
@@ -101,15 +104,7 @@ export default async function TeamWrappedPage({ params }: {
   const busts = draftBusts(draft).slice(0, 3);
   const grade = tr.draftTeam.postGrade;
 
-  // ---- the verdict, in games -----------------------------------------------
-  const l = luck(tr);
-  const verdict =
-    lost.length >= 3 ? `You had the players to go ${record({ wins: tr.wins + lost.length, losses: tr.losses - lost.length, ties: tr.ties }).replaceAll("-", "\u2060-\u2060")}. You started the wrong ones.`
-    : l <= -1 ? `The schedule robbed you. Same scores, average luck, and you're a ${Math.round(tr.wins - l)}-win team.`
-    : l >= 1.5 && tr.pointsRank > 3 ? `The schedule loved you. Average luck makes you a ${Math.round(tr.wins - l)}-win team.`
-    : tr.wins >= 8 ? "You earned every one of these."
-    : tr.wins <= 4 ? "Nobody robbed you. This was all you."
-    : "Never bad enough to quit on. Never good enough to scare anyone.";
+  const versus = draftVersus(impact.draft, t.id);
 
   return (
     <>
@@ -146,8 +141,8 @@ export default async function TeamWrappedPage({ params }: {
                 return {
                   key: g.week, teamId: o.id, nick: o.nick, color: o.color,
                   values: [g.margin],
-                  title: [`Week ${g.week} · ${o.nick}`],
-                  detail: `${g.result === "W" ? "Won" : g.result === "L" ? "Lost" : "Tied"} ${pts(g.pointsFor)}–${pts(g.pointsAgainst)}`,
+                  title: [o.team],
+                  detail: `Week ${g.week} · ${g.result === "W" ? "Won" : g.result === "L" ? "Lost" : "Tied"} ${pts(g.pointsFor)}–${pts(g.pointsAgainst)}`,
                 };
               })}
             />
@@ -157,14 +152,20 @@ export default async function TeamWrappedPage({ params }: {
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0} className="ledger-top">
             <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} />
-            <div className="head"><h2>Your ledger</h2><p>League rank, 1st is best</p></div>
+            <div className="head"><h2>Your ledger</h2></div>
           </Reveal>
           <Reveal i={1} className="ledger">
+            <div className="ledger-head"><span>You</span><span>Rank</span><span>The leader</span></div>
             {ledger.map((r) => (
               <div key={r.label}>
-                <span>{r.label}</span>
-                <b>{r.show}</b>
-                <b className={r.rank <= 3 ? "good" : r.rank >= 10 ? "bad" : ""}>{ordinal(r.rank)}</b>
+                <span><small>{r.label}</small><b>{r.show}</b></span>
+                <span className="ledger-rank">
+                  <b className={r.rank <= 3 ? "good" : r.rank >= 10 ? "bad" : ""}>{ordinal(r.rank)}</b> <small style={{ display: "inline" }}>of {recap.teams.length}</small>
+                </span>
+                <span className="ledger-top1">
+                  <OwnerFace teamId={r.top.id} nick={r.top.nick} color={r.top.color} size={36} />
+                  <b>{r.topShow}</b>
+                </span>
               </div>
             ))}
           </Reveal>
@@ -173,27 +174,32 @@ export default async function TeamWrappedPage({ params }: {
         {tr.bestWeek && tr.worstWeek && (
           <Scene wash1={w1} wash2={w2}>
             <Head title="Best and worst week" />
-            <WeekDuo best={tr.bestWeek} worst={tr.worstWeek} owner={owner} />
+            <WeekDuo best={tr.bestWeek} worst={tr.worstWeek} owner={owner} performances={impact.performances} />
           </Scene>
         )}
 
-        {stars[0] && (
+        {mvp && (
           <Scene wash1={w1} wash2={w2}>
             <Head title="Your MVP" />
             <Reveal i={1}>
-              <Hero o={me} player={stars[0]} value={wins(stars[0].wins)} tone="good" size={200} line={<>{stars[0].wins === 1 ? "that becomes a loss" : "that become losses"} without <b>{stars[0].name}</b></>} />
+              <div className="mvp">
+                <Headshot playerId={mvp.playerId} pos={mvp.pos} name={mvp.name} size={150} />
+                <div>
+                  <h3>{mvp.name}</h3>
+                  <p><b className="good">{pts(mvp.startedPoints)}</b> points for you</p>
+                </div>
+              </div>
+              <WeekBars weekly={mvp.weekly} average={mvp.startedPoints / Math.max(1, mvpGames)} color={t.color} />
             </Reveal>
-            {stars.length > 1 && (
-              <Reveal i={2} className="chips">
-                {stars.slice(1, 5).map((p) => (
-                  <div key={`${p.playerId}-${p.arrival}`}>
-                    <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={46} />
-                    <b>{surname(p.name)}</b>
-                    <small className="good">{wins(p.wins)}</small>
-                  </div>
-                ))}
-              </Reveal>
-            )}
+            <Reveal i={2} className="chips">
+              {stars.slice(1, 5).map((p) => (
+                <div key={`${p.playerId}-${p.arrival}`}>
+                  <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={62} />
+                  <b>{surname(p.name)}</b>
+                  <small className="good">{pts(p.startedPoints)} points</small>
+                </div>
+              ))}
+            </Reveal>
           </Scene>
         )}
 
@@ -202,22 +208,22 @@ export default async function TeamWrappedPage({ params }: {
             <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} />
             <div className="head">
               <h2>Your draft</h2>
-              <p>{grade ? `${grade} on draft day. ` : ""}Your picks won you {gamesWonBy(impact, t.id, "draft")} of your {wins(tr.wins)}.</p>
+              <p>{grade ? `${grade} on draft day. ` : ""}Your picks scored <b className={versus < 0 ? "bad" : "good"}>{Math.abs(versus)} points {versus < 0 ? "less" : "more"}</b> than the same position picked in the same spots.</p>
             </div>
           </Reveal>
-          <Picks title="Steals" rows={steals} tone="good" none="No steals." i={1} />
-          <Picks title="Busts" rows={busts} tone="bad" none="No busts." i={2} />
+          <Picks title="Steals" rows={steals} tone="good" none="No steals." i={1} whatIf={impact.whatIf} actual={record(tr)} />
+          <Picks title="Busts" rows={busts} tone="bad" none="No busts." i={2} whatIf={impact.whatIf} actual={record(tr)} />
         </Scene>
 
         <Scene wash1={w1} wash2={w2}>
-          <Head title="Every pick" sub="Games each one won you" />
+          <Head title="Every pick" sub="Points compared to the same position picked in the same spot" />
           <Reveal i={1} className="board">
             {draft.map((d) => (
               <div key={d.overall} className={steals.includes(d) ? "is-good" : busts.includes(d) ? "is-bad" : ""}>
                 <small>{d.round}</small>
                 <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={34} />
                 <span>{surname(d.name)}</span>
-                <b className={d.wins ? "good" : ""}>{d.wins}</b>
+                <b className={d.versus < 0 ? "bad" : "good"}>{signed(Math.round(d.versus))}</b>
               </div>
             ))}
           </Reveal>
@@ -228,17 +234,22 @@ export default async function TeamWrappedPage({ params }: {
             <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} />
             <div className="head">
               <h2>Your waiver wire</h2>
-              <p>You spent ${tr.faab.faabSpent} of FAAB. It won you {gamesWonBy(impact, t.id, "pickup")} of your {wins(tr.wins)}.</p>
             </div>
           </Reveal>
+          <Reveal i={1} className="faab">
+            <div><b>{tr.faab.txns}</b><small>claims won</small></div>
+            <div><b>${tr.faab.faabSpent}</b><small>FAB spent</small></div>
+            <div><b>${tr.faab.faabBlocked}</b><small>FAB blocked</small></div>
+            <div><b>{Math.round(tr.faab.winPct * 100)}%</b><small>of bids won</small></div>
+          </Reveal>
           <Reveal i={1} className="list">
-            <h3 className="good">Pickups that won a game</h3>
+            <h3 className="good">Best pickups</h3>
             {pickups.length === 0 && <p>None.</p>}
             {pickups.slice(0, 4).map((p) => (
               <div key={p.playerId}>
                 <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={42} />
-                <span>{p.name}</span>
-                <b className="good">{wins(p.wins)}</b>
+                <span>{p.name}<small>${impact.paid(t.id, p.playerId)} FAB</small></span>
+                <b className="good">{pts(p.startedPoints)} points</b>
               </div>
             ))}
           </Reveal>
@@ -249,7 +260,7 @@ export default async function TeamWrappedPage({ params }: {
               <div key={`${d.week}-${d.dropped.playerId}`}>
                 <Headshot playerId={d.dropped.playerId} pos={d.dropped.pos} name={d.dropped.name} size={42} />
                 <span>{d.dropped.name}<small>for {d.added.name}, Week {d.week}</small></span>
-                <b className="bad">{losses(d.losses)}</b>
+                <b className="bad">{Math.round(d.points)} points lost</b>
               </div>
             ))}
           </Reveal>
@@ -259,12 +270,12 @@ export default async function TeamWrappedPage({ params }: {
           <Scene wash1={w1} wash2={w2}>
             <Reveal i={0} className="ledger-top">
               <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} />
-              <div className="head"><h2>Starts that won you a game</h2></div>
+              <div className="head"><h2>Calls that won you a game</h2></div>
             </Reveal>
             <Reveal i={1} className="stack">
               {calls.map((c) => (
-                <MoveRow key={c.week} o={owner(c.opponentId)} title={c.player.name} value={pts(c.points)} unit="points" tone="good">
-                  Beat {owner(c.opponentId).nick} by {pts(c.margin)} in Week {c.week}
+                <MoveRow key={`${c.week}-${c.started.playerId}`} o={owner(c.opponentId)} title={`Week ${c.week} vs ${owner(c.opponentId).team}`} value={pts(c.margin)} unit="point win" tone="good">
+                  Started {c.started.name} ({pts(c.startedPoints)}) over {c.over.name} ({pts(c.overPoints)})
                 </MoveRow>
               ))}
             </Reveal>
@@ -286,10 +297,10 @@ export default async function TeamWrappedPage({ params }: {
           {lost.length > 0 && (
             <Reveal i={1} className="stack">
               {lost.map((g) => (
-                <MoveRow key={g.week} o={owner(g.opponentId)} size={60} title={`Week ${g.week} · ${owner(g.opponentId).nick}`} value={pts(g.margin)} unit="point loss" tone="bad">
-                  {g.swap
-                    ? <>Sat {surname(g.swap.bench.name)} ({pts(g.swap.benchPoints)}) for {surname(g.swap.started.name)} ({pts(g.swap.startedPoints)})</>
-                    : "More than one wrong start"}
+                <MoveRow key={g.week} o={owner(g.opponentId)} size={60} title={`Week ${g.week} vs ${owner(g.opponentId).team}`} value={pts(g.margin)} unit="point loss" tone="bad">
+                  {g.swaps.map((x) => (
+                    <span key={x.bench.playerId} className="mv-line">Sat {surname(x.bench.name)} ({pts(x.benchPoints)}) for {surname(x.started.name)} ({pts(x.startedPoints)})</span>
+                  ))}
                 </MoveRow>
               ))}
             </Reveal>
@@ -318,7 +329,8 @@ export default async function TeamWrappedPage({ params }: {
               {myBets.log.map((b, i) => (
                 <div key={i}>
                   <small>Week {b.week}</small>
-                  <span>{b.status === "ducked" ? "Did not bet" : b.status === "backer" ? "Paid for the bet" : b.wager}</span>
+                  <span>{b.status === "ducked" ? "Did not bet" : b.status === "backer" ? "Paid for the bet" : <>{b.wager}{b.american != null && <small> {americanLabel(b.american)}</small>}</>}</span>
+                  <em>{b.status === "ducked" || b.status === "backer" ? "" : betStat(b)}</em>
                   <b className={BET_RESULT[b.status].tone}>{BET_RESULT[b.status].label}</b>
                 </div>
               ))}
@@ -329,7 +341,7 @@ export default async function TeamWrappedPage({ params }: {
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0} className="verdict">
             <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={240} />
-            <p>{verdict}</p>
+            <p>{SEASON_NOTES[t.id]}</p>
           </Reveal>
         </Scene>
 
@@ -342,20 +354,27 @@ export default async function TeamWrappedPage({ params }: {
   );
 }
 
-function Picks({ title, rows, tone, none, i }: {
-  title: string; rows: DraftWin[]; tone: "good" | "bad"; none: string; i: number;
+function Picks({ title, rows, tone, none, i, whatIf, actual }: {
+  title: string; rows: DraftPick[]; tone: "good" | "bad"; none: string; i: number;
+  whatIf: (d: DraftPick) => WhatIf | null; actual: string;
 }) {
+  const alt = rows[0] ? whatIf(rows[0]) : null;
   return (
     <Reveal i={i} className="list">
       <h3 className={tone}>{title}</h3>
       {rows.length === 0 && <p>{none}</p>}
       {rows.map((d) => (
         <div key={d.overall}>
-          <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={46} />
-          <span>{d.name}<small>Round {d.round}</small></span>
-          <b className={tone}>{wins(d.wins)}</b>
+          <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={44} />
+          <span>{d.name}<small>Round {d.round}. {Math.round(d.points)} points, similar {d.pos}s had {Math.round(d.peerPoints)}.</small></span>
+          <b className={tone}>{signed(Math.round(d.versus))}</b>
         </div>
       ))}
+      {alt && (
+        <p className="ph-alt">
+          If you took the next {rows[0].pos}, {alt.next.name}, over {surname(rows[0].name)}, you {record(alt) === actual ? "still go" : "go"} <b>{record(alt)}</b>.
+        </p>
+      )}
     </Reveal>
   );
 }
