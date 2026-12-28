@@ -1,1210 +1,307 @@
 /*
  * The Wrapped experience's own look -- deliberately NOT the app chrome.
  *
- * A full-bleed, scroll-snapped story: each "scene" fills the viewport, the
- * eye lands on one giant number at a time, and content slides up as its
- * scene comes into view. Everything is scoped under .wrap so it never
- * leaks into the rest of the app, and it rides on the same design tokens
- * (--accent, --font-display) so it still reads as Chaos.
+ * A full-bleed, scroll-snapped story. Every scene is exactly one screen tall,
+ * managers' faces are the biggest thing on it, and scenes are sized for a
+ * phone with its browser bars showing (about 660px). Everything is scoped
+ * under .wrap so it never leaks into the rest of the app.
  */
 
 .wrap {
   --scene-ink: #f4f6f9;
-  --scene-dim: color-mix(in srgb, var(--scene-ink) 62%, transparent);
+  --scene-dim: color-mix(in srgb, var(--scene-ink) 68%, transparent);
+  --good: #35d485;
+  --bad: #ff5c5c;
   color: var(--scene-ink);
   background: #06070a;
 }
+.wrap .good { color: var(--good); }
+.wrap .bad { color: var(--bad); }
 
-/* The scroll container: one viewport tall, snapping scene to scene. */
+/* ---- the player -------------------------------------------------------- */
+
 .wrap-scroll {
   height: 100vh;
   height: 100dvh;
   overflow-y: auto;
   scroll-snap-type: y mandatory;
-  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
 }
 
 .scene {
   position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(1.5rem, 5vw, 5rem);
-  padding-top: max(5.5rem, env(safe-area-inset-top));
-  padding-bottom: max(4rem, env(safe-area-inset-bottom));
+  padding: calc(2.9rem + env(safe-area-inset-top)) 1rem calc(0.9rem + env(safe-area-inset-bottom));
   overflow: hidden;
 }
-
-/* Each scene paints its own full-bleed gradient wash behind the content. */
 .scene::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
   background:
     radial-gradient(130% 90% at 12% 0%, var(--wash-1, rgba(255, 122, 47, 0.33)) 0%, transparent 55%),
     radial-gradient(120% 90% at 100% 100%, var(--wash-2, rgba(20, 30, 60, 0.6)) 0%, transparent 60%),
     linear-gradient(160deg, #0a0c12 0%, #06070a 100%);
 }
-
-/* A faint field-grid, so the dark never reads as a blank SaaS panel. */
-.scene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  opacity: 0.5;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: clamp(60px, 9vw, 120px) 100%;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 70%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 70%, transparent);
-  pointer-events: none;
-}
-
 .scene > .scene-body {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 44rem;
+  max-width: 40rem;
   margin: 0 auto;
 }
 
-/* ---- type ------------------------------------------------------------- */
-
-.kicker {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  font-size: clamp(0.72rem, 1.8vw, 0.9rem);
-  font-weight: 600;
-  color: var(--accent);
+/* Dimmed, never invisible, before it arrives: a scene must not look blank. */
+.is-live [data-reveal] {
+  opacity: 0.4;
+  transform: translateY(22px);
+  transition: opacity 0.55s ease-out, transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 90ms);
 }
-
-.scene-title {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  font-weight: 700;
-  line-height: 0.95;
-  letter-spacing: -0.01em;
-  font-size: clamp(2.1rem, 8vw, 4.75rem);
-}
-
-.mega {
-  font-family: var(--font-display);
-  font-weight: 700;
-  line-height: 0.85;
-  letter-spacing: -0.02em;
-  font-size: clamp(4rem, 22vw, 11rem);
-  padding-bottom: 0.1em; /* a comma hangs below the tight line box */
-  font-variant-numeric: tabular-nums;
-}
-
-.lede {
-  color: var(--scene-dim);
-  font-size: clamp(1rem, 2.6vw, 1.35rem);
-  line-height: 1.4;
-}
-
-/* ---- reveal-on-enter --------------------------------------------------- */
-
-[data-reveal] {
-  opacity: 0;
-  transform: translateY(26px);
-  transition:
-    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
-    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: calc(var(--i, 0) * 110ms);
-  will-change: opacity, transform;
-}
-.scene.in [data-reveal] {
-  opacity: 1;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-reveal] {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-  .wrap-scroll {
-    scroll-behavior: auto;
-  }
-}
-
-/* ---- bits -------------------------------------------------------------- */
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.22rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.glass {
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 1rem;
-  backdrop-filter: blur(6px);
-}
-
-.player-line {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-.player-pos {
-  flex: none;
-  width: 2.75rem;
-  text-align: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.78rem;
-  padding: 0.25rem 0;
-  border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.1);
-}
-.pts {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- progress rail ----------------------------------------------------- */
+.is-live .scene.in [data-reveal] { opacity: 1; transform: none; }
 
 .rail {
   position: fixed;
-  right: clamp(0.6rem, 2vw, 1.4rem);
+  right: 0.3rem;
   top: 50%;
   transform: translateY(-50%);
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.4rem;
 }
-.rail button {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
-  transition: all 0.3s ease;
-  cursor: pointer;
-}
-.rail button[aria-current="true"] {
-  background: var(--accent);
-  height: 22px;
-}
-
-/* ---- top bar ----------------------------------------------------------- */
+.rail button { width: 5px; height: 5px; border-radius: 9px; background: rgba(255, 255, 255, 0.28); cursor: pointer; transition: height 0.3s ease; }
+.rail button[aria-current="true"] { background: var(--accent); height: 16px; }
 
 .wrap-top {
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: max(0.9rem, env(safe-area-inset-top)) clamp(1rem, 4vw, 2rem) 0.9rem;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.5rem;
   background: linear-gradient(to bottom, rgba(6, 7, 10, 0.85), transparent);
-  pointer-events: none;
 }
-.wrap-top > * {
-  pointer-events: auto;
-}
-/* Phones: scenes scroll under the bar, so it is solid and stays on one line. */
-@media (max-width: 560px) {
-  .wrap-top { gap: 0.6rem; padding-bottom: 0.7rem; background: #090a0e; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-  .wrap-top .kicker { font-size: 0.68rem; letter-spacing: 0.1em; }
-  .wrap-top .chip { font-size: 0.62rem; letter-spacing: 0.02em; flex: none; }
+.kicker {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
 }
 
-/* The downward scroll cue on the opening scene. */
-.scroll-cue {
-  position: absolute;
-  bottom: clamp(1.5rem, 5vh, 3rem);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1;
-  color: var(--scene-dim);
-  animation: cue 1.8s ease-in-out infinite;
-}
+.scroll-cue { position: absolute; bottom: 0.8rem; left: 50%; z-index: 1; color: var(--scene-dim); animation: cue 1.8s ease-in-out infinite; }
 @keyframes cue {
   0%, 100% { transform: translate(-50%, 0); opacity: 0.5; }
   50% { transform: translate(-50%, 8px); opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .scroll-cue { animation: none; }
-}
 
-/* ---- misc type -------------------------------------------------------- */
+/* ---- type -------------------------------------------------------------- */
 
-.muted-fine {
-  color: var(--scene-dim);
-  font-size: clamp(0.82rem, 2vw, 0.95rem);
-  line-height: 1.4;
-}
-
-/* position-tinted badge */
-.player-pos { color: #fff; }
-.pos-qb { background: #e64980; }
-.pos-rb { background: #2f9e44; }
-.pos-wr { background: #1971c2; }
-.pos-te { background: #f08c00; }
-.pos-k  { background: #7048e8; }
-.pos-def { background: #495057; }
-.pos-na { background: #495057; }
-
-/* inline mini position pill (used under a headshot name) */
-.pill-pos {
-  display: inline-block;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.62rem;
-  letter-spacing: 0.04em;
-  padding: 0.02rem 0.3rem;
-  border-radius: 0.3rem;
-  color: #fff;
-  vertical-align: middle;
-}
-
-/* ---- headshots -------------------------------------------------------- */
-
-.headshot {
-  flex: none;
-  display: inline-flex;
-  align-items: flex-end;
-  justify-content: center;
-  border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in srgb, currentColor 22%, #10131a);
-  border: 1.5px solid rgba(255, 255, 255, 0.14);
-  position: relative;
-}
-.headshot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-.headshot-fallback {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.72rem;
-  color: #fff;
-  align-self: center;
-  letter-spacing: 0.02em;
-}
-/* tint the fallback circle by position */
-.headshot.pos-qb { color: #e64980; }
-.headshot.pos-rb { color: #2f9e44; }
-.headshot.pos-wr { color: #1971c2; }
-.headshot.pos-te { color: #f08c00; }
-.headshot.pos-k  { color: #7048e8; }
-.headshot.pos-def { color: #868e96; }
-.headshot.pos-na { color: #868e96; }
-
-/* ---- outlier rings on the race bars ----------------------------------- */
-
-.raceseg.is-out-high {
-  box-shadow: inset 0 0 0 2px #ffd43b, 0 0 10px rgba(255, 212, 59, 0.6);
-  border-radius: 3px;
-}
-.raceseg.is-out-low {
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75);
-  border-radius: 3px;
-}
-
-/* ---- matchup line (who they played) ----------------------------------- */
-
-.matchup { color: var(--scene-dim); font-size: clamp(0.9rem, 2.4vw, 1.1rem); line-height: 1.35; }
-.matchup b { color: var(--scene-ink); }
-.matchup-score { font-family: var(--font-display); font-weight: 700; color: var(--scene-ink); font-variant-numeric: tabular-nums; }
-
-/* ---- low-week core rows ----------------------------------------------- */
-
-.core-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.3rem 0;
-}
-.core-row + .core-row { border-top: 1px solid rgba(255, 255, 255, 0.07); }
-.core-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.core-szn { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; }
-.core-wk { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.95rem; min-width: 3.2rem; text-align: right; }
-
-/* ---- margin by week --------------------------------------------------- */
-
-.marginweeks {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(3px, 1.2vw, 10px);
-  height: clamp(120px, 20vh, 180px);
-}
-.mw-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-.mw-val { font-family: var(--font-display); font-weight: 700; font-size: clamp(0.55rem, 1.5vw, 0.75rem); color: var(--scene-dim); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
-.mw-bar {
-  width: clamp(12px, 3vw, 26px);
-  border-radius: 4px 4px 0 0;
-  background: linear-gradient(to top, #e8590c, #ffa94d);
-  transition: height 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.scene:not(.in) .mw-bar { height: 0 !important; }
-.mw-wk { font-size: clamp(0.5rem, 1.4vw, 0.68rem); color: var(--scene-dim); margin-top: 0.3rem; }
-
-/* ---- MVP head + weekly sparkline -------------------------------------- */
-
-.mvp-head { display: flex; align-items: center; gap: 1rem; }
-.mvp-head .scene-title { line-height: 1; }
-
-.spark {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(3px, 1.4vw, 12px);
-  height: clamp(90px, 16vh, 150px);
-}
-.spark-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-.spark-val { font-family: var(--font-display); font-weight: 700; font-size: clamp(0.5rem, 1.4vw, 0.72rem); color: var(--scene-dim); font-variant-numeric: tabular-nums; margin-bottom: 2px; min-height: 1em; }
-.spark-bar {
-  width: clamp(10px, 2.6vw, 24px);
-  border-radius: 4px 4px 0 0;
-  transition: height 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: var(--sd, 0ms);
-}
-.scene:not(.in) .spark-bar { height: 0 !important; }
-.spark-wk { font-size: clamp(0.5rem, 1.3vw, 0.64rem); color: var(--scene-dim); margin-top: 0.3rem; }
-
-/* ---- standings race --------------------------------------------------- */
-
-.standrace { width: 100%; }
-.standrace-track { position: relative; width: 100%; }
-.standrow {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 44px;
-  display: grid;
-  grid-template-columns: 1.6rem auto minmax(0, 1fr) 2.4fr auto;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0 0.2rem;
-  transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.25, 1);
-  will-change: transform;
-}
-.standrank { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: right; font-variant-numeric: tabular-nums; }
-.standicon {
-  width: 30px; height: 30px; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--tc) 30%, #10131a);
-  border: 1.5px solid var(--tc);
-  overflow: hidden;
-}
-.standicon img { width: 100%; height: 100%; object-fit: cover; }
-.standicon span { font-family: var(--font-display); font-weight: 700; font-size: 0.66rem; color: #fff; }
-.standname { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.standbar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.standbar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.standrec { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.82rem; white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) {
-  .standrow { transition: none; }
-}
-
-/* ---- draft board ------------------------------------------------------ */
-
-.draftboard {
-  max-height: clamp(260px, 44vh, 440px);
-  overflow-y: auto;
-  border-radius: 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  -webkit-overflow-scrolling: touch;
-}
-.db-row {
-  display: grid;
-  grid-template-columns: 2rem auto minmax(0, 1fr) auto auto auto auto;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0.6rem;
-}
-.db-row + .db-row { border-top: 1px solid rgba(255, 255, 255, 0.06); }
-.db-pick { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: right; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.db-name { font-weight: 600; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.db-team { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; }
-.db-adp { font-size: 0.7rem; color: var(--scene-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.db-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
-.db-grade { font-family: var(--font-display); font-weight: 700; font-size: 0.6rem; letter-spacing: 0.06em; padding: 0.12rem 0.4rem; border-radius: 999px; }
-.grade-steal { background: #2fc478; color: #04130b; }
-.grade-good { background: rgba(47, 196, 120, 0.22); color: #6ee7a8; }
-.grade-fine { background: rgba(255, 255, 255, 0.12); color: var(--scene-dim); }
-.grade-meh { background: rgba(240, 120, 40, 0.2); color: #ffb366; }
-.grade-bust { background: #f04646; color: #180404; }
-@media (max-width: 520px) {
-  .db-row { grid-template-columns: 1.7rem auto minmax(0, 1fr) auto auto; }
-  .db-team, .db-adp { display: none; }
-}
-
-/* ---- coaching board --------------------------------------------------- */
-
-.coachboard { display: flex; flex-direction: column; gap: 0.5rem; }
-.cb-row {
-  display: grid;
-  grid-template-columns: 1.4rem minmax(0, 6rem) 1fr auto auto;
-  grid-template-areas: "rank name bar eff bench" "worst worst worst worst worst";
-  align-items: center;
-  gap: 0.2rem 0.55rem;
-  padding: 0.5rem 0.6rem;
-  border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid var(--tc, var(--accent));
-}
-.cb-rank { grid-area: rank; font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: right; }
-.cb-name { grid-area: name; font-weight: 600; font-size: 0.88rem; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
-.cb-bar { grid-area: bar; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.cb-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.scene:not(.in) .cb-bar > span { width: 0 !important; }
-.cb-eff { grid-area: eff; font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
-.cb-bench { grid-area: bench; font-size: 0.68rem; color: var(--scene-dim); white-space: nowrap; }
-.cb-worst { grid-area: worst; font-size: 0.72rem; color: var(--scene-dim); line-height: 1.3; margin-top: 0.1rem; }
-
-/* ---- hero starts ------------------------------------------------------ */
-
-.herolist { display: flex; flex-direction: column; gap: 0.55rem; }
-.hero-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; }
-
-/* ---- verdict receipts ------------------------------------------------- */
-
-.receipts { display: flex; flex-direction: column; gap: 0.5rem; }
-.receipt { display: flex; gap: 0.5rem; color: var(--scene-dim); font-size: clamp(0.9rem, 2.2vw, 1.05rem); line-height: 1.35; }
-.receipt span { font-family: var(--font-display); font-weight: 700; }
-
-/* ---- race bars: slide-to-rank + outlier tags -------------------------- */
-
-.racebars-track.slide {
-  position: relative;
-  display: block;
-  height: clamp(190px, 32vh, 300px);
-  /* columns are absolute, so padding would not reserve label space; margin does */
-  padding-bottom: 0;
-  margin-bottom: 5.6rem;
-  overflow: visible;
-}
-.racebars-track.slide .racecol {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: calc(100% / var(--n, 12));
-  height: 100%;
-  padding: 0 clamp(1px, 0.5vw, 5px);
-  transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.25, 1);
-  will-change: transform;
-}
-@media (prefers-reduced-motion: reduce) { .racebars-track.slide .racecol { transition: none; } }
-.raceseg { position: relative; }
-.raceseg-tag {
-  position: absolute;
-  right: 100%;
-  top: 50%;
-  transform: translateY(-50%);
-  margin-right: 3px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.6rem;
-  color: #ffd43b;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.raceseg.is-out-low .raceseg-tag { color: #fff; }
-
-/* ---- standings line chart --------------------------------------------- */
-
-.standline { width: 100%; }
-.standline svg { width: 100%; height: auto; display: block; }
-.standline .draw { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: draw 1.8s ease forwards; }
-@media (prefers-reduced-motion: reduce) { .standline .draw { stroke-dashoffset: 0; animation: none; } }
-.standline-legend {
-  display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.6rem;
-  font-size: 0.78rem; color: var(--scene-dim);
-}
-.standline-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
-.standline-legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
-
-/* ---- variability scatter ---------------------------------------------- */
-
-.variance { display: flex; flex-direction: column; gap: 0.5rem; }
-.var-row { display: grid; grid-template-columns: 5.5rem 1fr 3rem; align-items: center; gap: 0.6rem; }
-.var-name { font-weight: 600; font-size: 0.82rem; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
-.var-track { position: relative; height: 22px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); }
-.var-mean { position: absolute; top: 2px; bottom: 2px; width: 2px; background: rgba(255, 255, 255, 0.4); transform: translateX(-1px); }
-.var-dot {
-  position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 999px;
-  background: var(--c); transform: translate(-50%, -50%);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--c) 70%, transparent);
-  transition: left 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) { .var-dot { transition: none; } }
-.var-std { font-family: var(--font-display); font-weight: 700; font-size: 0.72rem; color: var(--scene-dim); text-align: right; font-variant-numeric: tabular-nums; }
-
-/* ---- MVP spark avg line ----------------------------------------------- */
-
-.spark { position: relative; }
-.spark-avg { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed rgba(255, 255, 255, 0.55); z-index: 2; pointer-events: none; }
-.spark-avg-tag { position: absolute; right: 0; top: -1.1rem; font-size: 0.64rem; color: rgba(255,255,255,0.7); font-family: var(--font-display); font-weight: 700; }
-
-/* ---- margin ranked lists ---------------------------------------------- */
-
-.margins-stack { display: flex; flex-direction: column; }
-.marginlist { display: flex; flex-direction: column; gap: 0.3rem; }
-.ml-row { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr) auto; align-items: baseline; gap: 0.5rem; font-size: 0.86rem; padding: 0.15rem 0; }
-.ml-row + .ml-row { border-top: 1px solid rgba(255,255,255,0.06); }
-.ml-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
-.ml-teams { font-variant-numeric: tabular-nums; line-height: 1.25; }
-.ml-vs { color: var(--scene-dim); font-size: 0.78rem; }
-.ml-mar { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
-
-/* ---- position MVPs ---------------------------------------------------- */
-
-.posmvp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
-@media (min-width: 720px) { .posmvp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.posmvp { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 0.7rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
-.posmvp.overall { border-color: rgba(255,196,0,0.5); background: rgba(255,196,0,0.08); }
-.posmvp-pos { flex: none; align-self: flex-start; }
-.posmvp .posmvp-pos:not(.pill-pos) { font-family: var(--font-display); font-weight: 700; font-size: 0.68rem; color: #ffc400; }
-.posmvp-name { font-weight: 600; font-size: 0.86rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* ---- draft grade comparison (league) ---------------------------------- */
-
-.gradecompare { display: flex; flex-direction: column; gap: 0.35rem; }
-.gc-head, .gc-row { display: grid; grid-template-columns: minmax(0, 1fr) 2.6rem 4.6rem 2.6rem; align-items: center; gap: 0.5rem; }
-.gc-head { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--scene-dim); padding: 0 0.5rem; }
-.gc-head span:nth-child(2), .gc-head span:nth-child(4) { text-align: center; }
-.gc-row { padding: 0.4rem 0.5rem; border-radius: 0.6rem; background: rgba(255,255,255,0.04); border-left: 3px solid var(--tc); }
-.gc-name { font-weight: 600; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gc-grade { font-family: var(--font-display); font-weight: 700; font-size: 0.92rem; text-align: center; }
-.gc-arrow { font-family: var(--font-display); font-weight: 700; font-size: 0.72rem; text-align: center; font-variant-numeric: tabular-nums; }
-.gc-arrow.up { color: #2fc478; }
-.gc-arrow.down { color: #f04646; }
-.gc-arrow.flat { color: var(--scene-dim); }
-
-/* ---- peak weeks / pick breakdown / wire log / coach weeks (lists) ------ */
-
-.peakweeks, .pickbreak, .wirelog, .coachweeks {
-  display: flex; flex-direction: column;
-  max-height: clamp(240px, 42vh, 420px); overflow-y: auto;
-  border-radius: 0.8rem; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);
-  -webkit-overflow-scrolling: touch;
-}
-.pw-row, .pb-row, .wl-row, .cw-row { display: grid; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
-.pw-row + .pw-row, .pb-row + .pb-row, .wl-row + .wl-row, .cw-row + .cw-row { border-top: 1px solid rgba(255,255,255,0.06); }
-
-.pw-row { grid-template-columns: 2.4rem auto minmax(0, 1fr) 2.8rem auto; }
-.pw-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
-.pw-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pw-pts { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.pw-team { font-size: 0.7rem; color: var(--scene-dim); white-space: nowrap; }
-
-.pb-row { grid-template-columns: 2.4rem auto minmax(0, 1fr) 2.6rem minmax(0, 1.4fr) auto; }
-.pb-pick { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; font-variant-numeric: tabular-nums; }
-.pb-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pb-pts { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.pb-best { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 560px) { .pb-row { grid-template-columns: 2.2rem auto minmax(0,1fr) 2.4rem auto; } .pb-best { display: none; } }
-
-.wl-row { grid-template-columns: 2.3rem auto minmax(0, 1fr) auto auto; }
-.wl-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
-.wl-name { font-weight: 600; min-width: 0; overflow-wrap: break-word; line-height: 1.18; }
-.wl-avg { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; }
-.wl-avg b { color: var(--scene-ink); }
-.wirecol { min-width: 0; }
-@media (max-width: 560px) {
-  .wl-row { grid-template-columns: 1.9rem auto minmax(0,1fr) auto; gap: 0.3rem; }
-  .wl-avg { display: none; }
-  .wl-name { font-size: 0.72rem; }
-}
-
-.cw-row { grid-template-columns: 2.4rem 5.5rem minmax(0, 1fr); }
-.cw-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.72rem; }
-.cw-wasted { font-family: var(--font-display); font-weight: 700; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
-.cw-sub { font-size: 0.74rem; color: var(--scene-dim); overflow-wrap: anywhere; line-height: 1.2; }
-
-/* ---- team draft before/after grade ------------------------------------ */
-
-.draftgrade { display: flex; align-items: center; justify-content: center; gap: clamp(1rem, 6vw, 3rem); }
-.dg-side { text-align: center; }
-.dg-big { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.4rem, 11vw, 4.5rem); line-height: 1; }
-.dg-arrow { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.6rem, 6vw, 2.6rem); }
-
-/* ---- weekly wager: leaderboard ---------------------------------------- */
-
-.betboard { display: flex; flex-direction: column; gap: 0.35rem; }
-.bb-head, .bb-row {
-  display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 3rem 2.8rem 4.2rem 3.4rem;
-  align-items: center; gap: 0.5rem; padding: 0.4rem 0.55rem;
-}
-.bb-head { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.64rem; color: var(--scene-dim); padding-bottom: 0.1rem; }
-.bb-head .bb-clowns, .bb-head .bb-cash { font-size: 0.85rem; }
-.bb-row {
-  border-radius: 0.6rem; background: rgba(255,255,255,0.04); border-left: 3px solid var(--tc);
-  font-size: 0.86rem;
-}
-.bb-rank { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: center; font-size: 0.78rem; }
-.bb-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
-.bb-rec { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--scene-dim); }
-.bb-pct { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-/* clown / cash count columns: fixed width + left-aligned so they stack and
-   count straight down the leaderboard */
-.bb-clowns, .bb-cash { font-size: 0.68rem; line-height: 1; letter-spacing: -0.06em; white-space: nowrap; text-align: left; }
-@media (max-width: 560px) {
-  .bb-head, .bb-row { grid-template-columns: 1.3rem minmax(0, 1fr) 2.5rem 2.3rem 3.6rem 2.8rem; gap: 0.35rem; }
-}
-
-/* ---- weekly wager: risk/reward scatter -------------------------------- */
-
-.betscatter { width: 100%; }
-.betscatter svg { width: 100%; height: auto; display: block; overflow: visible; }
-.bs-grid { stroke: rgba(255,255,255,0.1); stroke-width: 1; }
-.bs-grid.bs-faint { stroke: rgba(255,255,255,0.05); }
-.bs-grid.bs-mid { stroke: rgba(255,255,255,0.28); stroke-dasharray: 4 4; }
-.bs-axis { fill: var(--scene-dim); font-size: 12px; font-family: var(--font-display); font-weight: 700; }
-.bs-axislabel { fill: var(--scene-dim); font-size: 12px; letter-spacing: 0.04em; }
-.bs-label { font-size: 12px; font-family: var(--font-display); font-weight: 700; paint-order: stroke; stroke: rgba(0,0,0,0.55); stroke-width: 3px; }
-.bs-pt { opacity: 0; transform: scale(0.3); transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.2,1.3,0.4,1); transition-delay: var(--d); }
-.betscatter .bs-pt circle { filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 0%, transparent)); }
-.scene.in .betscatter .bs-pt { opacity: 1; transform: scale(1); }
-@media (prefers-reduced-motion: reduce) { .bs-pt { transition: none; opacity: 1; transform: none; } }
-
-/* ---- weekly wager: superlative awards --------------------------------- */
-
-.betawards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
-@media (min-width: 720px) { .betawards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.ba {
-  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto;
-  column-gap: 0.6rem; row-gap: 0.1rem; align-items: center;
-  padding: 0.7rem 0.8rem; border-radius: 0.8rem;
-  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-top: 3px solid var(--tc);
-}
-.ba-icon { grid-row: 1 / 3; font-size: 1.7rem; align-self: center; }
-.ba-label { grid-column: 2; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--scene-dim); }
-.ba-name { grid-column: 2; font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--tc); line-height: 1.1; }
-.ba-value { grid-column: 1 / 3; font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; margin-top: 0.2rem; }
-.ba-foot { grid-column: 1 / 3; font-size: 0.68rem; color: var(--scene-dim); overflow-wrap: break-word; line-height: 1.3; }
-
-/* =======================================================================
-   Iteration 4 — merged slides, lineup, bet logs, animations, no-scroll
-   ======================================================================= */
-
-/* ---- outlier highs/lows (two columns) --------------------------------- */
-.outliers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-.ol-head { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.35rem; }
-.ol-high .ol-head { color: #ffd43b; }
-.ol-low .ol-head { color: #9aa3af; }
-.ol-row { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 0.4rem; padding: 0.25rem 0.4rem; border-left: 3px solid var(--tc); border-radius: 0.4rem; background: rgba(255,255,255,0.03); margin-bottom: 0.3rem; }
-.ol-name { font-weight: 600; font-size: 0.82rem; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
-.ol-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
-.ol-wk { font-size: 0.66rem; color: var(--scene-dim); }
-
-/* ---- highest/lowest week — two columns -------------------------------- */
-.hilo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-.hl-col { padding: 0.7rem 0.8rem; border-radius: 0.8rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }
-.hl-high { border-top: 3px solid #2fc478; }
-.hl-low { border-top: 3px solid #9aa3af; }
-.hl-tag { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--scene-dim); }
-.hl-mega { font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, 9vw, 3.4rem); line-height: 1; margin-top: 0.1rem; }
-.hl-nick { font-weight: 700; font-size: 0.95rem; }
-.hl-match { font-size: 0.72rem; color: var(--scene-dim); margin-top: 0.15rem; line-height: 1.25; }
-.hl-players { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
-.hl-p { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.4rem; }
-.hl-p-name { font-size: 0.78rem; font-weight: 600; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
-.hl-p-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-
-/* ---- all-league lineup (vertical, fantasy-app style) ------------------ */
-.lineup { display: flex; flex-direction: column; gap: 0.4rem; }
-.lu-row { display: grid; grid-template-columns: 3rem auto minmax(0,1fr) auto auto; align-items: center; gap: 0.6rem; padding: 0.35rem 0.6rem; border-radius: 0.6rem; background: rgba(255,255,255,0.04); }
-.lu-slot { flex: none; min-width: 2.6rem; text-align: center; font-size: 0.66rem; }
-.lu-name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lu-team { font-size: 0.72rem; color: var(--scene-dim); white-space: nowrap; }
-.lu-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; font-variant-numeric: tabular-nums; color: #ffc400; }
-
-/* ---- steal & bust (two columns) --------------------------------------- */
-.stealbust { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
-.sb-col { padding: 0.8rem 0.9rem; border-radius: 0.8rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }
-.sb-steal { border-top: 3px solid #2fc478; }
-.sb-bust { border-top: 3px solid #f04646; }
-.sb-tag { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; }
-.sb-head { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
-.sb-name { font-family: var(--font-display); font-weight: 700; font-size: clamp(1rem, 3.6vw, 1.4rem); line-height: 1.05; }
-.sb-line { font-size: 0.84rem; margin-top: 0.5rem; line-height: 1.3; }
-.sb-sub { font-size: 0.74rem; color: var(--scene-dim); margin-top: 0.35rem; line-height: 1.3; }
-
-/* ---- peak bar chart (individual) -------------------------------------- */
-.peakbars { width: 100%; }
-.peakbars svg { width: 100%; height: auto; display: block; overflow: visible; }
-.pb-bar { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); transition: transform 0.6s cubic-bezier(0.2,0.8,0.2,1); transition-delay: var(--d); }
-.scene.in .pb-bar { transform: scaleY(1); }
-.pb-total, .pb-top, .pb-name, .pb-wk { opacity: 0; transition: opacity 0.4s ease; transition-delay: var(--d); }
-.scene.in .pb-total, .scene.in .pb-top, .scene.in .pb-name, .scene.in .pb-wk { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .pb-bar { transform: none; transition: none; }
-  .pb-total, .pb-top, .pb-name, .pb-wk { opacity: 1; transition: none; }
-}
-
-/* ---- trade winner rises above the loser -------------------------------- */
-.trade-card.is-graded .trade-sides { display: flex; flex-direction: column; gap: 0.6rem; }
-.trade-card.is-graded .trade-side.is-winner { order: 0; }
-.trade-card.is-graded .trade-side.is-loser { order: 1; }
-.scene .trade-side.is-winner { transform: translateY(10px); opacity: 0.001; }
-.scene.in .trade-side.is-winner { animation: tradeRise 0.75s cubic-bezier(0.2,1,0.3,1) 0.15s both; }
-.scene .trade-side.is-loser { opacity: 0.001; }
-.scene.in .trade-side.is-loser { animation: tradeSink 0.6s ease 0.1s both; }
-.trade-card.is-graded .trade-side.is-winner { box-shadow: 0 0 0 1px color-mix(in srgb, var(--tc) 55%, transparent), 0 10px 30px -12px color-mix(in srgb, var(--tc) 60%, transparent); }
-@keyframes tradeRise { from { transform: translateY(14px) scale(0.98); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
-@keyframes tradeSink { from { transform: translateY(-6px); opacity: 0; } to { transform: translateY(0); opacity: 0.82; } }
-.trade-card.is-graded .trade-side.is-loser { opacity: 0.82; }
-@media (prefers-reduced-motion: reduce) {
-  .scene .trade-side.is-winner, .scene .trade-side.is-loser { opacity: 1; transform: none; animation: none; }
-}
-
-/* ---- individual bet log (two columns, no scroll) ---------------------- */
-.betlog-cols, .pickbreak-cols, .wirelog-cols, .coachweeks-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: start; }
-.betlog { display: flex; flex-direction: column; border-radius: 0.6rem; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); overflow: hidden; }
-.bl-row { display: grid; grid-template-columns: 2rem 3.7rem minmax(0,1fr); align-items: start; gap: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.74rem; }
-.bl-row + .bl-row { border-top: 1px solid rgba(255,255,255,0.06); }
-.bl-wk { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.66rem; padding-top: 0.1rem; }
-.bl-res { font-family: var(--font-display); font-weight: 800; font-size: 0.58rem; letter-spacing: 0.03em; align-self: start; padding: 0.12rem 0.2rem; border-radius: 0.3rem; text-align: center; line-height: 1.15; }
-.bl-res-won { color: #2fc478; background: rgba(47,196,120,0.14); }
-.bl-res-lost { color: #f04646; background: rgba(240,70,70,0.14); }
-.bl-res-push { color: #9aa3af; background: rgba(154,163,175,0.14); }
-.bl-res-duck { color: #ffb020; background: rgba(240,140,0,0.16); }
-.bl-res-backer { color: #c678dd; background: rgba(198,120,221,0.16); }
-.bl-body { min-width: 0; }
-.bl-wager { display: block; font-weight: 600; line-height: 1.2; }
-.bl-det { display: block; font-size: 0.64rem; color: var(--scene-dim); line-height: 1.25; overflow-wrap: anywhere; }
-.bl-row.bl-duck .bl-wager { color: #ffb020; }
-.duck-warn { border: 1px solid rgba(240,70,70,0.45) !important; }
-
-/* ---- no-scroll overrides for the paginated lists ---------------------- */
-.pickbreak-cols .pickbreak, .wirelog-cols .wirelog, .coachweeks-cols .coachweeks { max-height: none; overflow: visible; }
-.pb-row { grid-template-columns: 2.1rem auto minmax(0,1fr) 2.4rem auto; }
-.pb-miss { font-size: 0.64rem; color: #f0886e; white-space: nowrap; }
-.pb-name { display: block; }
-
-/* ---- MVP spark avg label — lift above the bars ------------------------ */
-.spark-avg { z-index: 6; }
-.spark-avg-tag {
-  right: 0; top: -1.5rem;
-  background: rgba(8,10,16,0.82); color: #fff; z-index: 7;
-  padding: 0.05rem 0.35rem; border-radius: 0.3rem;
-  border: 1px solid rgba(255,255,255,0.18);
-}
-
-/* ---- animated standings head dot -------------------------------------- */
-.standline-head { filter: drop-shadow(0 0 4px rgba(255,255,255,0.35)); }
-
-/* ---- mobile: keep merged slides to two tight columns ------------------ */
-@media (max-width: 560px) {
-  .lu-row { grid-template-columns: 2.6rem auto minmax(0,1fr) auto; }
-  .lu-team { display: none; }
-  .bl-row { grid-template-columns: 1.8rem 3.5rem minmax(0,1fr); font-size: 0.7rem; }
-  .hl-match { font-size: 0.66rem; }
-  /* two-column draft board: drop per-pick grade chip (shown in steals/busts),
-     shrink row and let the name + whiff flag wrap so nothing clips off-screen */
-  .pickbreak-cols .pb-row { grid-template-columns: 1.9rem 24px minmax(0,1fr) auto; gap: 0.3rem; font-size: 0.7rem; padding: 0.35rem 0.4rem; }
-  .pickbreak-cols .db-grade { display: none; }
-  .pickbreak-cols .pb-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
-  .pickbreak-cols .pb-miss { display: block; white-space: normal; margin-top: 0.05rem; }
-}
-
-/* ---- race bars (points by owner, by week) ----------------------------- */
-
-.racebars { width: 100%; }
-.racebars-head {
+.head { margin-bottom: 0.8rem; }
+.head h2, .open h1, .intro h1 {
   font-family: var(--font-display);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.78rem;
-  color: var(--scene-dim);
-  margin-bottom: 0.5rem;
-}
-.racebars-track {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(2px, 1vw, 8px);
-  height: clamp(150px, 26vh, 240px);
-  /* room below the bars for the hung vertical owner labels */
-  padding-bottom: 4.2rem;
-  overflow: visible;
-}
-.racecol {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: 100%;
-  justify-content: flex-end;
-}
-.racecol-total {
-  font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(0.6rem, 1.6vw, 0.82rem);
-  font-variant-numeric: tabular-nums;
-  margin-bottom: 2px;
-  min-height: 1em;
+  line-height: 1;
+  text-wrap: balance;
 }
-.racecol-bar {
-  width: clamp(14px, 3vw, 30px);
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-start;
-  border-radius: 4px 4px 0 0;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.05);
-}
-.raceseg {
-  width: 100%;
-  transition: height 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.4s ease;
-  border-bottom: 1px solid rgba(6, 7, 10, 0.55);
-}
-.racecol-label {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(0.5rem, 1.4vw, 0.64rem);
-  letter-spacing: 0.01em;
-  color: var(--scene-dim);
-  /* hang the full name vertically below the bar — no truncation */
-  writing-mode: vertical-rl;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  max-height: 5.2rem;
-  margin-top: 0.3rem;
-}
-@media (prefers-reduced-motion: reduce) {
-  .raceseg { transition: none; }
-}
+.head h2 { font-size: clamp(1.7rem, 7.6vw, 2.7rem); }
+.head p { margin-top: 0.25rem; font-size: 0.92rem; line-height: 1.3; color: var(--scene-dim); }
 
-/* ---- season line graphic ---------------------------------------------- */
+.open { text-align: center; }
+.open h1 { font-size: clamp(3.4rem, 19vw, 7rem); }
+.open p { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.4rem, 7vw, 2.4rem); color: var(--accent); }
+.facewall { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.4rem; }
 
-.seasonline { width: 100%; }
-.seasonline svg { width: 100%; height: auto; display: block; }
-.seasonline .draw {
-  stroke-dasharray: 2000;
-  stroke-dashoffset: 2000;
-  animation: draw 1.6s ease forwards;
-}
-.seasonline .draw:nth-of-type(odd) { animation-delay: 0.1s; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .seasonline .draw { stroke-dashoffset: 0; animation: none; }
-}
-.seasonline-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.1rem;
-  margin-top: 0.75rem;
-  font-size: 0.8rem;
-  color: var(--scene-dim);
-}
-.seasonline-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-.seasonline-legend i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
-.seasonline-legend i.dash { background: repeating-linear-gradient(to right, rgba(255,255,255,0.6) 0 4px, transparent 4px 8px); }
+.intro { text-align: center; }
+.intro img:not(.ownerface) { height: min(46dvh, 21rem); width: auto; margin: 0 auto; }
+.intro .ownerface { margin: 0 auto 1rem; }
+.intro h1 { font-size: clamp(1.9rem, 9vw, 3.6rem); }
+.intro p { font-family: var(--font-display); font-weight: 700; font-size: clamp(4rem, 24vw, 7.5rem); line-height: 1; }
 
-/* ---- scoring ladder --------------------------------------------------- */
+.verdict { text-align: center; }
+.verdict .ownerface { margin: 0 auto; }
+.verdict p { margin-top: 1.4rem; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.5rem, 7vw, 2.4rem); line-height: 1.15; text-wrap: balance; }
 
-.ladder { display: flex; flex-direction: column; gap: 0.4rem; }
-.ladder-row {
-  display: grid;
-  grid-template-columns: 1.4rem minmax(0, 8rem) 1fr auto;
-  align-items: center;
-  gap: 0.6rem;
-}
-.ladder-rank { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); text-align: right; }
-.ladder-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ladder-bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.ladder-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.9s cubic-bezier(0.2,0.7,0.2,1); }
-.scene:not(.in) .ladder-bar > span { width: 0 !important; }
-.ladder-val { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+/* ---- faces ------------------------------------------------------------- */
 
-/* ---- team grid -------------------------------------------------------- */
-
-.team-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-}
-@media (min-width: 640px) { .team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.team-card {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.7rem 0.8rem;
-  border-radius: 0.8rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-left: 4px solid var(--tc, var(--accent));
-  text-decoration: none;
-  color: var(--scene-ink);
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-.team-card:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.1); }
-.team-card.is-current { outline: 2px solid var(--tc); }
-.team-card-icon {
-  flex: none;
-  width: 38px; height: 38px; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--tc) 30%, #10131a);
-  border: 1.5px solid var(--tc);
-  overflow: hidden;
-}
-.team-card-icon img { width: 100%; height: 100%; object-fit: cover; }
-.team-card-icon span { font-family: var(--font-display); font-weight: 700; font-size: 0.78rem; color: #fff; }
-.team-card-body { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
-.team-card-abbr { font-family: var(--font-display); font-weight: 700; font-size: 0.82rem; color: var(--tc); letter-spacing: 0.02em; }
-.team-card-name { font-weight: 600; font-size: 0.88rem; line-height: 1.15; overflow-wrap: break-word; }
-.team-card-mgr { font-size: 0.74rem; color: var(--scene-dim); }
-
-/* ---- trade card ------------------------------------------------------- */
-
-.trade-card { width: 100%; }
-.trade-sides {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.6rem;
-}
-@media (min-width: 640px) { .trade-sides { grid-template-columns: 1fr 1fr; } }
-.trade-side {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-top: 3px solid var(--tc, var(--accent));
-  border-radius: 0.8rem;
-  padding: 0.85rem 0.95rem;
-}
-.trade-side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.trade-team { font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; line-height: 1.1; }
-.trade-win {
-  font-family: var(--font-display); font-weight: 700; font-size: 0.66rem; letter-spacing: 0.08em;
-  background: #2fc478; color: #04130b; padding: 0.15rem 0.45rem; border-radius: 999px;
-}
-.trade-got { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.68rem; color: var(--scene-dim); margin-top: 0.6rem; }
-.trade-swing { font-family: var(--font-display); font-weight: 700; font-size: 0.9rem; margin-top: 0.7rem; }
-.trade-faab {
-  margin-top: 0.5rem;
-  display: inline-block;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #ffd43b;
-  background: rgba(255, 212, 59, 0.14);
-  border: 1px solid rgba(255, 212, 59, 0.35);
-  padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-}
-.trade-verdict {
-  margin-top: 0.7rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 0.7rem;
-  font-size: 0.95rem;
-  line-height: 1.35;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-.trade-verdict.tone-good { border-color: rgba(47, 196, 120, 0.4); }
-.trade-verdict.tone-bad { border-color: rgba(240, 70, 70, 0.4); }
-
-/* ======================================================================== */
-/* Iteration 5 — 2 all-league teams, FAAB book, commented draft board,      */
-/* optimal records, trade headers, $10 risk, clown/cash columns             */
-/* ======================================================================== */
-
-/* ---- big owner names atop every trade card ---------------------------- */
-.trade-card-head { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.4rem 0.6rem; margin-bottom: 0.8rem; text-align: center; }
-.trade-head-wrap { display: inline-flex; align-items: center; gap: 0.4rem 0.6rem; }
-.trade-head-x { color: var(--scene-dim); font-size: 1.1rem; }
-.trade-head-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.3rem, 5.5vw, 2.1rem); line-height: 1; }
-
-/* ---- 1st & 2nd team all-league (two lineups side by side) -------------- */
-.lineups2 { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(0.6rem, 3vw, 1.4rem); }
-.lineup-col { min-width: 0; }
-.lineup-col-head { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.72rem; color: var(--scene-dim); margin-bottom: 0.45rem; }
-.lu2-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.4rem; padding: 0.32rem 0.1rem; }
-.lu2-row + .lu2-row { border-top: 1px solid rgba(255,255,255,0.06); }
-.lu2-name { font-weight: 600; font-size: 0.82rem; overflow-wrap: anywhere; line-height: 1.18; }
-/* owner photo(s) in place of the position pill; two = the player was traded */
-.lu-owners { display: inline-flex; align-items: center; flex: none; }
-.lu-face { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; object-position: center; border: 1.5px solid var(--accent); background: rgba(255,255,255,0.08); flex: none; }
-.lu-face + .lu-face { margin-left: -10px; }
-.lu-face-txt { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 0.6rem; color: #0b0b0f; }
-
-/* owner cut-out hero on the team intro slide */
-.owner-hero { display: flex; justify-content: center; }
-.owner-hero-img {
-  height: clamp(130px, 26vh, 240px);
-  width: auto;
-  max-width: 88%;
-  object-fit: contain;
-  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.55))
-          drop-shadow(0 0 22px color-mix(in srgb, var(--tc) 45%, transparent));
-}
-
-/* ---- the whole board: one pick per row, with a verdict comment --------- */
-.board { display: flex; flex-direction: column; }
-.board-row { display: grid; grid-template-columns: 2.6rem 30px minmax(0, 1fr); align-items: start; gap: 0.5rem; padding: 0.5rem 0.15rem; }
-.board-row + .board-row { border-top: 1px solid rgba(255,255,255,0.07); }
-.br-pick { font-family: var(--font-display); font-weight: 700; color: var(--scene-dim); font-size: 0.74rem; font-variant-numeric: tabular-nums; padding-top: 0.2rem; }
-.br-body { min-width: 0; }
-.br-top { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.br-name { font-weight: 700; font-size: 0.92rem; }
-.br-pos { font-size: 0.58rem; }
-.br-pts { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--scene-dim); font-size: 0.78rem; margin-left: auto; }
-.br-note { font-size: 0.78rem; color: var(--scene-dim); line-height: 1.3; margin-top: 0.2rem; overflow-wrap: anywhere; }
-.br-miss { color: #f0886e; }
-
-/* ---- $10-a-bet money-at-risk strip ------------------------------------ */
-.riskedlist { display: flex; flex-direction: column; gap: 0.35rem; }
-.rk-row { display: grid; grid-template-columns: minmax(0, 1fr) 1fr 3rem 3.2rem; align-items: center; gap: 0.5rem; font-size: 0.82rem; border-left: 3px solid var(--tc); padding: 0.32rem 0.55rem; background: rgba(255,255,255,0.04); border-radius: 0.5rem; }
-.rk-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
-.rk-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.rk-bar > span { display: block; height: 100%; border-radius: 999px; transition: width 0.9s cubic-bezier(0.2,0.7,0.2,1); }
-.scene:not(.in) .rk-bar > span { width: 0 !important; }
-.rk-amt { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
-.rk-bets { font-size: 0.7rem; color: var(--scene-dim); text-align: right; white-space: nowrap; }
-@media (max-width: 560px) {
-  .rk-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .rk-bar { display: none; }
-}
-
-/* =======================================================================
-   Owner faces — the one face system, reused across every scene
-   ======================================================================= */
 .ownerface {
-  border-radius: 50%;
+  flex: none;
+  display: block;
+  border-radius: 999px;
   object-fit: cover;
   object-position: center top;
-  border: 2px solid var(--tc, var(--accent));
-  background: #0b0b0f;
-  flex: none;
-  vertical-align: middle;
-  display: inline-block;
+  background: color-mix(in srgb, var(--tc) 45%, #10131a);
+  border: 3px solid var(--tc);
 }
-.ownerface-txt {
-  display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--font-display); font-weight: 800; color: #0b0b0f;
-  font-size: 0.7em; line-height: 1; letter-spacing: 0.02em;
-}
-/* a single owner, spotlighted */
-.owner-callout { display: flex; align-items: center; gap: 0.85rem; text-align: left; }
-.owner-callout .ownerface { box-shadow: 0 0 0 3px rgba(0,0,0,0.35), 0 6px 18px rgba(0,0,0,0.45); }
-.hl-face { display: block; margin: 0.45rem auto 0.1rem; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
-.verdict-face { display: block; margin: 0 auto; box-shadow: 0 0 40px -6px var(--tc); }
-.trade-head-face { box-shadow: 0 2px 12px rgba(0,0,0,0.45); }
-/* a face tucked into a leaderboard name cell */
-.cb-name, .bb-name, .rk-name { display: flex; align-items: center; gap: 0.4rem; }
-.gc-name {
-  display: flex; align-items: center; gap: 0.4rem;
-  white-space: normal; overflow: visible; text-overflow: clip;
-  font-weight: 600; font-size: 0.86rem; min-width: 0;
-}
-.ml-teams .ownerface { margin: 0 0.1rem; }
-/* bet-award: the owner's face carries the card, emoji becomes a badge */
-.ba-facewrap { grid-row: 1 / 3; grid-column: 1; position: relative; display: inline-flex; align-self: center; }
-.ba-facewrap .ba-icon {
-  position: absolute; right: -5px; bottom: -5px; grid-row: auto;
-  font-size: 1rem; line-height: 1; padding: 1px 2px;
-  background: #0b0b0f; border-radius: 50%;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+.ownerface-txt { display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; color: #fff; }
+.is-loser { filter: grayscale(1) brightness(0.72); }
+
+.headshot { flex: none; display: block; border-radius: 999px; object-fit: cover; object-position: top center; background: #262c38; border: 2px solid #0a0c12; }
+.headshot-fallback { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; color: #fff; }
+
+.face { position: relative; flex: none; display: inline-block; }
+.face-player { position: absolute; right: -10%; bottom: -4%; }
+
+/* ---- bars with faces --------------------------------------------------- */
+
+.fb { position: relative; }
+.fb-step { position: absolute; right: 0; bottom: 100%; margin-bottom: 0.8rem; font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--accent); }
+.fb-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, 0.22); }
+.fb-row { position: absolute; inset: 0 0 auto 0; transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.fb-row > * { position: absolute; }
+.fb-bar { top: 15%; height: 70%; transition: width 0.55s ease; }
+.fb-face { top: 50%; margin-top: calc(var(--face) / -2); transition: left 0.55s ease, right 0.55s ease; }
+.fb-text { top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.12; white-space: nowrap; }
+.fb-text b { font-weight: 700; font-size: 0.86rem; }
+.fb-text small { font-weight: 600; font-size: 0.76rem; }
+.fb-tip { top: 0; bottom: 0; display: flex; align-items: center; font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; font-variant-numeric: tabular-nums; transition: left 0.55s ease; }
+
+.fb-total { --run: calc(100% - var(--face) - var(--room)); }
+.fb-total .fb-bar { left: 0; width: calc(var(--run) * var(--f) + var(--face) / 2); border-radius: 6px 0 0 6px; filter: brightness(0.62); }
+.fb-total .fb-face { left: calc(var(--run) * var(--f)); }
+.fb-total .fb-text { left: 0.6rem; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); }
+.fb-total .fb-tip { left: calc(var(--run) * var(--f) + var(--face) + 5px); }
+
+.fb-split { --run: calc(50% - var(--face)); }
+.fb-split .fb-bar { left: 50%; width: calc(var(--run) * var(--f) + var(--face) / 2); }
+.fb-split .fb-face { left: calc(50% + var(--run) * var(--f)); }
+.fb-split .fb-text { right: calc(50% + 0.6rem); align-items: flex-end; }
+.fb-split .is-neg .fb-bar { left: auto; right: 50%; }
+.fb-split .is-neg .fb-face { left: auto; right: calc(50% + var(--run) * var(--f)); }
+.fb-split .is-neg .fb-text { right: auto; left: calc(50% + 0.6rem); align-items: flex-start; }
+
+/* ---- margins ----------------------------------------------------------- */
+
+.margins + .margins { margin-top: 1.1rem; }
+.margins .head { margin-bottom: 0.4rem; }
+.margins .head h2 { font-size: clamp(1.45rem, 6.4vw, 2.1rem); }
+.mg { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.35rem; }
+.mg-body { flex: 1; min-width: 0; line-height: 1.2; }
+.mg-body p { font-size: 0.88rem; }
+.mg-body small { font-size: 0.76rem; color: var(--scene-dim); }
+.mg-track { position: relative; height: 1.45rem; margin: 0.1rem 0; border-radius: 5px; background: rgba(255, 255, 255, 0.08); }
+.mg-track b { position: relative; display: block; padding-left: 0.5rem; line-height: 1.45rem; font-family: var(--font-display); font-size: 1rem; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.mg-bar { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--w)); border-radius: 5px; }
+.wrap .mg-bar.good { background: #1c8f57; }
+.wrap .mg-bar.bad { background: #c23434; }
+.is-live .mg-bar { width: 0; transition: width 0.9s 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.is-live .scene.in .mg-bar { width: calc(100% * var(--w)); }
+
+/* ---- hero + duo -------------------------------------------------------- */
+
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero-tag { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin-bottom: 0.6rem; }
+.hero-name { margin-top: 0.7rem; font-weight: 700; font-size: 1.15rem; line-height: 1.1; }
+.hero-val { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.7rem, 13vw, 4.6rem); line-height: 1; white-space: nowrap; }
+.hero-line { margin-top: 0.3rem; font-size: 0.95rem; line-height: 1.35; color: var(--scene-dim); }
+.hero-line b { color: var(--scene-ink); }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-top: 1.2rem; }
+
+/* ---- move rows, trades, awards ----------------------------------------- */
+
+.stack { display: flex; flex-direction: column; gap: 0.55rem; }
+.mv { display: flex; align-items: center; gap: 1rem; }
+.mv-body { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.mv-body b { font-size: 1.05rem; }
+.mv-body span { font-size: 0.86rem; color: var(--scene-dim); }
+.mv-val { flex: none; min-width: 3.4rem; text-align: center; line-height: 1; }
+.mv-val b { display: block; font-family: var(--font-display); font-size: 1.75rem; }
+.mv-val small { font-size: 0.7rem; color: var(--scene-dim); }
+
+.tr { display: flex; align-items: center; gap: 0.9rem; padding: 0.35rem 0; }
+.tr-faces { position: relative; flex: none; width: 118px; height: 112px; }
+.tr-win { position: absolute; left: 0; top: 0; z-index: 1; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }
+.tr-lose { position: absolute; right: 0; bottom: 0; }
+.tr-body { flex: 1; min-width: 0; line-height: 1.25; }
+.tr-top { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 1.05rem; }
+.tr-sub { margin-top: 0.4rem; font-size: 0.85rem; }
+.tr-got { font-size: 0.8rem; color: var(--scene-dim); }
+
+.awards { display: flex; flex-direction: column; gap: 0.5rem; }
+.aw { display: flex; align-items: center; gap: 0.9rem; }
+.aw > div { flex: 1; min-width: 0; }
+.aw-icon { position: absolute; right: -8px; bottom: -4px; font-size: 1.4rem; }
+.aw-top { display: flex; justify-content: space-between; gap: 0.6rem; font-family: var(--font-display); font-size: 1.15rem; line-height: 1.15; }
+.aw-val { color: var(--accent); }
+.aw-foot { font-size: 0.86rem; line-height: 1.3; color: var(--scene-dim); }
+
+/* ---- tables ------------------------------------------------------------ */
+
+.tbl-row { display: grid; align-items: center; gap: 0.45rem; padding: 1.5px 0; border-top: 1px solid rgba(255, 255, 255, 0.07); font-size: 0.95rem; text-align: center; font-variant-numeric: tabular-nums; }
+.tbl-row .face { display: block; }
+.tbl-head { align-items: end; border: 0; padding-bottom: 0.3rem; font-size: 0.7rem; line-height: 1.15; color: var(--scene-dim); }
+.tbl-name { text-align: left; font-size: 0.92rem; line-height: 1.1; }
+.tbl-rank { color: var(--scene-dim); font-weight: 700; }
+.tbl-draft .tbl-row { grid-template-columns: 38px 1fr 5rem 5.4rem; }
+.tbl-coach .tbl-row { grid-template-columns: 38px 1fr 3.4rem 3.2rem 4.2rem; }
+.tbl-bets .tbl-row { grid-template-columns: 1rem 36px 1fr 2.8rem 5.2rem 2.9rem 2.9rem; gap: 0.25rem; white-space: nowrap; font-size: 0.88rem; }
+.tbl-bets .tbl-name { font-size: 0.82rem; white-space: normal; }
+.tbl-bets .tbl-head, .emo { white-space: normal; }
+.emo { font-size: 0.95rem; line-height: 1.05; letter-spacing: -0.12em; }
+
+.grade { justify-self: center; min-width: 2.3rem; border-radius: 6px; font-family: var(--font-display); font-weight: 700; background: #39404e; }
+.g-a { background: #1c8f57; }
+.g-b { background: #2f6fd0; }
+.g-c { background: #a87411; }
+
+/* ---- team pages -------------------------------------------------------- */
+
+.ledger-top { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.8rem; }
+.ledger-top .head { margin: 0; }
+.ledger > div { display: grid; grid-template-columns: 1fr auto 3rem; gap: 0.7rem; align-items: baseline; padding: 0.42rem 0; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.ledger span { font-size: 0.92rem; color: var(--scene-dim); }
+.ledger b:last-child { text-align: right; font-family: var(--font-display); font-size: 1.25rem; }
+
+.chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin-top: 1.3rem; text-align: center; line-height: 1.2; }
+.chips > div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.chips b { margin-top: 0.2rem; font-size: 0.8rem; }
+.chips small { font-size: 0.78rem; }
+
+.list { margin-top: 0.8rem; }
+.list h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
+.list > p { color: var(--scene-dim); }
+.list > div { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.4rem; line-height: 1.2; }
+.list span:not(.headshot) { flex: 1; min-width: 0; font-weight: 600; }
+.list span small { display: block; font-weight: 400; font-size: 0.8rem; color: var(--scene-dim); }
+.list > div > b { font-family: var(--font-display); font-size: 1.1rem; }
+
+.board { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(8, auto); grid-auto-flow: column; gap: 0.4rem 0.6rem; }
+.board > div { display: flex; align-items: center; gap: 0.4rem; min-width: 0; padding: 0.35rem 0.5rem; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
+.board .is-good { background: rgba(53, 212, 133, 0.2); }
+.board .is-bad { background: rgba(255, 92, 92, 0.22); }
+.board small { width: 1rem; font-size: 0.72rem; color: var(--scene-dim); }
+.board span:not(.headshot) { flex: 1; min-width: 0; font-size: 0.82rem; line-height: 1.1; font-weight: 600; }
+.board b { font-family: var(--font-display); font-size: 1.1rem; }
+
+.bets > div { display: grid; grid-template-columns: 3.6rem 1fr auto; align-items: center; gap: 0.5rem; padding: 0.3rem 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.bets small { font-size: 0.78rem; color: var(--scene-dim); }
+.bets span { font-size: 0.88rem; line-height: 1.2; }
+
+.tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem 0.4rem; }
+.tgrid a { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; color: inherit; text-decoration: none; }
+.tgrid b { margin-top: 0.2rem; font-size: 0.86rem; }
+.tgrid small { font-size: 0.78rem; color: var(--scene-dim); }
+.tgrid .is-current { opacity: 0.45; }
+
+/* ---- bigger screens ---------------------------------------------------- */
+
+@media (min-width: 700px) {
+  .scene { padding-left: 2.5rem; padding-right: 2.5rem; }
+  .rail { right: 1rem; }
+  .rail button { width: 8px; height: 8px; }
+  .rail button[aria-current="true"] { height: 22px; }
+  .tgrid { grid-template-columns: repeat(4, 1fr); gap: 1.2rem; }
 }
 
-/* =======================================================================
-   Schedule luck — real record vs an all-play record
-   ======================================================================= */
-.luckboard { display: flex; flex-direction: column; gap: 0.35rem; }
-.luck-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto minmax(90px, 160px) 2.6ch;
-  align-items: center; gap: 0.5rem;
-  padding: 0.3rem 0.55rem; border-left: 3px solid var(--tc);
-  border-radius: 0.45rem; background: rgba(255,255,255,0.03);
-}
-.luck-name { font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
-.luck-rec { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
-.luck-ap { font-size: 0.72rem; color: var(--scene-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.luck-track { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.06); }
-.luck-track::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,0.28); }
-.luck-fill { position: absolute; top: 0; bottom: 0; border-radius: 5px; min-width: 2px; }
-.luck-val { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
-@media (max-width: 560px) {
-  .luck-row { grid-template-columns: minmax(0, 1fr) auto auto 2.6ch; }
-  .luck-track { display: none; }
-  .luck-ap-tag { display: none; }
-}
-
-/* =======================================================================
-   Decisive moves — the calls that swung a game
-   ======================================================================= */
-.moves { display: flex; flex-direction: column; gap: 1rem; }
-.move-group { display: flex; flex-direction: column; gap: 0.4rem; }
-.move-head { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 800; }
-.move-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.6rem; }
-.move-body { min-width: 0; flex: 1; }
-.move-name { font-weight: 700; font-size: 0.92rem; line-height: 1.15; overflow-wrap: break-word; }
-.move-sub { font-size: 0.72rem; color: var(--scene-dim); line-height: 1.45; }
-.move-pts { text-align: right; flex: none; }
-.move-big { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; font-variant-numeric: tabular-nums; line-height: 1; }
-.move-fine { font-size: 0.6rem; color: var(--scene-dim); text-transform: uppercase; letter-spacing: 0.08em; }
-.move-badge { font-size: 0.56rem; font-weight: 800; letter-spacing: 0.08em; border: 1px solid; border-radius: 999px; padding: 1px 6px; vertical-align: middle; margin-left: 0.3rem; white-space: nowrap; }
-
-/* =======================================================================
-   Phones: give names the room they need, so none break mid-word or run
-   into the bar beside them
-   ======================================================================= */
-@media (max-width: 560px) {
-  .cb-row { grid-template-columns: 1.2rem minmax(0, 6.6rem) minmax(0, 1fr) auto auto; column-gap: 0.45rem; }
-  .cb-name { font-size: 0.8rem; }
-  .bb-head, .bb-row { grid-template-columns: 1rem minmax(0, 1fr) 2.1rem 2.1rem 2.8rem 2.8rem; }
-  .bb-name { font-size: 0.78rem; overflow-wrap: break-word; line-height: 1.15; }
-  .bb-rec { font-size: 0.78rem; }
-  .lu-face { width: 26px; height: 26px; }
-  .team-card { padding: 0.65rem 0.55rem; gap: 0.5rem; }
-  .team-card-icon { width: 32px; height: 32px; }
-  .team-card-name { font-size: 0.8rem; }
-}
-
-/* Phones: two-column logs stack each row (meta on top, text full width
-   beneath), because side by side there is no width left for the text. */
-@media (max-width: 560px) {
-  .betlog-cols, .pickbreak-cols, .wirelog-cols, .coachweeks-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bl-row { grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.4rem; }
-  .bl-res { justify-self: start; padding-inline: 0.35rem; }
-  .bl-body { grid-column: 1 / -1; }
-  .bl-wager, .bl-det { overflow-wrap: break-word; }
-  .cw-row { grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 0.5rem; }
-  .cw-sub { grid-column: 1 / -1; overflow-wrap: break-word; }
-  .wl-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.4rem; }
-  .wl-wk { grid-column: 2; grid-row: 1; font-size: 0.62rem; line-height: 1.2; }
-  .wl-row > :nth-child(2) { grid-column: 1; grid-row: 1 / 3; }
-  .wl-name { grid-column: 2; grid-row: 2; }
-  .wl-row > .db-grade { grid-column: 3; grid-row: 1 / 3; }
-}
-
-@media (max-width: 370px) {
-  .lu2-row { gap: 0.3rem; }
-  .lu2-name { font-size: 0.7rem; }
-  .lu-face { width: 23px; height: 23px; }
+@media (prefers-reduced-motion: reduce) {
+  .is-live [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .fb-row, .fb-row > *, .is-live .mg-bar { transition: none; }
+  .scroll-cue { animation: none; }
 }

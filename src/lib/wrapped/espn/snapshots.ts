@@ -1,5 +1,6 @@
 import type { ShowSnapshot } from "./types";
 import { buildRecap, type ShowRecap } from "./compute";
+import { buildImpact, type Impact } from "./impact";
 import theShow2026 from "./the-show-2026.json";
 
 /**
@@ -19,6 +20,16 @@ export function hasSnapshot(appLeagueId: string): boolean {
 
 // The snapshot is immutable, so the recap is too -- build each once.
 const cache = new Map<string, ShowRecap>();
+
+const impacts = new Map<string, Impact>();
+
+export function getShowImpact(appLeagueId: string): Impact | null {
+  const snap = SNAPSHOTS[appLeagueId];
+  if (!snap) return null;
+  let r = impacts.get(appLeagueId);
+  if (!r) impacts.set(appLeagueId, (r = buildImpact(snap)));
+  return r;
+}
 
 export function getShowRecap(appLeagueId: string): ShowRecap | null {
   const snap = SNAPSHOTS[appLeagueId];

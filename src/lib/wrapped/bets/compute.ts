@@ -45,6 +45,7 @@ export interface OwnerBets {
   graded: number; // w + l + p
   pct: number; // w / (w + l), 0..1
   avgDecimal: number | null; // risk score
+  profit: number; // dollars up or down staking $10 on every leg
   bestHit: BetHit | null; // longest-odds win
   rankPct: number; // 1 = best record
   rankRisk: number; // 1 = riskiest
@@ -104,6 +105,10 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
       }
     }
     const graded = w + l + p;
+    const profit = log.reduce(
+      (sum, b) => sum + (b.status === "win" ? 10 * ((b.decimal ?? 2) - 1) : b.status === "loss" ? -10 : 0),
+      0,
+    );
     return {
       teamId: t.id,
       nick: t.nick,
@@ -116,6 +121,7 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
       graded,
       pct: w + l > 0 ? w / (w + l) : 0,
       avgDecimal: decs.length ? decs.reduce((a, c) => a + c, 0) / decs.length : null,
+      profit,
       bestHit,
       rankPct: 0,
       rankRisk: 0,
@@ -137,7 +143,9 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
   const award = (o: OwnerBets | undefined, value: string, detail?: string): BetAward | null =>
     o ? { teamId: o.teamId, nick: o.nick, color: o.color, value, detail } : null;
 
-  const pctStr = (o: OwnerBets) => `${Math.round(o.pct * 100)}%`;
+  const pctStr = (n: number) => `${Math.round(n * 100)}%`;
+  const payout = (decimal: number) => `$${(decimal * 10).toFixed(2)}`; // on a $10 bet
+  const weeks = (n: number) => `${n} week${n === 1 ? "" : "s"}`;
   const recStr = (o: OwnerBets) => `${o.w}-${o.l}${o.p ? `-${o.p}` : ""}`;
 
   const sharpestO = [...graded].sort((a, b) => b.pct - a.pct || b.w - a.w)[0];
@@ -161,30 +169,30 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
 
   const deadbeatDetail = (o: OwnerBets) => {
     const bits: string[] = [];
-    if (o.ducked) bits.push(`${o.ducked} no-show${o.ducked > 1 ? "s" : ""}`);
-    if (o.backed) bits.push(`${o.backed}× financier`);
-    return bits.join(" · ");
+    if (o.ducked) bits.push(`did not bet ${o.ducked === 1 ? "once" : `${o.ducked} times`}`);
+    if (o.backed) bits.push(`paid for the bet ${o.backed === 1 ? "once" : `${o.backed} times`}`);
+    return `${bits.join(" and ")}.`;
   };
 
   return {
     throughWeek: betsData.throughWeek as number,
     ownerCount: owners.length,
     owners,
-    sharpest: award(sharpestO, pctStr(sharpestO!), `${recStr(sharpestO!)} straight up`),
-    coldest: award(coldestO, pctStr(coldestO!), `${recStr(coldestO!)} — ice cold`),
-    riskiest: award(riskiestO, riskiestO ? `${riskiestO.avgDecimal!.toFixed(2)}x` : "", "avg payout — chasing longshots"),
-    chalkiest: award(chalkiestO, chalkiestO ? `${chalkiestO.avgDecimal!.toFixed(2)}x` : "", "avg payout — hugging the chalk"),
+    sharpest: award(sharpestO, recStr(sharpestO!), `wins ${pctStr(sharpestO!.pct)} of their bets.`),
+    coldest: award(coldestO, recStr(coldestO!), `loses ${pctStr(1 - coldestO!.pct)} of their bets. Fade them.`),
+    riskiest: award(riskiestO, riskiestO ? payout(riskiestO.avgDecimal!) : "", "average payout on a $10 bet. Always chasing longshots."),
+    chalkiest: award(chalkiestO, chalkiestO ? payout(chalkiestO.avgDecimal!) : "", "average payout on a $10 bet. Never met a favorite they didn't hug."),
     assClown: assClownO
-      ? award(assClownO, `${assClownO.ducked}×`, assClownO.ducked > 1 ? "Did Not Bet" : "ducked a week")
+      ? award(assClownO, weeks(assClownO.ducked), "did not bet. Most in the league.")
       : null,
-    deadbeat: deadbeatO ? award(deadbeatO, `${deadbeatO.ducked + deadbeatO.backed}×`, deadbeatDetail(deadbeatO)) : null,
+    deadbeat: deadbeatO ? award(deadbeatO, weeks(deadbeatO.ducked + deadbeatO.backed), deadbeatDetail(deadbeatO)) : null,
     biggestHit:
       hitO && hitO.bestHit
         ? {
             teamId: hitO.teamId,
             nick: hitO.nick,
             color: hitO.color,
-            value: hitO.bestHit.decimal ? `${hitO.bestHit.decimal.toFixed(2)}x` : "",
+            value: hitO.bestHit.decimal ? payout(hitO.bestHit.decimal) : "",
             detail: americanLabel(hitO.bestHit.american),
             wager: hitO.bestHit.wager,
             week: hitO.bestHit.week,

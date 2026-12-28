@@ -3,8 +3,9 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isPublicRecap } from "@/lib/wrapped/public-leagues";
-import { getShowRecap, hasSnapshot } from "@/lib/wrapped/espn/snapshots";
+import { getShowImpact, getShowRecap, hasSnapshot } from "@/lib/wrapped/espn/snapshots";
 import type { ShowRecap } from "@/lib/wrapped/espn/compute";
+import type { Impact } from "@/lib/wrapped/espn/impact";
 
 /**
  * The recap for "The Show" is built entirely from a frozen ESPN snapshot
@@ -33,6 +34,7 @@ async function assertAccess(leagueId: string): Promise<void> {
 
 export interface WrappedData {
   recap: ShowRecap | null;
+  impact: Impact | null;
   isPublic: boolean;
 }
 
@@ -40,6 +42,7 @@ export async function loadWrapped(leagueId: string): Promise<WrappedData> {
   await assertAccess(leagueId);
   return {
     recap: getShowRecap(leagueId),
+    impact: getShowImpact(leagueId),
     isPublic: isPublicRecap(leagueId) && hasSnapshot(leagueId),
   };
 }
