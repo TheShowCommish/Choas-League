@@ -302,20 +302,25 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
             ids.sort((a, b) => a - b);
             ids.forEach((id, i) => idxOf.set(id, { i, k: ids.length }));
           }
+          const minX = padL + R, maxX = W - padR - R;
+          const gap = 2 * R + 10; // keep a clear gap between fanned faces at any scale
           return teams.map((t) => {
             const v = lineOf(t.id);
             const cy = y(v[cur]);
             const { i, k } = idxOf.get(t.id)!;
             // a tied cluster tiles away from the line end into open space: left
-            // when the heads sit on the right of the plot, right when on the left
-            const end = x(cur);
-            const dir = end > (padL + (W - padR)) / 2 ? -1 : 1;
-            const cx = Math.min(W - padR - R, Math.max(padL + R, end + dir * i * (2 * R + 3)));
+            // when the heads sit on the right of the plot, right when on the left.
+            // Fan from the *clamped* base so every face keeps the full gap --
+            // clamping the line end first would squeeze the first pair together.
+            const lineEnd = x(cur);
+            const dir = lineEnd > (padL + (W - padR)) / 2 ? -1 : 1;
+            const base = Math.min(maxX, Math.max(minX, lineEnd));
+            const cx = Math.min(maxX, Math.max(minX, base + dir * i * gap));
             const face = ownerFace(t.id);
             if (!face) return <circle key={t.id} cx={cx} cy={cy} r="4" fill={t.color} className="standline-head" />;
             return (
               <g key={t.id} className="standline-head">
-                {k > 1 && <line x1={x(cur)} y1={cy} x2={cx} y2={cy} stroke={t.color} strokeWidth="1.5" strokeOpacity="0.5" />}
+                {k > 1 && <line x1={base} y1={cy} x2={cx} y2={cy} stroke={t.color} strokeWidth="1.5" strokeOpacity="0.5" />}
                 <clipPath id={`sl-clip-${t.id}`}><circle cx={cx} cy={cy} r={R} /></clipPath>
                 <circle cx={cx} cy={cy} r={R + 1.5} fill="#0b0b0f" />
                 <image href={face} x={cx - R} y={cy - R} width={2 * R} height={2 * R} clipPath={`url(#sl-clip-${t.id})`} preserveAspectRatio="xMidYMid slice" />
