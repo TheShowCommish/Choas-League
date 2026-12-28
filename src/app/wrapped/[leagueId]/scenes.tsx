@@ -30,7 +30,10 @@ export function Scenes({ children }: { children: React.ReactNode }) {
           if (idx >= 0) setActive(idx);
         }
       },
-      { root, threshold: 0.55 },
+      // Fire when a scene crosses the middle of the screen. A visible-fraction
+      // threshold can never be met by a scene much taller than the phone, which
+      // would leave it blank forever.
+      { root, rootMargin: "-49% 0px -49% 0px", threshold: 0 },
     );
     scenes.forEach((s) => io.observe(s));
     return () => io.disconnect();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ownerFace } from "@/lib/wrapped/avatars";
 
 /**
@@ -8,6 +8,21 @@ import { ownerFace } from "@/lib/wrapped/avatars";
  * just SVG and CSS driven by a tiny "reveal when scrolled into view, then
  * step through the weeks" hook, so the story literally builds week by week.
  */
+
+const PHONE = "(max-width: 560px)";
+/** True on phones, where the wide SVG charts need their own proportions: a
+ * 760-unit plot squeezed into 330px leaves faces and labels unreadable. */
+function usePhone() {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(PHONE);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
 
 /** Advance a step 0..max once the element scrolls into view. Honors
  * prefers-reduced-motion by jumping straight to the end. */
@@ -252,9 +267,10 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
   // ~1 second per week: the race literally builds in front of you.
   const { ref, step } = useStepOnView(n, 1000);
   const cur = Math.min(Math.max(step, 0), n - 1); // highest week index shown so far
-  const W = 760;
-  const H = 440;
-  const padL = 40, padR = 14, padT = 16, padB = 34;
+  const phone = usePhone();
+  const W = phone ? 340 : 760;
+  const H = phone ? 380 : 440;
+  const padL = phone ? 26 : 40, padR = phone ? 8 : 14, padT = 16, padB = 34;
   const weeks = data.map((s) => s.week);
 
   // Each team's games-from-.500 (wins - losses) after each week.
@@ -282,14 +298,14 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
             <text x={padL - 6} y={y(v) + 4} textAnchor="end" fill="rgba(255,255,255,0.45)" fontSize="11">{v > 0 ? `+${v}` : v}</text>
           </g>
         ))}
-        {weeks.map((w, i) => (i % 2 === 0 || i === n - 1) && (
+        {weeks.map((w, i) => ((i % 2 === 0 && i !== n - 2) || i === n - 1) && (
           <text key={w} x={x(i)} y={H - 10} textAnchor="middle" fill={i <= cur ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.25)"} fontSize="11">{w}</text>
         ))}
         {teams.map((t) => (
           <path key={t.id} d={path(t.id)} fill="none" stroke={t.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {(() => {
-          const R = 12;
+          const R = phone ? 11 : 12;
           // group heads by their current value so tied teams fan out sideways
           // instead of stacking on top of each other
           const byVal = new Map<number, number[]>();
@@ -303,7 +319,9 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
             ids.forEach((id, i) => idxOf.set(id, { i, k: ids.length }));
           }
           const minX = padL + R, maxX = W - padR - R;
-          const gap = 2 * R + 10; // keep a clear gap between fanned faces at any scale
+          // keep a clear gap between fanned faces, tightening only if a big tie
+          // would otherwise run off the plot
+          const gapFor = (k: number) => Math.min(2 * R + (phone ? 6 : 10), (maxX - minX) / Math.max(1, k - 1));
           return teams.map((t) => {
             const v = lineOf(t.id);
             const cy = y(v[cur]);
@@ -315,7 +333,7 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
             const lineEnd = x(cur);
             const dir = lineEnd > (padL + (W - padR)) / 2 ? -1 : 1;
             const base = Math.min(maxX, Math.max(minX, lineEnd));
-            const cx = Math.min(maxX, Math.max(minX, base + dir * i * gap));
+            const cx = Math.min(maxX, Math.max(minX, base + dir * i * gapFor(k)));
             const face = ownerFace(t.id);
             if (!face) return <circle key={t.id} cx={cx} cy={cy} r="4" fill={t.color} className="standline-head" />;
             return (
@@ -329,7 +347,7 @@ export function StandingsLine({ standings, teams }: { standings: StandingWk[]; t
             );
           });
         })()}
-        <text x={W - padR} y={padT + 2} textAnchor="end" fill="rgba(255,255,255,0.5)" fontSize="12" fontFamily="var(--font-display)" fontWeight="700">
+        <text x={padL + 4} y={padT + 2} textAnchor="start" fill="rgba(255,255,255,0.5)" fontSize="12" fontFamily="var(--font-display)" fontWeight="700">
           Week {weeks[cur]}
         </text>
       </svg>
@@ -400,8 +418,9 @@ export function PeakBars({
   color: string;
 }) {
   const { ref } = useStepOnView(1);
-  const W = 760, H = 330;
-  const padL = 8, padR = 8, padT = 22, padB = 22;
+  const phone = usePhone();
+  const W = phone ? 340 : 760, H = phone ? 280 : 330;
+  const padL = phone ? 0 : 8, padR = padL, padT = 22, padB = 22;
   const n = Math.max(1, data.length);
   const maxTotal = Math.max(1, ...data.map((d) => d.total));
   const slot = (W - padL - padR) / n;
@@ -455,8 +474,9 @@ export function BetScatter({
   xMax: number;
 }) {
   const { ref } = useStepOnView(1);
-  const W = 680, H = 430;
-  const padL = 48, padR = 24, padT = 24, padB = 44;
+  const phone = usePhone();
+  const W = phone ? 340 : 680, H = phone ? 380 : 430;
+  const padL = phone ? 36 : 48, padR = phone ? 14 : 24, padT = 24, padB = 44;
   const x0 = 1.4, x1 = Math.max(2.6, xMax + 0.15);
   const px = (d: number) => padL + ((d - x0) / (x1 - x0)) * (W - padL - padR);
   const py = (p: number) => padT + (1 - p) * (H - padT - padB);
@@ -497,6 +517,7 @@ export function BetScatter({
       for (const c of cands) {
         const rect = rectOf(cx, cy, c.dx, c.dy, w);
         let score = Math.abs(c.dy) * 0.02 + Math.abs(c.dx) * 0.01; // prefer close, above
+        if (rect.x0 < 0 || rect.x1 > W) score += 1000; // never run off the plot
         for (const p of placed) score += overlapArea(p, rect);
         for (const d of dotRects) score += overlapArea(d, rect) * 0.6;
         if (score < bestScore) { bestScore = score; best = c; }
@@ -558,9 +579,10 @@ export function SeasonLine({
   color: string;
 }) {
   const { ref } = useStepOnView(1);
-  const W = 720;
-  const H = 300;
-  const padX = 34;
+  const phone = usePhone();
+  const W = phone ? 340 : 720;
+  const H = phone ? 240 : 300;
+  const padX = phone ? 30 : 34;
   const padY = 26;
   const pts = pointsFor.filter((v): v is number => v != null);
   const against = pointsAgainst.filter((v): v is number => v != null);

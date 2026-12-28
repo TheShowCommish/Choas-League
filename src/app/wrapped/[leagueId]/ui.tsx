@@ -158,9 +158,11 @@ export function WeekSpark({
   return (
     <div className="spark" aria-hidden="true">
       {showAvg && avg > 0 && (
-        <span className="spark-avg" style={{ bottom: `calc(${(avg / max) * 100}% + 1rem)` }}>
+        <>
+          <span className="spark-avg" style={{ bottom: `calc(${(avg / max) * 100}% + 1rem)` }} />
+          {/* sits above the chart, so it can never cover a week's value */}
           <span className="spark-avg-tag">avg {avg.toFixed(1)}</span>
-        </span>
+        </>
       )}
       {weeks.map((w, i) => {
         const v = weekly[i] ?? null;

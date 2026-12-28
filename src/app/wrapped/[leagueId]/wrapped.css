@@ -101,6 +101,7 @@
   line-height: 0.85;
   letter-spacing: -0.02em;
   font-size: clamp(4rem, 22vw, 11rem);
+  padding-bottom: 0.1em; /* a comma hangs below the tight line box */
   font-variant-numeric: tabular-nums;
 }
 
@@ -222,6 +223,12 @@
 }
 .wrap-top > * {
   pointer-events: auto;
+}
+/* Phones: scenes scroll under the bar, so it is solid and stays on one line. */
+@media (max-width: 560px) {
+  .wrap-top { gap: 0.6rem; padding-bottom: 0.7rem; background: #090a0e; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  .wrap-top .kicker { font-size: 0.68rem; letter-spacing: 0.1em; }
+  .wrap-top .chip { font-size: 0.62rem; letter-spacing: 0.02em; flex: none; }
 }
 
 /* The downward scroll cue on the opening scene. */
@@ -487,6 +494,9 @@
   position: relative;
   display: block;
   height: clamp(190px, 32vh, 300px);
+  /* columns are absolute, so padding would not reserve label space; margin does */
+  padding-bottom: 0;
+  margin-bottom: 5.6rem;
   overflow: visible;
 }
 .racebars-track.slide .racecol {
@@ -688,7 +698,7 @@
 .ba-label { grid-column: 2; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--scene-dim); }
 .ba-name { grid-column: 2; font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--tc); line-height: 1.1; }
 .ba-value { grid-column: 1 / 3; font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; margin-top: 0.2rem; }
-.ba-foot { grid-column: 1 / 3; font-size: 0.68rem; color: var(--scene-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-foot { grid-column: 1 / 3; font-size: 0.68rem; color: var(--scene-dim); overflow-wrap: break-word; line-height: 1.3; }
 
 /* =======================================================================
    Iteration 4 — merged slides, lineup, bet logs, animations, no-scroll
@@ -700,7 +710,7 @@
 .ol-high .ol-head { color: #ffd43b; }
 .ol-low .ol-head { color: #9aa3af; }
 .ol-row { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 0.4rem; padding: 0.25rem 0.4rem; border-left: 3px solid var(--tc); border-radius: 0.4rem; background: rgba(255,255,255,0.03); margin-bottom: 0.3rem; }
-.ol-name { font-weight: 600; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ol-name { font-weight: 600; font-size: 0.82rem; min-width: 0; overflow-wrap: break-word; line-height: 1.15; }
 .ol-pts { font-family: var(--font-display); font-weight: 700; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 .ol-wk { font-size: 0.66rem; color: var(--scene-dim); }
 
@@ -792,7 +802,7 @@
 /* ---- MVP spark avg label — lift above the bars ------------------------ */
 .spark-avg { z-index: 6; }
 .spark-avg-tag {
-  right: 0; top: -1.25rem;
+  right: 0; top: -1.5rem;
   background: rgba(8,10,16,0.82); color: #fff; z-index: 7;
   padding: 0.05rem 0.35rem; border-radius: 0.3rem;
   border: 1px solid rgba(255,255,255,0.18);
@@ -1154,8 +1164,47 @@
 .move-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.6rem; }
 .move-body { min-width: 0; flex: 1; }
 .move-name { font-weight: 700; font-size: 0.92rem; line-height: 1.15; overflow-wrap: break-word; }
-.move-sub { font-size: 0.72rem; color: var(--scene-dim); line-height: 1.3; display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.move-sub { font-size: 0.72rem; color: var(--scene-dim); line-height: 1.45; }
 .move-pts { text-align: right; flex: none; }
 .move-big { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; font-variant-numeric: tabular-nums; line-height: 1; }
 .move-fine { font-size: 0.6rem; color: var(--scene-dim); text-transform: uppercase; letter-spacing: 0.08em; }
 .move-badge { font-size: 0.56rem; font-weight: 800; letter-spacing: 0.08em; border: 1px solid; border-radius: 999px; padding: 1px 6px; vertical-align: middle; margin-left: 0.3rem; white-space: nowrap; }
+
+/* =======================================================================
+   Phones: give names the room they need, so none break mid-word or run
+   into the bar beside them
+   ======================================================================= */
+@media (max-width: 560px) {
+  .cb-row { grid-template-columns: 1.2rem minmax(0, 6.6rem) minmax(0, 1fr) auto auto; column-gap: 0.45rem; }
+  .cb-name { font-size: 0.8rem; }
+  .bb-head, .bb-row { grid-template-columns: 1rem minmax(0, 1fr) 2.1rem 2.1rem 2.8rem 2.8rem; }
+  .bb-name { font-size: 0.78rem; overflow-wrap: break-word; line-height: 1.15; }
+  .bb-rec { font-size: 0.78rem; }
+  .lu-face { width: 26px; height: 26px; }
+  .team-card { padding: 0.65rem 0.55rem; gap: 0.5rem; }
+  .team-card-icon { width: 32px; height: 32px; }
+  .team-card-name { font-size: 0.8rem; }
+}
+
+/* Phones: two-column logs stack each row (meta on top, text full width
+   beneath), because side by side there is no width left for the text. */
+@media (max-width: 560px) {
+  .betlog-cols, .pickbreak-cols, .wirelog-cols, .coachweeks-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bl-row { grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.4rem; }
+  .bl-res { justify-self: start; padding-inline: 0.35rem; }
+  .bl-body { grid-column: 1 / -1; }
+  .bl-wager, .bl-det { overflow-wrap: break-word; }
+  .cw-row { grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 0.5rem; }
+  .cw-sub { grid-column: 1 / -1; overflow-wrap: break-word; }
+  .wl-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.4rem; }
+  .wl-wk { grid-column: 2; grid-row: 1; font-size: 0.62rem; line-height: 1.2; }
+  .wl-row > :nth-child(2) { grid-column: 1; grid-row: 1 / 3; }
+  .wl-name { grid-column: 2; grid-row: 2; }
+  .wl-row > .db-grade { grid-column: 3; grid-row: 1 / 3; }
+}
+
+@media (max-width: 370px) {
+  .lu2-row { gap: 0.3rem; }
+  .lu2-name { font-size: 0.7rem; }
+  .lu-face { width: 23px; height: 23px; }
+}

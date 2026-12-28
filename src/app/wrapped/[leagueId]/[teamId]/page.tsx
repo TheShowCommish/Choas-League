@@ -56,6 +56,13 @@ export async function generateMetadata({
   }
 }
 
+/** Short name for tight rows: the surname without its suffix ("James Cook III"
+ * is Cook), and a defense keeps its whole name. */
+function surname(name: string) {
+  if (/D\/ST$/.test(name)) return name;
+  return name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/, "").split(/\s+/).slice(-1)[0];
+}
+
 export default async function TeamWrappedPage({
   params,
 }: {
@@ -341,7 +348,7 @@ export default async function TeamWrappedPage({
                         <span className="cw-wk">Wk{c.week}</span>
                         <span className="cw-wasted" style={{ color: c.wasted > 15 ? "#f04646" : c.wasted > 5 ? "#f08c00" : "#2fc478" }}>{pts(c.wasted)}</span>
                         <span className="cw-sub">
-                          {c.sub ? <><b>{c.sub.in.name.split(/\s+/).slice(-1)[0]}</b> &gt; {c.sub.out.name.split(/\s+/).slice(-1)[0]} <span style={{ color: "#2fc478" }}>+{pts(c.sub.gain)}</span></> : <span style={{ color: "#2fc478" }}>perfect ✓</span>}
+                          {c.sub ? <><b>{surname(c.sub.in.name)}</b> &gt; {surname(c.sub.out.name)} <span style={{ color: "#2fc478" }}>+{pts(c.sub.gain)}</span></> : <span style={{ color: "#2fc478" }}>perfect ✓</span>}
                         </span>
                       </div>
                     ))}

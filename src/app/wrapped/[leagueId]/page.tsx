@@ -360,7 +360,7 @@ export default async function LeagueWrappedPage({
               <Headshot playerId={L.bestWaiver.playerId} pos={L.bestWaiver.pos} name={L.bestWaiver.name} size={72} />
               <h2 className="scene-title" style={{ fontSize: "clamp(1.6rem,6vw,3rem)" }}>{L.bestWaiver.name}</h2>
             </Reveal>
-            <Reveal i={2}><p className="lede mt-3" style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap", justifyContent: "center" }}>Grabbed in Week {L.bestWaiver.week} by <OwnerFace teamId={L.bestWaiver.teamId} nick={nick(L.bestWaiver.teamId)} color={color(L.bestWaiver.teamId)} size={26} /> <b style={{ color: color(L.bestWaiver.teamId) }}>{nick(L.bestWaiver.teamId)}</b> — then added <b style={{ color: "#6b8cff" }}>{pts(L.bestWaiver.valueAdded)}</b> points to their best lineup. Free money.</p></Reveal>
+            <Reveal i={2}><p className="lede mt-3">Grabbed in Week {L.bestWaiver.week} by <OwnerFace teamId={L.bestWaiver.teamId} nick={nick(L.bestWaiver.teamId)} color={color(L.bestWaiver.teamId)} size={26} /> <b style={{ color: color(L.bestWaiver.teamId) }}>{nick(L.bestWaiver.teamId)}</b> — then added <b style={{ color: "#6b8cff" }}>{pts(L.bestWaiver.valueAdded)}</b> points to their best lineup. Free money.</p></Reveal>
             {L.bestWaiver.dropped && (
               <Reveal i={3}><p className="lede mt-2" style={{ color: "var(--scene-dim)" }}>Dropped {L.bestWaiver.dropped.name} to do it. Nobody remembers the player you cut when the pickup hits.</p></Reveal>
             )}
@@ -372,7 +372,7 @@ export default async function LeagueWrappedPage({
           <Scene wash1="rgba(240,120,40,0.3)" wash2="rgba(30,15,10,0.6)">
             <Reveal i={0}><p className="kicker">The one they&apos;d take back</p></Reveal>
             <Reveal i={1}><h2 className="scene-title mt-2">{L.worstPickup.dropped.name} <span style={{ color: "var(--scene-dim)" }}>→</span> {L.worstPickup.name}</h2></Reveal>
-            <Reveal i={2}><p className="lede mt-2" style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}><OwnerFace teamId={L.worstPickup.teamId} nick={nick(L.worstPickup.teamId)} color={color(L.worstPickup.teamId)} size={26} /> <b style={{ color: color(L.worstPickup.teamId) }}>{nick(L.worstPickup.teamId)}</b> dropped <b>{L.worstPickup.dropped.name}</b> ({L.worstPickup.dropped.pos}) to pick up <b>{L.worstPickup.name}</b> ({L.worstPickup.pos}).</p></Reveal>
+            <Reveal i={2}><p className="lede mt-2"><OwnerFace teamId={L.worstPickup.teamId} nick={nick(L.worstPickup.teamId)} color={color(L.worstPickup.teamId)} size={26} /> <b style={{ color: color(L.worstPickup.teamId) }}>{nick(L.worstPickup.teamId)}</b> dropped <b>{L.worstPickup.dropped.name}</b> ({L.worstPickup.dropped.pos}) to pick up <b>{L.worstPickup.name}</b> ({L.worstPickup.pos}).</p></Reveal>
             <Reveal i={3}>
               <div className="glass mt-4 p-4">
                 <p className="lede" style={{ fontSize: "1rem" }}>Keeping {L.worstPickup.dropped.name} would have added <b style={{ color: "#2fc478" }}>{pts(L.worstPickup.droppedValue)}</b> to the lineup. The pickup added <b style={{ color: "#f04646" }}>{pts(L.worstPickup.valueAdded)}</b>.</p>
