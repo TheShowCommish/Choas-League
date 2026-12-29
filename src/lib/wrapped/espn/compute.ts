@@ -18,6 +18,7 @@ import type {
   ShowSnapshot,
   SnapSlot,
   SnapTeam,
+  SnapWaiverBid,
   Pos,
 } from "./types.ts";
 
@@ -275,8 +276,14 @@ export interface WaiverFaab {
   bidsWon: number;
   /** Contested bids: won + outbid (the ones that were a real head-to-head). */
   bidsContested: number;
+  /** Every claim they put in, won or not. Two bids on one player in a week count once. */
+  bidsTried: number;
   /** bidsWon / bidsContested, 0..1. */
   winPct: number;
+  /** The most they paid for a player. */
+  topBuy: (PlayerRef & { bid: number }) | null;
+  /** The most they bid on a player somebody else got. */
+  topMiss: (PlayerRef & { bid: number; wonBy: number; wonFor: number }) | null;
 }
 
 /** How much scoring a team left behind its optimal starters -- roster depth. */
@@ -1359,12 +1366,24 @@ function optimalStandings(ix: Index): OptimalRecord[] {
 
 /** A team's FAAB waiver ledger from the captured bid list. */
 function waiverFaab(ix: Index, teamId: number): WaiverFaab {
-  const bids = (ix.snap.waiverBids ?? []).filter((b) => b.teamId === teamId && b.week <= ix.lastWeek);
+  const all = (ix.snap.waiverBids ?? []).filter((b) => b.week <= ix.lastWeek);
+  // One try per player per week: keep the winning bid, else the highest.
+  const tries = new Map<string, SnapWaiverBid>();
+  for (const b of all) {
+    if (b.teamId !== teamId) continue;
+    const key = `${b.week}:${b.playerId}`;
+    const had = tries.get(key);
+    if (!had || (b.won && !had.won) || (b.won === had.won && b.bid > had.bid)) tries.set(key, b);
+  }
+  const bids = [...tries.values()];
   const won = bids.filter((b) => b.won);
   const outbid = bids.filter((b) => b.outbid);
   const spent = won.reduce((s, b) => s + b.bid, 0);
   const blocked = outbid.reduce((s, b) => s + b.bid, 0);
   const contested = won.length + outbid.length;
+  const buy = [...won].sort((a, b) => b.bid - a.bid)[0];
+  const miss = [...outbid].sort((a, b) => b.bid - a.bid)[0];
+  const winner = miss && all.find((b) => b.won && b.week === miss.week && b.playerId === miss.playerId);
   return {
     teamId,
     txns: won.length,
@@ -1372,7 +1391,10 @@ function waiverFaab(ix: Index, teamId: number): WaiverFaab {
     faabBlocked: blocked,
     bidsWon: won.length,
     bidsContested: contested,
+    bidsTried: bids.length,
     winPct: contested > 0 ? won.length / contested : 0,
+    topBuy: buy ? { ...ix.player(buy.playerId), bid: buy.bid } : null,
+    topMiss: miss && winner ? { ...ix.player(miss.playerId), bid: miss.bid, wonBy: winner.teamId, wonFor: winner.bid } : null,
   };
 }
 

@@ -90,6 +90,14 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
   const bust = draftBusts(impact.draft)[0];
   const recordOf = (id: number) => record(recap.teams.find((t) => t.team.id === id)!);
 
+  const wire = recap.teams.map((t) => ({ ...t.faab, o: owner(t.team.id) })).sort((a, b) => b.faabSpent - a.faabSpent || b.faabBlocked - a.faabBlocked);
+  const spender = wire[0];
+  const blocked = [...wire].sort((a, b) => b.faabBlocked - a.faabBlocked)[0];
+  const most = {
+    spent: spender.faabSpent, blocked: blocked.faabBlocked,
+    won: Math.max(...wire.map((w) => w.bidsWon)), tried: Math.max(...wire.map((w) => w.bidsTried)),
+  };
+
   const isSkill = (pos: Pos) => pos !== "K" && pos !== "DEF";
   const pickups = onePerTeam(impact.playerWins.filter((p) => p.arrival === "pickup" && p.wins > 0 && isSkill(p.pos)), 6);
   const cuts = onePerTeam(impact.dropCosts, 6);
@@ -248,6 +256,56 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             />
           </Reveal>
         </Scene>
+
+        {most.tried > 0 && (
+          <Scene wash1={BLUE} wash2={NIGHT}>
+            <Head title="Waiver wire money" />
+            <div className="duo">
+              <Reveal i={1} className="hero">
+                <p className="hero-tag good">Most spent</p>
+                <Face o={spender.o} player={spender.topBuy ?? undefined} size={136} />
+                <p className="hero-name" style={{ color: spender.o.color }}>{spender.o.nick}</p>
+                <p className="hero-val good">${spender.faabSpent}</p>
+                <p className="hero-line">FAB spent. Won <b>{spender.bidsWon} of {spender.bidsTried}</b> claims.</p>
+                {spender.topBuy && <p className="ph-alt">Biggest buy: <b>{spender.topBuy.name}</b> for ${spender.topBuy.bid}.</p>}
+              </Reveal>
+              <Reveal i={2} className="hero">
+                <p className="hero-tag bad">Most blocked</p>
+                <Face o={blocked.o} player={blocked.topMiss ?? undefined} size={136} />
+                <p className="hero-name" style={{ color: blocked.o.color }}>{blocked.o.nick}</p>
+                <p className="hero-val bad">${blocked.faabBlocked}</p>
+                <p className="hero-line">FAB in losing bids. Won <b>{blocked.bidsWon} of {blocked.bidsTried}</b> claims.</p>
+                {blocked.topMiss && (
+                  <p className="ph-alt">
+                    Biggest miss: bid ${blocked.topMiss.bid} on <b>{blocked.topMiss.name}</b>. {owner(blocked.topMiss.wonBy).nick} paid ${blocked.topMiss.wonFor}.
+                  </p>
+                )}
+              </Reveal>
+            </div>
+          </Scene>
+        )}
+
+        {most.tried > 0 && (
+          <Scene wash1={BLUE} wash2={NIGHT}>
+            <Head title="Waiver claims" />
+            <Reveal i={1} className="tbl tbl-wire">
+              <div className="tbl-row tbl-head">
+                <span /><span />
+                <span>FAB spent</span><span>FAB blocked</span><span>Claims won</span><span>Claims tried</span>
+              </div>
+              {wire.map((w) => (
+                <div className="tbl-row" key={w.teamId}>
+                  <Face o={w.o} size={40} />
+                  <b className="tbl-name">{w.o.nick}</b>
+                  <span className={w.faabSpent === most.spent ? "is-most" : undefined}>${w.faabSpent}</span>
+                  <span className={w.faabBlocked === most.blocked ? "is-most" : undefined}>${w.faabBlocked}</span>
+                  <span className={w.bidsWon === most.won ? "is-most" : undefined}>{w.bidsWon}</span>
+                  <span className={w.bidsTried === most.tried ? "is-most" : undefined}>{w.bidsTried}</span>
+                </div>
+              ))}
+            </Reveal>
+          </Scene>
+        )}
 
         {pickups.length > 0 && (
           <Scene wash1={BLUE} wash2={NIGHT}>

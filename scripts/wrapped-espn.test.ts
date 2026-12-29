@@ -331,6 +331,17 @@ describe("the real season", () => {
     assert.deepEqual(team(12).weekly.filter((g) => g.result === "L").map((g) => g.opponentId).sort(), [13, 7]);
   });
 
+  test("the waiver ledger counts every claim once", () => {
+    for (const { team: t, faab } of recap.teams) {
+      const bids = snap.waiverBids!.filter((b) => b.teamId === t.id);
+      assert.equal(faab.faabSpent, bids.filter((b) => b.won).reduce((s, b) => s + b.bid, 0));
+      assert.equal(faab.bidsTried, new Set(bids.map((b) => `${b.week}:${b.playerId}`)).size);
+      assert.ok(faab.bidsWon <= faab.bidsTried);
+      assert.notEqual(faab.topMiss?.wonBy, t.id);
+      if (faab.topMiss) assert.ok(faab.topMiss.wonFor >= faab.topMiss.bid);
+    }
+  });
+
   test("a start is only worth a mention if it was a real decision", () => {
     const round = new Map(snap.draft.map((d) => [d.playerId, d.round]));
     assert.ok(impact.smartStarts.length > 0);
