@@ -445,6 +445,7 @@ export default async function TeamWrappedPage({ params }: {
         <Scene wash1={w1} wash2={w2}>
           <Head title="See everyone's" />
           <TeamGrid leagueId={leagueId} current={t.id} teams={byRecord.map((x) => ({ ...owner(x.team.id), rec: record(x) }))} />
+          <Reveal i={2}><Link href={`/wrapped/${leagueId}/animations`} className="toons-link">Watch all {byRecord.length} animations <i aria-hidden="true">›</i></Link></Reveal>
         </Scene>
       </Scenes>
     </>
