@@ -130,6 +130,15 @@ export interface DraftMiss {
   weekly: { pick: (number | null)[]; passed: (number | null)[] };
 }
 
+/** A manager's best pick, against the next three drafted at his position. */
+export interface DraftHit {
+  pick: DraftPick;
+  /** The season with the next player at the position drafted instead. */
+  season: WhatIf;
+  /** Points by week: his, and the three others' average with a missed week as 0. */
+  weekly: { pick: (number | null)[]; next: number[] };
+}
+
 /** A player's season for the MVP and all-league teams. */
 export interface PlayerSeason extends PlayerRef {
   /** The team that got the most out of him. */
@@ -162,6 +171,8 @@ export interface Impact {
   whatIf: (pick: DraftPick) => WhatIf | null;
   /** Each manager's costliest early miss, biggest first. */
   misses: DraftMiss[];
+  /** Each manager's best pick against the next three at his position, best first. */
+  hits: DraftHit[];
   /** What the team paid for a player off waivers. 0 for a free agent. */
   paid: (teamId: number, playerId: string) => number;
   /** The three biggest scores, or the three furthest under projection. */
@@ -377,6 +388,20 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     return next ? withInstead(pick, next) : null;
   };
 
+  const hits = snap.teams.flatMap((t): DraftHit[] => {
+    const pick = draft
+      .filter((d) => d.teamId === t.id && skill(d) && d.next.length === 3 && d.versus > 0)
+      .sort((a, b) => b.versus - a.versus)[0];
+    const season = pick && whatIf(pick);
+    return season ? [{
+      pick, season,
+      weekly: {
+        pick: weeklyOf(pick.playerId),
+        next: ix.weeks.map((w) => r1(pick.next.reduce((n, x) => n + ix.pointsOf(x.playerId, w), 0) / pick.next.length)),
+      },
+    }] : [];
+  }).sort((a, b) => b.pick.versus - a.pick.versus);
+
   // Backs and receivers are one pool here, because early on you choose between
   // them. Only a player who went within a round counts: any later and nobody
   // expected him to be this good, so nobody passed him up.
@@ -434,7 +459,7 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       .sort((a, b) => (kind === "best" ? b.points - a.points : a.points - a.proj - (b.points - b.proj)))
       .slice(0, 3);
 
-  return { playerWins, smartStarts, winnable, trades: tradeImpacts, dropCosts, draft, seasons, specialists, whatIf, misses, paid, performances };
+  return { playerWins, smartStarts, winnable, trades: tradeImpacts, dropCosts, draft, seasons, specialists, whatIf, misses, hits, paid, performances };
 }
 
 const skill = (d: DraftPick) => d.pos !== "K" && d.pos !== "DEF";

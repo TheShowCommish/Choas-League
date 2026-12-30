@@ -357,6 +357,15 @@ describe("the real season", () => {
     assert.equal(draftVersus(impact.draft, 1), 451);
   });
 
+  test("a best pick beats the average of the next three", () => {
+    assert.equal(impact.hits.length, recap.teams.length);
+    for (const h of impact.hits) {
+      const mine = impact.draft.filter((d) => d.teamId === h.pick.teamId && d.next.length === 3 && d.pos !== "K" && d.pos !== "DEF");
+      assert.equal(h.pick.versus, Math.max(...mine.map((d) => d.versus)));
+      assert.ok(Math.abs(h.weekly.next.reduce((n, x) => n + x, 0) - h.pick.peerPoints) < 0.8);
+    }
+  });
+
   test("nobody is told they passed up a player who went a round later", () => {
     assert.ok(impact.misses.length > 0);
     for (const m of impact.misses) {

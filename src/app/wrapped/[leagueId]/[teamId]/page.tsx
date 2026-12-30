@@ -107,6 +107,7 @@ export default async function TeamWrappedPage({ params }: {
   const versus = draftVersus(impact.draft, t.id);
   const endGrade = draftGrade(versus);
   const luck = tr.scheduleLuck;
+  const hit = impact.hits.find((h) => h.pick.teamId === t.id);
   const miss = impact.misses.find((m) => m.pick.teamId === t.id);
 
   return (
@@ -248,10 +249,42 @@ export default async function TeamWrappedPage({ params }: {
           <Picks title="Busts" rows={busts} tone="bad" none="No busts." i={2} whatIf={impact.whatIf} actual={record(tr)} />
         </Scene>
 
+        {hit && (
+          <Scene wash1={w1} wash2="rgba(12,60,36,0.6)">
+            <Head title="Your best pick" />
+            <div className="duo is-even">
+              <Reveal i={1} className="hero">
+                <p className="hero-tag good">You took</p>
+                <Headshot playerId={hit.pick.playerId} pos={hit.pick.pos} name={hit.pick.name} size={104} />
+                <p className="hero-name">{hit.pick.name}</p>
+                <p className="hero-line">{hit.pick.pos} · Pick {hit.pick.overall}</p>
+                <p className="hero-val good">{Math.round(hit.pick.points)}</p>
+                <p className="hero-line">points</p>
+              </Reveal>
+              <Reveal i={2} className="hero">
+                <p className="hero-tag bad">Next 3 {hit.pick.pos}s picked</p>
+                <span className="trio">
+                  {hit.pick.next.map((n) => <Headshot key={n.playerId} playerId={n.playerId} pos={n.pos} name={n.name} size={58} />)}
+                </span>
+                <p className="hero-name trio-names">{hit.pick.next.map((n) => surname(n.name)).join(", ")}</p>
+                <p className="hero-line">Picks {hit.pick.next.map((n) => n.overall).join(", ")}</p>
+                <p className="hero-val bad">{Math.round(hit.pick.peerPoints)}</p>
+                <p className="hero-line">points on average</p>
+              </Reveal>
+            </div>
+            <Reveal i={3}><WeekPairs left={hit.weekly.pick} right={hit.weekly.next} good="left" per="week" /></Reveal>
+            {hit.season.wins < tr.wins && (
+              <Reveal i={4}>
+                <p className="ph-alt miss-end">With {surname(hit.season.next.name)} you go <b className="bad">{record(hit.season)}</b> instead of {record(tr)}.</p>
+              </Reveal>
+            )}
+          </Scene>
+        )}
+
         {miss && (
           <Scene wash1={w1} wash2="rgba(60,16,16,0.6)">
             <Head title="Who you passed up" />
-            <div className="duo">
+            <div className="duo is-even">
               {([["You took", miss.pick, "bad"], ["Still there", miss.passed, "good"]] as const).map(([tag, p, tone], i) => (
                 <Reveal i={i + 1} className="hero" key={tag}>
                   <p className={`hero-tag ${tone}`}>{tag}</p>
@@ -263,7 +296,7 @@ export default async function TeamWrappedPage({ params }: {
                 </Reveal>
               ))}
             </div>
-            <Reveal i={3}><WeekPairs pick={miss.weekly.pick} passed={miss.weekly.passed} /></Reveal>
+            <Reveal i={3}><WeekPairs left={miss.weekly.pick} right={miss.weekly.passed} good="right" /></Reveal>
             {miss.season.wins > tr.wins && (
               <Reveal i={4}>
                 <p className="ph-alt miss-end">With {surname(miss.passed.name)} you go <b className="good">{record(miss.season)}</b> instead of {record(tr)}.</p>

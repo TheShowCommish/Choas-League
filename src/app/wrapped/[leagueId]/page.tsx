@@ -104,11 +104,6 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
   const isSkill = (pos: Pos) => pos !== "K" && pos !== "DEF";
   const pickups = onePerTeam(impact.playerWins.filter((p) => p.arrival === "pickup" && p.wins > 0 && isSkill(p.pos)), 6);
   const cuts = onePerTeam(impact.dropCosts, 6);
-  const heroes = onePerTeam(impact.smartStarts, 6);
-  const benched = onePerTeam(
-    impact.winnable.filter((x) => x.swap).sort((a, b) => a.margin - b.margin),
-    6,
-  );
   const coaching = byRecord
     .map((t) => ({ t, lost: impact.winnable.filter((x) => x.teamId === t.team.id).length }))
     .sort((a, b) => b.lost - a.lost || b.t.wins - a.t.wins);
@@ -149,12 +144,12 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
 
         <Scene wash1={ORANGE} wash2="rgba(10,40,60,0.6)">
           <Head title="Points scored" />
-          <Reveal i={1}><FaceBars mode="total" rows={pointRows("pointsFor")} steps={weekLabels} tipRoom={50} rowH={44} /></Reveal>
+          <Reveal i={1}><FaceBars mode="total" rows={pointRows("pointsFor")} steps={weekLabels} tipRoom={50} /></Reveal>
         </Scene>
 
         <Scene wash1={RED} wash2={NIGHT}>
           <Head title="Points against" />
-          <Reveal i={1}><FaceBars mode="total" rows={pointRows("pointsAgainst")} steps={weekLabels} tipRoom={50} rowH={44} /></Reveal>
+          <Reveal i={1}><FaceBars mode="total" rows={pointRows("pointsAgainst")} steps={weekLabels} tipRoom={50} /></Reveal>
         </Scene>
 
         <Scene wash1={GOLD} wash2={NIGHT}>
@@ -270,6 +265,20 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
           </Reveal>
         </Scene>
 
+        {impact.hits.length > 0 && (
+          <Scene wash1={GREEN} wash2={NIGHT}>
+            <Head title="Best draft picks" sub="Points compared to the average of the next 3 players picked at that position" />
+            <Reveal i={1} className="stack">
+              {impact.hits.slice(0, 6).map(({ pick, season }) => (
+                <MoveRow key={pick.teamId} o={owner(pick.teamId)} player={pick} value={signed(Math.round(pick.versus))} unit="points" tone="good">
+                  Took <b className="miss">{pick.name}</b> at {pick.overall} ({Math.round(pick.points)}). Next 3 {pick.pos}s averaged {Math.round(pick.peerPoints)}.
+                  {season.wins < recap.teams.find((t) => t.team.id === pick.teamId)!.wins && <> <span className="nb">Without him, <b className="bad">{record(season)}</b>, not {recordOf(pick.teamId)}.</span></>}
+                </MoveRow>
+              ))}
+            </Reveal>
+          </Scene>
+        )}
+
         {impact.misses.length > 0 && (
           <Scene wash1={RED} wash2={NIGHT}>
             <Head title="Who they passed up" sub="RBs and WRs in the first 3 rounds, against one who went within the next 12 picks" />
@@ -354,32 +363,6 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
               {cuts.map((d) => (
                 <MoveRow key={d.teamId} o={owner(d.teamId)} player={d.dropped} value={Math.round(d.points)} unit="points lost" tone="bad">
                   Cut {d.dropped.name} for {d.added.name} in Week {d.week}. <span className="nb">Cost {losses(d.losses)}.</span>
-                </MoveRow>
-              ))}
-            </Reveal>
-          </Scene>
-        )}
-
-        {heroes.length > 0 && (
-          <Scene wash1={GOLD} wash2={NIGHT}>
-            <Head title="Starts that stole a win" />
-            <Reveal i={1} className="stack">
-              {heroes.map((h) => (
-                <MoveRow key={h.teamId} o={owner(h.teamId)} player={h.started} value={pts(h.margin)} unit="point win" tone="good">
-                  Started {h.started.name} ({pts(h.startedPoints)}) over {h.over.name} ({pts(h.overPoints)})
-                </MoveRow>
-              ))}
-            </Reveal>
-          </Scene>
-        )}
-
-        {benched.length > 0 && (
-          <Scene wash1={RED} wash2={NIGHT}>
-            <Head title="Benchings that cost a win" />
-            <Reveal i={1} className="stack">
-              {benched.map((x) => (
-                <MoveRow key={x.teamId} o={owner(x.teamId)} player={x.swap!.bench} value={pts(x.margin)} unit="point loss" tone="bad">
-                  Sat {x.swap!.bench.name} ({pts(x.swap!.benchPoints)}) for {x.swap!.started.name} ({pts(x.swap!.startedPoints)})
                 </MoveRow>
               ))}
             </Reveal>

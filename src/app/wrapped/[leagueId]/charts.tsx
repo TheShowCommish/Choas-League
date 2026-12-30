@@ -86,7 +86,7 @@ const at = <T,>(arr: T[], i: number): T => arr[Math.min(i, arr.length - 1)];
  *    text sits on the empty side.
  * With several steps it plays week by week and rows overtake each other.
  */
-export function FaceBars({ rows, mode, steps, rowH = 42, face = 38, sort = true, tipRoom = 0 }: {
+interface FaceBarsProps {
   rows: FaceRow[];
   mode: "total" | "split";
   /** Label for each step, e.g. "Week 3". */
@@ -96,7 +96,21 @@ export function FaceBars({ rows, mode, steps, rowH = 42, face = 38, sort = true,
   sort?: boolean;
   /** Pixels kept free past the face for the tip text. */
   tipRoom?: number;
-}) {
+}
+
+/** Bars with faces. When they build up week by week, they can be replayed. */
+export function FaceBars(props: FaceBarsProps) {
+  const [run, setRun] = useState(0);
+  if (!props.steps) return <FaceBarsPlot {...props} />;
+  return (
+    <>
+      <FaceBarsPlot key={run} {...props} />
+      <p className="race-foot is-end"><button type="button" onClick={() => setRun((r) => r + 1)}>Replay</button></p>
+    </>
+  );
+}
+
+function FaceBarsPlot({ rows, mode, steps, rowH = 42, face = 38, sort = true, tipRoom = 0 }: FaceBarsProps) {
   const last = Math.max(1, ...rows.map((r) => r.values.length));
   const { ref, step } = useStepOnView(last, last > 1 ? 900 : 150);
   const i = Math.max(0, step - 1);

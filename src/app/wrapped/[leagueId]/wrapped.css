@@ -197,6 +197,7 @@
 .race-face.is-on { z-index: 2; }
 .race-face b { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 0.85rem; white-space: nowrap; text-shadow: 0 1px 4px #000; }
 .race-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; font-size: 0.85rem; color: var(--scene-dim); }
+.race-foot.is-end { justify-content: flex-end; }
 .race-foot button { padding: 0.35rem 0.8rem; border-radius: 99px; background: rgba(255, 255, 255, 0.12); color: var(--scene-ink); font-weight: 700; cursor: pointer; }
 
 /* ---- record against risk ------------------------------------------------ */
@@ -319,7 +320,7 @@
 .lk-game b { display: block; }
 .lk-sum { margin-top: 0; white-space: nowrap; }
 /* Both columns share their rows, so each line sits level with its neighbor. */
-.duo.is-even { grid-template-rows: repeat(9, auto); row-gap: 0; }
+.duo.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(9, auto); row-gap: 0; }
 .duo.is-even > *, .duo.is-even .hero { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; }
 .duo.is-even .hero { justify-items: center; align-content: start; }
 .duo.is-even .lk-game { justify-self: stretch; }
@@ -339,6 +340,9 @@
 .mv-body span { font-size: 0.86rem; color: var(--scene-dim); }
 .mv-body span b, .mv-body span .nb { font-size: inherit; }
 .mv-body span .miss { color: var(--scene-ink); }
+.trio { display: flex; flex-wrap: wrap; justify-content: center; width: 124px; height: 104px; row-gap: 0; }
+.trio .headshot { width: 54px; height: 54px; margin: -1px 1px; }
+.hero .trio-names { align-self: center; font-size: 0.86rem; line-height: 1.2; }
 .miss-end { font-size: 1.05rem; text-align: center; }
 .mv-body .mv-line { display: block; font-size: 0.82rem; }
 .mv-val { flex: none; min-width: 3.4rem; text-align: center; line-height: 1; }

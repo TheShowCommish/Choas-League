@@ -202,20 +202,24 @@ export function WeekBars({ weekly, average, color }: { weekly: (number | null)[]
   );
 }
 
-/** Two players' points a week, side by side: the one taken, then the one passed up. */
-export function WeekPairs({ pick, passed }: { pick: (number | null)[]; passed: (number | null)[] }) {
-  const max = Math.max(...pick.map((v) => v ?? 0), ...passed.map((v) => v ?? 0), 1);
+/** Points a week for two sides, next to each other. `good` colors the one that won out. */
+export function WeekPairs({ left, right, good, per = "game" }: {
+  left: (number | null)[]; right: (number | null)[]; good: "left" | "right";
+  /** Average over games played, or over every week. */
+  per?: "game" | "week";
+}) {
+  const max = Math.max(...left.map((v) => v ?? 0), ...right.map((v) => v ?? 0), 1);
   const average = (xs: (number | null)[]) => {
     const played = xs.filter((x) => x != null);
-    return played.reduce((n, x) => n + x, 0) / Math.max(1, played.length);
+    return played.reduce((n, x) => n + x, 0) / Math.max(1, per === "week" ? xs.length : played.length);
   };
-  const sides = [["is-bad", pick], ["is-good", passed]] as const;
+  const sides = [[good === "left" ? "is-good" : "is-bad", left], [good === "left" ? "is-bad" : "is-good", right]] as const;
   return (
     <div className="wb wb-pairs">
-      <div className="wb-keys">{sides.map(([tone, xs]) => <p key={tone} className={`wb-key ${tone}`}>{pts(average(xs))} a game</p>)}</div>
+      <div className="wb-keys">{sides.map(([tone, xs]) => <p key={tone} className={`wb-key ${tone}`}>{pts(average(xs))} a {per}</p>)}</div>
       <div className="wb-plot">
         {sides.map(([tone, xs]) => <span key={tone} className={`wb-avg ${tone}`} style={{ bottom: `${(average(xs) / max) * 100}%` }} />)}
-        {pick.map((_, i) => (
+        {left.map((_, i) => (
           <div key={i} className="wb-pair">
             {sides.map(([tone, xs]) => (
               <span key={tone} className={`wb-bar ${tone}`} style={{ height: `${(Math.max(0, xs[i] ?? 0) / max) * 100}%` }}>
@@ -225,7 +229,7 @@ export function WeekPairs({ pick, passed }: { pick: (number | null)[]; passed: (
           </div>
         ))}
       </div>
-      <div className="wb-weeks">{pick.map((_, i) => <small key={i}>{i + 1}</small>)}</div>
+      <div className="wb-weeks">{left.map((_, i) => <small key={i}>{i + 1}</small>)}</div>
       <p className="wb-axis">Points by week</p>
     </div>
   );
