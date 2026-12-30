@@ -29,8 +29,8 @@ import {
   Index,
 } from "../src/lib/wrapped/espn/compute.ts";
 import type { ShowSnapshot, SnapSlot } from "../src/lib/wrapped/espn/types.ts";
-import { buildImpact, draftBusts, draftSteals, draftVersus } from "../src/lib/wrapped/espn/impact.ts";
-import { SEASON_NOTES } from "../src/lib/wrapped/espn/notes.ts";
+import { buildImpact, draftBusts, draftGrade, draftSteals, draftVersus } from "../src/lib/wrapped/espn/impact.ts";
+import { SEASON_TITLES } from "../src/lib/wrapped/espn/notes.ts";
 import { betStat, buildBetsRecap } from "../src/lib/wrapped/bets/compute.ts";
 import { buildInjuries } from "../src/lib/wrapped/espn/injuries.ts";
 import theShow from "../src/lib/wrapped/espn/the-show-2026.json" with { type: "json" };
@@ -282,47 +282,59 @@ describe("the real season", () => {
   const game = (id: number, week: number) => team(id).weekly.find((g) => g.week === week)!;
   const run = (id: number) => team(id).weekly.map((g) => g.result).join("");
 
-  test("every closing line is still true", () => {
-    assert.equal(Object.keys(SEASON_NOTES).length, recap.teams.length);
+  test("every season title is still earned", () => {
+    assert.equal(Object.keys(SEASON_TITLES).length, recap.teams.length);
+    assert.equal(new Set(Object.values(SEASON_TITLES).map((x) => x.title)).size, recap.teams.length);
+    const ids = snap.teams.map((t) => t.id);
+    const count = (id: number, ok: (margin: number) => boolean) => team(id).weekly.filter((g) => ok(g.margin)).length;
+    /** Nobody else is level with or ahead of him. */
+    const most = (id: number, get: (id: number) => number) => ids.every((x) => x === id || get(x) < get(id));
 
-    const close = recap.league.nailbiters.filter((g) => !g.round).slice(0, 3);
-    assert.ok(close.every((g) => g.winnerTeamId === 1 || g.loserTeamId === 1));
-    assert.equal(close.filter((g) => g.loserTeamId === 1).length, 2);
-
-    const adds = (id: number) => snap.moves.filter((m) => m.kind === "add" && m.teamId === id).length;
-    assert.equal(adds(2), 32);
-    assert.ok(recap.teams.every((t) => adds(t.team.id) <= 32 && t.losses <= 9));
-    assert.equal(team(2).losses, 9);
-
+    // Daddy6k
+    const qbs = (id: number) => new Set(snap.weeks.filter((w) => w.teamId === id).flatMap((w) => w.entries.filter((e) => e.started && e.slotId === 0).map((e) => e.playerId))).size;
+    assert.ok(most(1, (id) => draftVersus(impact.draft, id)));
+    assert.equal(qbs(1), 1);
+    assert.ok(!impact.trades.some((x) => x.trade.sides.some((side) => side.teamId === 1)));
+    // Prince Andrew
+    assert.equal(buildInjuries(snap, thePlayed)[0].teamId, 2);
+    assert.equal(snap.moves.filter((m) => m.kind === "add" && m.teamId === 2).length, 32);
+    // Papa John
     assert.match(run(3), /LW{5}L{4}W/);
-
-    assert.equal(Math.floor(game(4, 5).pointsFor), 156);
-    assert.equal(game(4, 5).result, "L");
-
-    assert.ok(recap.teams.every((t) => t.pointsAgainst >= team(5).pointsAgainst));
-    assert.equal(team(5).losses, 8);
-    const qbs = snap.weeks.filter((w) => w.teamId === 5).flatMap((w) => w.entries.filter((e) => e.started && e.slotId === 0).map((e) => e.playerId));
-    assert.equal(new Set(qbs).size, 7);
-
-    const wins = team(7).weekly.filter((g) => g.result === "W");
-    assert.equal(wins.length, 9);
-    assert.equal(wins.filter((g) => g.margin < 10).length, 8);
-
-    const cook = impact.trades.find((t) => t.trade.sides.some((s) => s.teamId === 7 && s.received.some((p) => p.name.startsWith("James Cook"))))!;
-    assert.ok(cook.trade.sides.some((s) => s.teamId === 8));
-    assert.equal(cook.winSwing[7], 2);
-
-    assert.equal(team(9).team.name, "Unlucky");
-    assert.ok(team(9).scheduleLuck!.luckWins > 0.5);
-
-    assert.equal(game(10, 2).opponentId, 1);
-    assert.equal(Math.round(game(10, 2).margin), -49);
-    assert.equal(game(10, 13).opponentId, 1);
-    assert.equal(Math.round(game(10, 13).margin), 64);
-
+    // Pointous
+    assert.equal(team(4).pointsRank, 4);
+    assert.ok(most(4, (id) => team(id).pointsAgainst));
+    // Don
+    assert.equal(qbs(5), 7);
+    assert.equal(impact.winnable.filter((g) => g.teamId === 5).length, 6);
+    // Martavious
+    const close = (id: number) => count(id, (m) => m > 0 && m < 10);
+    assert.equal(close(7), 8);
+    assert.equal(Math.max(...ids.filter((id) => id !== 7).map(close)), 3);
+    // Tringus
+    assert.deepEqual([team(8).faab.bidsWon, team(8).faab.bidsTried], [6, 7]);
+    assert.ok(most(8, (id) => team(id).faab.winPct));
+    // Bingus
+    const lostBids = (id: number) => team(id).faab.bidsTried - team(id).faab.bidsWon;
+    assert.equal(lostBids(9), 32);
+    assert.ok(most(9, lostBids));
+    assert.deepEqual([team(9).wins, team(9).losses], [9, 4]);
+    // Dirty Mig
+    assert.equal(count(10, (m) => Math.abs(m) >= 20), 10);
+    // Caswoli
+    assert.equal(team(11).draftTeam.postGrade, "A");
+    assert.equal(draftGrade(draftVersus(impact.draft, 11)), "F");
     assert.equal(team(11).pointsRank, 12);
+    // Karl
+    assert.deepEqual([team(12).wins, team(12).losses, team(12).pointsRank], [11, 2, 1]);
+    assert.equal(new Set(team(12).weekly.filter((g) => g.result === "L").map((g) => g.opponentId)).size, 2);
+    assert.equal(new Set(team(12).weekly.map((g) => g.opponentId)).size, 11);
+    // Jetpack Joyride
+    const mine = impact.draft.filter((d) => d.teamId === 13);
+    assert.equal(draftSteals(mine).length + draftBusts(mine).length, 0);
+    assert.equal(team(13).pointsRank, 3);
+    assert.ok(snap.playoffs!.some((g) => g.round === "Semifinal" && [g.homeId, g.awayId].includes(13)));
+
     const bets = buildBetsRecap(snap.teams.map((t) => ({ id: t.id, nick: t.nickname, color: t.color })));
-    assert.equal([...bets.owners].sort((a, b) => b.profit - a.profit)[0].teamId, 11);
     for (const o of bets.owners) {
       assert.equal(o.running.length, bets.throughWeek);
       assert.ok(Math.abs(o.running.at(-1)! - o.profit) < 1e-9);

@@ -1,21 +1,28 @@
 /**
- * The last word on each season, one observation nobody else could get.
+ * The last word on each season: a title, and what earned it.
  *
  * Written by hand from the finished 2026 regular season, keyed by ESPN team
- * id. scripts/wrapped-espn.test.ts checks the facts against the snapshot, so a
+ * id. Each is about how that manager played, never about one opponent.
+ * scripts/wrapped-espn.test.ts checks the facts against the snapshot, so a
  * refreshed snapshot that breaks one fails the tests.
  */
-export const SEASON_NOTES: Record<number, string> = {
-  1: "The three closest games of the regular season. You played in all of them and lost two.",
-  2: "You made 32 pickups, the most in the league. You lost nine games, also the most in the league.",
-  3: "You won five in a row, then lost four in a row.",
-  4: "You scored 156 in Week 5 and lost. That was your whole season.",
-  5: "Nobody had fewer points scored on them. You still lost eight, with seven different quarterbacks.",
-  7: "Eight of your nine wins were by single digits.",
-  8: "You traded away James Cook. The deal won Martavious two games.",
-  9: "You named your team Unlucky. The schedule gave you extra wins.",
-  10: "You lost to Daddy6k by 49, then beat Daddy6k by 64.",
-  11: "Last in points. First in betting. You might be in the wrong league.",
-  12: "You picked up C.J. Stroud for $0. He won you three games.",
-  13: "One of only two teams to beat Karl. Then Karl beat you in the semifinal.",
+export interface SeasonTitle {
+  title: string;
+  icon: string;
+  why: string;
+}
+
+export const SEASON_TITLES: Record<number, SeasonTitle> = {
+  1: { title: "The Crockpot", icon: "🍲", why: "Best draft in the league. One quarterback all year. Zero trades. You set it and forgot it." },
+  2: { title: "The Field Medic", icon: "🚑", why: "Nobody lost more to injuries. You made 32 pickups trying to stop the bleeding." },
+  3: { title: "The Rollercoaster", icon: "🎢", why: "Won five straight, then lost four straight. Please keep your arms inside the ride." },
+  4: { title: "The Punching Bag", icon: "🥊", why: "Fourth in points, first in getting scored on. Everybody brought their best to your house." },
+  5: { title: "The Overthinker", icon: "🤯", why: "Seven quarterbacks. Six losses your bench could have won. Next year, trust your gut." },
+  7: { title: "The Escape Artist", icon: "🪄", why: "Eight wins by single digits. Nobody else had more than three. Check your pulse." },
+  8: { title: "The Sniper", icon: "🔭", why: "Hit on six of seven waiver bids, the best aim in the league. You just needed more bullets." },
+  9: { title: "The Auction Addict", icon: "🔨", why: "Lost 32 waiver bids, the most in the league. Went 9-4 anyway. Imagine if you'd won some." },
+  10: { title: "Feast or Famine", icon: "🍗", why: "Ten of your 13 games were decided by 20 points or more. You don't do close." },
+  11: { title: "The Paper Champion", icon: "📜", why: "Drafted an A. Finished with an F and the fewest points in the league. August was all yours." },
+  12: { title: "The Final Boss", icon: "👾", why: "11-2 with the most points in the league. Eleven teams tried you. Two got through." },
+  13: { title: "The Sure Thing", icon: "📐", why: "No steals. No busts. No drama. Third in points and a trip to the playoffs." },
 };

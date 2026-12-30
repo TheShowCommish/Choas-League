@@ -127,7 +127,9 @@
 
 .verdict { text-align: center; }
 .verdict .ownerface { margin: 0 auto; }
-.verdict p { margin-top: 1.4rem; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.5rem, 7vw, 2.4rem); line-height: 1.15; text-wrap: balance; }
+.verdict .aw-icon { right: -26px; bottom: -14px; font-size: 3.6rem; line-height: 1; }
+.verdict h2 { margin-top: 1rem; font-family: var(--font-display); font-weight: 700; font-size: clamp(2.6rem, 12.4vw, 4.2rem); line-height: 1; text-transform: uppercase; text-wrap: balance; color: var(--scene-ink); }
+.verdict p { margin-top: 0.7rem; font-size: 1.15rem; line-height: 1.4; text-wrap: balance; }
 
 /* ---- faces ------------------------------------------------------------- */
 

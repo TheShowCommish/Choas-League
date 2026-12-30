@@ -10,7 +10,7 @@ import {
 import { FaceBars, Headshot, OwnerFace, ProfitShape } from "../charts";
 import { americanLabel, betStat, buildBetsRecap, type BetStatus } from "@/lib/wrapped/bets/compute";
 import { draftBusts, draftSteals, draftGrade, draftVersus, type DraftPick, type WhatIf } from "@/lib/wrapped/espn/impact";
-import { SEASON_NOTES } from "@/lib/wrapped/espn/notes";
+import { SEASON_TITLES } from "@/lib/wrapped/espn/notes";
 import { ownerAvatar } from "@/lib/wrapped/avatars";
 import type { TeamRecap } from "@/lib/wrapped/espn/compute";
 
@@ -102,7 +102,11 @@ export default async function TeamWrappedPage({ params }: {
   const draft = mine(impact.draft);
   const steals = draftSteals(draft).slice(0, 3);
   const busts = draftBusts(draft).slice(0, 3);
+  // A draft with neither still has a best and a worst pick to show.
+  const even = steals.length === 0 && busts.length === 0;
+  const byValue = draft.filter(skill).sort((a, b) => b.versus - a.versus);
   const grade = tr.draftTeam.postGrade;
+  const title = SEASON_TITLES[t.id];
 
   const versus = draftVersus(impact.draft, t.id);
   const endGrade = draftGrade(versus);
@@ -245,8 +249,8 @@ export default async function TeamWrappedPage({ params }: {
           <Reveal i={0} className="grade-why">
             <b className={versus < 0 ? "bad" : "good"}>{Math.abs(versus)} points {versus < 0 ? "less" : "more"}</b> than the next 3 picked at each position
           </Reveal>
-          <Picks title="Steals" rows={steals} tone="good" none="No steals." i={1} whatIf={impact.whatIf} actual={record(tr)} />
-          <Picks title="Busts" rows={busts} tone="bad" none="No busts." i={2} whatIf={impact.whatIf} actual={record(tr)} />
+          <Picks title={even ? "Best pick" : "Steals"} rows={even ? byValue.slice(0, 1) : steals} tone="good" i={1} whatIf={impact.whatIf} actual={record(tr)} />
+          <Picks title={even ? "Worst pick" : "Busts"} rows={even ? byValue.slice(-1) : busts} tone="bad" i={2} whatIf={impact.whatIf} actual={record(tr)} />
         </Scene>
 
         {hit && (
@@ -343,9 +347,8 @@ export default async function TeamWrappedPage({ params }: {
               </div>
             ))}
           </Reveal>
-          <Reveal i={2} className="list">
+          {cuts.length > 0 && <Reveal i={2} className="list">
             <h3 className="bad">Cuts that cost a game</h3>
-            {cuts.length === 0 && <p>None.</p>}
             {cuts.slice(0, 3).map((d) => (
               <div key={`${d.week}-${d.dropped.playerId}`}>
                 <Headshot playerId={d.dropped.playerId} pos={d.dropped.pos} name={d.dropped.name} size={42} />
@@ -353,7 +356,7 @@ export default async function TeamWrappedPage({ params }: {
                 <b className="bad">{Math.round(d.points)} points lost</b>
               </div>
             ))}
-          </Reveal>
+          </Reveal>}
         </Scene>
 
         {calls.length > 0 && (
@@ -431,9 +434,15 @@ export default async function TeamWrappedPage({ params }: {
 
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0} className="verdict">
-            <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={240} />
-            <p>{SEASON_NOTES[t.id]}</p>
+            <span className="face">
+              <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={220} />
+              <span className="aw-icon" aria-hidden="true">{title.icon}</span>
+            </span>
           </Reveal>
+          <Reveal i={1} className="verdict">
+            <h2>{title.title}</h2>
+          </Reveal>
+          <Reveal i={2} className="verdict"><p>{title.why}</p></Reveal>
         </Scene>
 
         <Scene wash1={w1} wash2={w2}>
@@ -445,15 +454,15 @@ export default async function TeamWrappedPage({ params }: {
   );
 }
 
-function Picks({ title, rows, tone, none, i, whatIf, actual }: {
-  title: string; rows: DraftPick[]; tone: "good" | "bad"; none: string; i: number;
+function Picks({ title, rows, tone, i, whatIf, actual }: {
+  title: string; rows: DraftPick[]; tone: "good" | "bad"; i: number;
   whatIf: (d: DraftPick) => WhatIf | null; actual: string;
 }) {
-  const alt = rows[0] ? whatIf(rows[0]) : null;
+  if (rows.length === 0) return null;
+  const alt = whatIf(rows[0]);
   return (
     <Reveal i={i} className="list">
       <h3 className={tone}>{title}</h3>
-      {rows.length === 0 && <p>{none}</p>}
       {rows.map((d) => (
         <div key={d.overall}>
           <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={44} />
