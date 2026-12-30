@@ -1,0 +1,263 @@
+/* Season-title cartoons. Each is one loop; percentages are its script.
+   Everything pivots on its own (0, 0), which <At> puts where it belongs.
+   Loops wait for the scene, so the joke always starts from the top. */
+
+.toon { display: block; width: 100%; max-width: 420px; margin: 0.9rem auto 0; border-radius: 16px; }
+.toon text { font-family: var(--font-display); font-weight: 700; }
+:where(.toon) :where(g, circle, rect, path) { transform-origin: 0 0; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.is-live .scene:not(.in) .toon * { animation-play-state: paused; }
+
+.ct-leg-a { animation: ct-step 0.5s infinite alternate; }
+.ct-leg-b { animation: ct-step 0.5s infinite alternate-reverse; }
+@keyframes ct-step { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+
+/* ---- the crockpot ---- */
+.crock-lid { animation: crock-lid 6s infinite; }
+@keyframes crock-lid {
+  0%, 6%, 10%, 14%, 18%, 22% { transform: none; }
+  4%, 12%, 20% { transform: translateY(-4px) rotate(-3deg); }
+  8%, 16%, 24% { transform: translateY(-4px) rotate(2deg); }
+  30%, 90% { transform: translate(-10px, -6px) rotate(-82deg); }
+  97%, 100% { transform: none; }
+}
+.crock-smoke { animation: crock-smoke 6s infinite; }
+@keyframes crock-smoke { 0%, 26% { opacity: 0; } 32%, 88% { opacity: 1; } 97%, 100% { opacity: 0; } }
+.crock-puff { animation: crock-puff 2.1s infinite linear; }
+@keyframes crock-puff { from { transform: translateY(20px) scale(0.35); opacity: 1; } 70% { opacity: 0.95; } to { transform: translateY(-84px) scale(1.7); opacity: 0; } }
+.crock-p1 { animation-delay: -0.3s; } .crock-p2 { animation-delay: -0.6s; } .crock-p3 { animation-delay: -0.9s; }
+.crock-p4 { animation-delay: -1.2s; } .crock-p5 { animation-delay: -1.5s; } .crock-p6 { animation-delay: -1.8s; }
+.crock-msg { animation: crock-msg 6s infinite; }
+@keyframes crock-msg { 0%, 36% { transform: translateY(46px) scale(0.2); opacity: 0; } 50% { transform: scale(1.1); opacity: 1; } 55%, 88% { transform: none; opacity: 1; } 95%, 100% { transform: translateY(-14px); opacity: 0; } }
+.crock-alarm { animation: ct-blink 0.5s infinite steps(2, jump-none); }
+.crock-beep { animation: crock-smoke 6s infinite; }
+@keyframes ct-blink { from { opacity: 1; } to { opacity: 0.2; } }
+
+/* ---- the field medic ---- */
+.med-walk { transform: translateX(160px); animation: med-walk 8s infinite linear; }
+@keyframes med-walk { 0% { transform: translateX(-20px); } 32%, 78% { transform: translateX(160px); } 100% { transform: translateX(345px); } }
+.toon .med-legs { animation: med-legs-a 8s infinite; }
+.toon .ct-leg-b.med-legs { animation-name: med-legs-b; }
+@keyframes med-legs-a { 0%, 8%, 16%, 24%, 84%, 92%, 100% { transform: rotate(24deg); } 4%, 12%, 20%, 28%, 88%, 96% { transform: rotate(-24deg); } 32%, 80% { transform: none; } }
+@keyframes med-legs-b { 0%, 8%, 16%, 24%, 84%, 92%, 100% { transform: rotate(-24deg); } 4%, 12%, 20%, 28%, 88%, 96% { transform: rotate(24deg); } 32%, 80% { transform: none; } }
+.med-bend { animation: med-bend 8s infinite; }
+@keyframes med-bend { 0%, 36% { transform: none; } 43%, 47% { transform: rotate(78deg); } 54%, 100% { transform: none; } }
+.med-arm { transform: rotate(-125deg); animation: med-arm 8s infinite; }
+@keyframes med-arm { 0%, 36% { transform: rotate(-12deg); } 43%, 47% { transform: rotate(-78deg); } 55% { transform: rotate(-140deg); } 60%, 68% { transform: rotate(-115deg); } 64%, 72% { transform: rotate(-145deg); } 78%, 100% { transform: rotate(-40deg); } }
+.med-look { animation: med-look 8s infinite; }
+@keyframes med-look { 0%, 10%, 20%, 30% { transform: rotate(-9deg); } 5%, 15%, 25% { transform: rotate(9deg); } 36%, 100% { transform: none; } }
+.med-held { animation: med-held 8s infinite steps(1); }
+@keyframes med-held { 0% { opacity: 0; } 46%, 100% { opacity: 1; } }
+.med-ground { opacity: 0; animation: med-ground 8s infinite steps(1); }
+@keyframes med-ground { 0% { opacity: 1; } 46%, 100% { opacity: 0; } }
+.med-say { animation: med-say 8s infinite; }
+@keyframes med-say { 0%, 54% { transform: scale(0); } 59%, 76% { transform: none; } 80%, 100% { transform: scale(0); } }
+.med-boom { animation: med-boom 2.7s infinite; }
+.med-b1 { animation-delay: -0.9s; } .med-b2 { animation-delay: -1.8s; }
+@keyframes med-boom { 0% { transform: scale(0); opacity: 1; } 10% { transform: scale(1.1); opacity: 1; } 26%, 100% { transform: scale(1.3); opacity: 0; } }
+.med-shot { animation: med-shot 0.9s infinite linear; }
+.med-shot2 { animation-duration: 1.3s; }
+@keyframes med-shot { from { transform: translateX(340px); } to { transform: translateX(-40px); } }
+
+/* ---- the rollercoaster ---- */
+.coast-train { transform: translate(110px, 52px) rotate(37deg); animation: coast-train 4.5s infinite linear; }
+@keyframes coast-train {
+  0% { transform: translate(-20px, 126px) rotate(-38deg); }
+  36% { transform: translate(84px, 42px) rotate(-38deg); }
+  42% { transform: translate(98px, 44px) rotate(37deg); }
+  54% { transform: translate(164px, 94px) rotate(37deg); }
+  57% { transform: translate(176px, 94px) rotate(-34deg); }
+  67% { transform: translate(224px, 62px) rotate(-34deg); }
+  71% { transform: translate(236px, 60px) rotate(18deg); }
+  100% { transform: translate(400px, 115px) rotate(18deg); }
+}
+.coast-kid { transform: translateX(118px); animation: coast-kid 8s infinite linear; }
+@keyframes coast-kid { 0% { transform: translateX(-30px); } 24%, 74% { transform: translateX(118px); } 90%, 100% { transform: translateX(-40px); } }
+.coast-turn { animation: coast-turn 8s infinite steps(1); }
+@keyframes coast-turn { 0% { transform: none; } 73.5%, 100% { transform: scaleX(-1); } }
+.coast-hop { animation: coast-hop 8s infinite; }
+@keyframes coast-hop { 0%, 27%, 33%, 39%, 45%, 67%, 71%, 74%, 78%, 82%, 86%, 90%, 100% { transform: none; } 30%, 36%, 42% { transform: translateY(-13px); } 69%, 72.5%, 76%, 80%, 84%, 88% { transform: translateY(-6px); } }
+.toon .coast-legs { animation: coast-legs-a 8s infinite; }
+.toon .ct-leg-b.coast-legs { animation-name: coast-legs-b; }
+@keyframes coast-legs-a { 0%, 8%, 16% { transform: rotate(24deg); } 4%, 12%, 20% { transform: rotate(-24deg); } 24%, 73% { transform: none; } 75%, 79%, 83%, 87%, 91% { transform: rotate(34deg); } 77%, 81%, 85%, 89% { transform: rotate(-34deg); } }
+@keyframes coast-legs-b { 0%, 8%, 16% { transform: rotate(-24deg); } 4%, 12%, 20% { transform: rotate(24deg); } 24%, 73% { transform: none; } 75%, 79%, 83%, 87%, 91% { transform: rotate(-34deg); } 77%, 81%, 85%, 89% { transform: rotate(34deg); } }
+.coast-head { animation: coast-head 8s infinite; }
+@keyframes coast-head { 0%, 48% { transform: none; } 54%, 58% { transform: rotate(12deg); } 62% { transform: rotate(-10deg); } 66% { transform: rotate(14deg); } 74%, 100% { transform: rotate(6deg); } }
+/* carry it, wind up, slam it, stomp off with fists going */
+.coast-arm { transform: rotate(-65deg); animation: coast-arm 8s infinite; }
+@keyframes coast-arm { 0%, 56% { transform: rotate(-65deg); } 61%, 63% { transform: rotate(-168deg); } 66%, 70% { transform: rotate(-35deg); } 75%, 79%, 83%, 87%, 91% { transform: rotate(-60deg); } 77%, 81%, 85%, 89% { transform: rotate(20deg); } }
+.coast-box { transform: translate(20px, -31px); animation: coast-box 8s infinite; }
+@keyframes coast-box { 0%, 56% { transform: translate(20px, -31px); opacity: 1; } 61%, 63% { transform: translate(4px, -73px) rotate(-8deg); opacity: 1; animation-timing-function: ease-in; } 66% { transform: translate(33px, -4px) rotate(14deg); opacity: 1; } 66.1%, 100% { transform: translate(33px, -4px); opacity: 0; } }
+.coast-mess { opacity: 0; animation: coast-mess 8s infinite; }
+@keyframes coast-mess { 0%, 65.9% { transform: scale(0.4); opacity: 0; } 66% { transform: scale(1.3, 0.5); opacity: 1; } 69% { transform: scale(0.95, 1.12); opacity: 1; } 72%, 95% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+.coast-mad { opacity: 0; animation: coast-mad 8s infinite; }
+@keyframes coast-mad { 0%, 50% { opacity: 0; } 62%, 95% { opacity: 0.55; } 100% { opacity: 0; } }
+.coast-steam { opacity: 0; animation: coast-steam 8s infinite; }
+@keyframes coast-steam { 0%, 60% { opacity: 0; transform: scale(0.6); } 64%, 72%, 80%, 88% { opacity: 1; transform: none; } 68%, 76%, 84% { opacity: 0.4; transform: scale(1.2); } 94%, 100% { opacity: 0; } }
+.coast-shake { animation: coast-shake 8s infinite; }
+@keyframes coast-shake { 0%, 46%, 66%, 100% { transform: none; } 49%, 55%, 61% { transform: translateX(-4px) rotate(-7deg); } 52%, 58%, 64% { transform: translateX(4px) rotate(7deg); } }
+.coast-point { transform: rotate(85deg); animation: coast-point 8s infinite; }
+@keyframes coast-point { 0%, 44% { transform: rotate(8deg); } 49%, 57%, 65%, 80% { transform: rotate(92deg); } 53%, 61%, 69% { transform: rotate(76deg); } 88%, 100% { transform: rotate(8deg); } }
+.coast-nope { animation: coast-nope 8s infinite; }
+@keyframes coast-nope { 0%, 46% { transform: scale(0); } 50%, 76% { transform: none; } 80%, 100% { transform: scale(0); } }
+
+/* ---- the punching bag ---- */
+.punch-bag { animation: punch-bag 2.4s infinite; }
+@keyframes punch-bag { 0%, 16% { transform: rotate(-3deg); } 26% { transform: rotate(-17deg); } 46% { transform: rotate(7deg); } 66% { transform: rotate(3deg); } 76% { transform: rotate(17deg); } 94%, 100% { transform: rotate(-3deg); } }
+.punch-l { transform: translateX(-34px); animation: punch-jab 2.4s infinite; }
+.punch-r { transform: translateX(-34px); animation: punch-jab 2.4s -1.2s infinite; }
+@keyframes punch-jab { 0%, 6% { transform: translateX(-78px); } 18%, 22% { transform: translateX(24px); } 38%, 100% { transform: translateX(-78px); } }
+.punch-pow1 { animation: punch-pow 2.4s infinite; }
+.punch-pow2 { opacity: 0; animation: punch-pow 2.4s -1.2s infinite; }
+@keyframes punch-pow { 0%, 17% { transform: scale(0); opacity: 1; } 24% { transform: scale(1.2) rotate(-8deg); opacity: 1; } 40% { transform: rotate(-8deg); opacity: 1; } 50%, 100% { transform: rotate(-8deg); opacity: 0; } }
+
+/* ---- the overthinker ---- */
+.think-orbit { animation: think-orbit 7s infinite; }
+@keyframes think-orbit { 0% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); } 66% { transform: rotate(900deg); opacity: 1; animation-timing-function: ease-out; } 76%, 90% { transform: rotate(1000deg) scale(2.6); opacity: 0; } 91% { transform: scale(0.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.think-head { animation: think-head 7s infinite; }
+@keyframes think-head {
+  0%, 24% { transform: none; }
+  30%, 38%, 46% { transform: rotate(-5deg) scale(1.05); } 34%, 42%, 50% { transform: rotate(5deg) scale(1.1); }
+  54%, 60% { transform: rotate(-7deg) scale(1.18); } 57%, 63% { transform: rotate(7deg) scale(1.24); }
+  67% { transform: scale(1.42); opacity: 1; } 68%, 88% { transform: scale(0); opacity: 0; } 95%, 100% { transform: none; opacity: 1; }
+}
+.think-red { opacity: 0.25; animation: think-red 7s infinite; }
+@keyframes think-red { 0%, 18% { opacity: 0; } 66% { opacity: 0.75; } 68%, 100% { opacity: 0; } }
+.think-eyes { animation: think-eyes 0.7s infinite alternate; }
+@keyframes think-eyes { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+.think-boom { opacity: 0; animation: think-boom 7s infinite; }
+@keyframes think-boom { 0%, 66% { transform: scale(0); opacity: 1; } 71% { transform: scale(1.35); opacity: 1; } 82% { transform: scale(1.2); opacity: 1; } 89%, 100% { transform: scale(1.5); opacity: 0; } }
+.think-coin { animation: think-coin 3.5s infinite; }
+@keyframes think-coin { 0%, 50%, 100% { transform: none; } 60% { transform: translateY(-14px) scaleX(-1); } 70% { transform: translateY(-20px) scaleX(1); } 80% { transform: translateY(-14px) scaleX(-1); } 90% { transform: none; } }
+.think-say { animation: think-say 7s infinite; }
+@keyframes think-say { 0%, 73% { transform: scale(0); } 78%, 94% { transform: none; } 98%, 100% { transform: scale(0); } }
+
+/* ---- the escape artist ---- */
+.esc-hero { transform: translateX(110px); animation: esc-hero 7s infinite linear; }
+@keyframes esc-hero { 0% { transform: translateX(10px); } 40% { transform: translateX(172px); } 52% { transform: translateX(288px); animation-timing-function: ease-in-out; } 58%, 63% { transform: translateX(258px); animation-timing-function: ease-in-out; } 69%, 100% { transform: translateX(300px); } }
+.esc-slide { animation: esc-slide 7s infinite; }
+@keyframes esc-slide { 0%, 38% { transform: none; } 42%, 72% { transform: translate(24px, -6px) rotate(-86deg); } 78%, 84%, 90% { transform: none; } 81%, 87% { transform: translateY(-7px); } 100% { transform: none; } }
+.toon .esc-legs { animation: esc-legs-a 7s infinite; }
+.toon .ct-leg-b.esc-legs { animation-name: esc-legs-b; }
+@keyframes esc-legs-a { 0%, 4%, 8%, 12%, 16%, 20%, 24%, 28%, 32%, 36% { transform: rotate(32deg); } 2%, 6%, 10%, 14%, 18%, 22%, 26%, 30%, 34%, 38% { transform: rotate(-32deg); } 42%, 100% { transform: none; } }
+@keyframes esc-legs-b { 0%, 4%, 8%, 12%, 16%, 20%, 24%, 28%, 32%, 36% { transform: rotate(-32deg); } 2%, 6%, 10%, 14%, 18%, 22%, 26%, 30%, 34%, 38% { transform: rotate(32deg); } 42%, 100% { transform: none; } }
+/* the arm nearest the floor goes back for the hat */
+.esc-reach { transform: rotate(160deg); animation: esc-reach 7s infinite; }
+@keyframes esc-reach { 0%, 4%, 8%, 12%, 16%, 20%, 24%, 28%, 32%, 36% { transform: rotate(150deg); } 2%, 6%, 10%, 14%, 18%, 22%, 26%, 30%, 34%, 38% { transform: rotate(210deg); } 42%, 56% { transform: rotate(180deg); } 61%, 72% { transform: rotate(180deg) scaleY(2.1); } 78%, 100% { transform: rotate(150deg); } }
+.esc-other { transform: rotate(200deg); animation: esc-other 7s infinite; }
+@keyframes esc-other { 0%, 4%, 8%, 12%, 16%, 20%, 24%, 28%, 32%, 36% { transform: rotate(-150deg); } 2%, 6%, 10%, 14%, 18%, 22%, 26%, 30%, 34%, 38% { transform: rotate(-210deg); } 42%, 72% { transform: rotate(-20deg); } 78%, 100% { transform: rotate(-150deg); } }
+.esc-worn { animation: esc-worn 7s infinite steps(1); }
+@keyframes esc-worn { 0% { opacity: 1; } 41% { opacity: 0; } 78%, 100% { opacity: 1; } }
+.esc-hat { opacity: 0; animation: esc-hat 7s infinite; }
+@keyframes esc-hat { 0%, 40.9% { transform: translate(-26px, -62px); opacity: 0; } 41% { transform: translate(-26px, -62px); opacity: 1; } 50%, 63% { transform: none; opacity: 1; } 69%, 72% { transform: translateX(54px); opacity: 1; } 77.9% { transform: translate(114px, -63px); opacity: 1; } 78%, 100% { transform: translate(114px, -63px); opacity: 0; } }
+.esc-boulder { transform: translateX(40px); animation: esc-boulder 7s infinite linear; }
+@keyframes esc-boulder { 0% { transform: translateX(-90px); } 44% { transform: translateX(82px); } 74% { transform: translateX(154px); } 77% { transform: translateX(140px); } 81%, 100% { transform: translateX(154px); } }
+.esc-roll { animation: esc-roll 7s infinite linear; }
+@keyframes esc-roll { from { transform: rotate(0); } 74%, 100% { transform: rotate(390deg); } }
+.esc-door { transform: translateY(-70px); animation: esc-door 7s infinite; }
+@keyframes esc-door { 0%, 18% { transform: translateY(-130px); } 52%, 69% { transform: translateY(-25px); animation-timing-function: ease-in; } 72% { transform: none; } 74% { transform: translateY(-3px); } 76%, 97% { transform: none; } 100% { transform: translateY(-130px); } }
+
+/* ---- feast or famine ---- */
+.feast-arm { transform: rotate(-150deg); animation: feast-arm 7s infinite; }
+@keyframes feast-arm { 0%, 10%, 20%, 30%, 40% { transform: rotate(-95deg); } 5%, 15%, 25%, 35% { transform: rotate(-155deg); } 46%, 100% { transform: rotate(-60deg); } }
+.feast-bite { animation: feast-bite 7s infinite steps(1); }
+@keyframes feast-bite { 0% { transform: scale(0.85); } 6% { transform: scale(0.7); } 16% { transform: scale(0.52); } 26% { transform: scale(0.35); } 36%, 100% { transform: scale(0); } }
+.feast-chew { animation: feast-chew 7s infinite; }
+@keyframes feast-chew { 0%, 8%, 18%, 28%, 38% { transform: none; } 5%, 15%, 25%, 35% { transform: translateY(2px) rotate(8deg); } 48%, 100% { transform: rotate(14deg); } }
+.feast-man { animation: feast-man 7s infinite; }
+@keyframes feast-man { 0%, 50% { transform: none; } 53%, 57% { transform: translateX(-3px); } 55%, 59% { transform: translateX(3px); } 62% { transform: none; opacity: 1; } 62.1%, 96% { opacity: 0; } 100% { opacity: 1; } }
+.feast-beast { transform: translateX(224px); animation: feast-beast 7s infinite; }
+@keyframes feast-beast { 0%, 42% { transform: translateX(390px); } 55% { transform: translateX(170px); } 61%, 88% { transform: translateX(116px); } 98%, 100% { transform: translateX(390px); } }
+.feast-top { transform-box: view-box; animation: feast-top 7s infinite; }
+@keyframes feast-top { 0%, 46% { transform: none; } 53%, 58% { transform: translateY(-20px) rotate(20deg); } 62%, 68%, 74% { transform: none; } 65%, 71% { transform: translateY(-5px) rotate(4deg); } 100% { transform: none; } }
+.feast-jaw { animation: feast-jaw 7s infinite; }
+@keyframes feast-jaw { 0%, 46% { transform: none; } 53%, 58% { transform: translateY(6px) rotate(-10deg); } 62%, 68%, 74% { transform: none; } 65%, 71% { transform: translateY(3px) rotate(-3deg); } 100% { transform: none; } }
+.feast-yum { animation: feast-yum 7s infinite; }
+@keyframes feast-yum { 0%, 8% { transform: scale(0); } 13%, 34% { transform: none; } 38%, 100% { transform: scale(0); } }
+.feast-burp { opacity: 0; animation: feast-burp 7s infinite; }
+@keyframes feast-burp { 0%, 75% { transform: translate(0, -20px) scale(0); opacity: 1; } 79%, 87% { transform: translate(-46px, -22px); opacity: 1; } 91%, 100% { transform: translate(-46px, -22px) scale(0); opacity: 1; } }
+
+/* ---- the sniper ---- */
+.snipe-aim { transform: translate(240px, 94px); animation: snipe-aim 6s infinite; }
+@keyframes snipe-aim { 0% { transform: translate(150px, 130px); } 14% { transform: translate(76px, 90px); } 24% { transform: translate(68px, 98px); } 32% { transform: translate(74px, 92px); } 46% { transform: translate(160px, 60px); } 56% { transform: translate(244px, 84px); } 62% { transform: translate(240px, 88px); } 64% { transform: translate(240px, 74px) scale(1.25); } 70%, 90% { transform: translate(240px, 88px); } 100% { transform: translate(150px, 130px); } }
+.snipe-star { animation: snipe-star 1s infinite alternate; }
+@keyframes snipe-star { from { transform: scale(0.88); } to { transform: scale(1.06); } }
+.snipe-splat { animation: snipe-splat 6s infinite; }
+@keyframes snipe-splat { 0%, 63% { transform: scale(0); opacity: 1; } 66% { transform: scale(1.35); opacity: 1; } 70%, 92% { transform: none; opacity: 1; } 98%, 100% { transform: none; opacity: 0; } }
+.snipe-hit { animation: snipe-hit 6s infinite; }
+@keyframes snipe-hit { 0%, 68% { transform: scale(0); } 73% { transform: scale(1.15); } 76%, 92% { transform: none; } 97%, 100% { transform: scale(0); } }
+
+/* ---- the auction addict ---- */
+.auc-up { transform: rotate(165deg); animation: auc-up 6s infinite; }
+.auc-up2 { transform: rotate(-165deg); animation: auc-up2 6s infinite; }
+@keyframes auc-up { 0%, 8%, 16%, 24%, 32%, 40%, 82%, 90%, 98% { transform: rotate(172deg); } 4%, 12%, 20%, 28%, 36%, 44%, 86%, 94%, 100% { transform: rotate(140deg); } 54%, 76% { transform: rotate(12deg); } }
+@keyframes auc-up2 { 0%, 8%, 16%, 24%, 32%, 40%, 82%, 90%, 98% { transform: rotate(-140deg); } 4%, 12%, 20%, 28%, 36%, 44%, 86%, 94%, 100% { transform: rotate(-172deg); } 54%, 76% { transform: rotate(-12deg); } }
+.auc-jump { animation: auc-jump 6s infinite; }
+@keyframes auc-jump { 0%, 8%, 16%, 24%, 32%, 40%, 82%, 90%, 100% { transform: none; } 4%, 12%, 20%, 28%, 36%, 86%, 95% { transform: translateY(-9px); } 56%, 76% { transform: translateY(2px) scaleY(0.95); } }
+.auc-gavel { transform: rotate(-80deg); animation: auc-gavel 6s infinite; }
+@keyframes auc-gavel { 0%, 36% { transform: rotate(-110deg); } 42% { transform: rotate(-150deg); animation-timing-function: ease-in; } 47% { transform: rotate(-62deg); } 52% { transform: rotate(-85deg); } 55%, 74% { transform: rotate(-62deg); } 84%, 100% { transform: rotate(-110deg); } }
+.auc-sold { animation: auc-sold 6s infinite; }
+@keyframes auc-sold { 0%, 46% { transform: scale(0); } 50% { transform: scale(1.25) rotate(-6deg); } 54%, 76% { transform: rotate(-6deg); } 81%, 100% { transform: scale(0); } }
+.auc-me { animation: auc-me 6s infinite; }
+@keyframes auc-me { 0%, 42% { transform: none; } 47%, 100% { transform: scale(0); } }
+.auc-why { opacity: 0; animation: auc-why 6s infinite; }
+@keyframes auc-why { 0%, 53% { transform: scale(0); opacity: 1; } 57% { transform: scale(1.12); opacity: 1; } 60%, 75% { transform: none; opacity: 1; } 79%, 100% { transform: scale(0); opacity: 1; } }
+.auc-again { opacity: 0; animation: auc-again 6s infinite; }
+@keyframes auc-again { 0%, 78% { transform: scale(0); opacity: 1; } 83%, 97% { transform: none; opacity: 1; } 100% { transform: scale(0); opacity: 1; } }
+.auc-win { transform: rotate(-160deg); animation: auc-win 6s infinite; }
+@keyframes auc-win { 0%, 48% { transform: rotate(-8deg); } 56%, 64%, 72% { transform: rotate(-165deg); } 60%, 68% { transform: rotate(-145deg); } 84%, 100% { transform: rotate(-8deg); } }
+.auc-prize { animation: auc-prize 6s infinite steps(1); }
+@keyframes auc-prize { 0% { opacity: 0; } 49% { opacity: 1; } 84%, 100% { opacity: 0; } }
+
+/* ---- the paper champion ---- */
+.paper-cloud { transform: translateX(160px); animation: paper-cloud 7s infinite; }
+@keyframes paper-cloud { 0%, 18% { transform: translateX(-100px); } 36%, 90% { transform: translateX(160px); } 100% { transform: translateX(430px); } }
+.paper-gloom { opacity: 0.4; animation: paper-gloom 7s infinite; }
+@keyframes paper-gloom { 0%, 20% { opacity: 0; } 38%, 90% { opacity: 0.5; } 100% { opacity: 0; } }
+.paper-rain { animation: paper-rain 7s infinite; }
+@keyframes paper-rain { 0%, 34% { opacity: 0; } 38%, 88% { opacity: 1; } 92%, 100% { opacity: 0; } }
+.paper-drop { animation: paper-drop 0.6s infinite linear; }
+.paper-d1 { animation-delay: -0.2s; } .paper-d2 { animation-delay: -0.4s; }
+@keyframes paper-drop { from { transform: none; } to { transform: translateY(100px); } }
+.paper-cup { transform: rotate(18deg); animation: paper-cup 7s infinite; }
+@keyframes paper-cup { 0%, 10%, 20% { transform: translateY(0); } 5%, 15% { transform: translateY(-8px); } 42% { transform: none; } 58% { transform: rotate(24deg) scale(1.05, 0.9); } 72%, 90% { transform: translate(6px, 6px) rotate(104deg) scale(1.1, 0.75); } 91% { transform: scale(0); } 100% { transform: none; } }
+.paper-arm { transform: rotate(165deg); animation: paper-arm 7s infinite; }
+.paper-arm2 { transform: rotate(-165deg); animation: paper-arm2 7s infinite; }
+@keyframes paper-arm { 0%, 10%, 20%, 58% { transform: rotate(-160deg); } 5%, 15% { transform: rotate(-172deg); } 74%, 90% { transform: rotate(-135deg); } 100% { transform: rotate(-160deg); } }
+@keyframes paper-arm2 { 0%, 10%, 20%, 58% { transform: rotate(160deg); } 5%, 15% { transform: rotate(172deg); } 74%, 90% { transform: rotate(135deg); } 100% { transform: rotate(160deg); } }
+.paper-head { animation: paper-head 7s infinite; }
+@keyframes paper-head { 0%, 50% { transform: none; } 66%, 90% { transform: translateY(3px) rotate(16deg); } 100% { transform: none; } }
+
+/* ---- the final boss ---- */
+.boss-body { animation: boss-body 1.5s infinite alternate; }
+@keyframes boss-body { from { transform: none; } to { transform: scale(1.02, 0.97); } }
+.boss-swat { animation: boss-swat 3s infinite; }
+@keyframes boss-swat { 0%, 26% { transform: none; } 38% { transform: rotate(-50deg); animation-timing-function: ease-in; } 46% { transform: rotate(82deg); } 60%, 100% { transform: none; } }
+.boss-hero { transform: translateX(60px); animation: boss-hero 6s infinite linear; }
+.boss-h2 { transform: translateX(110px); animation-delay: -3s; }
+@keyframes boss-hero { 0% { transform: translateX(-24px); } 22% { transform: translateX(146px); } 36% { transform: translate(-50px, -150px) rotate(-900deg); } 36.1%, 100% { transform: translate(-60px, -400px); } }
+.toon .boss-legs { animation-duration: 0.16s; }
+.boss-sword { transform: rotate(-120deg); animation: boss-sword 0.3s infinite alternate; }
+@keyframes boss-sword { from { transform: rotate(-140deg); } to { transform: rotate(-95deg); } }
+.boss-pow { opacity: 0; animation: boss-pow 3s infinite; }
+@keyframes boss-pow { 0%, 42% { transform: scale(0); opacity: 1; } 48% { transform: scale(1.4) rotate(20deg); opacity: 1; } 60%, 100% { transform: scale(1.6) rotate(30deg); opacity: 0; } }
+
+/* ---- the sure thing ---- */
+.khaki-walk { transform: translateX(120px); animation: khaki-walk 8s infinite linear; }
+@keyframes khaki-walk { 0% { transform: translateX(-40px); } 34%, 70% { transform: translateX(120px); } 100% { transform: translateX(360px); } }
+.khaki-bob { animation: khaki-bob 0.5s infinite alternate; }
+@keyframes khaki-bob { from { transform: none; } to { transform: translateY(-2px); } }
+.toon .khaki-legs { animation: khaki-legs-a 8s infinite; }
+.toon .ct-leg-b.khaki-legs { animation-name: khaki-legs-b; }
+@keyframes khaki-legs-a { 0%, 10%, 20%, 30%, 76%, 86%, 96% { transform: rotate(16deg); } 5%, 15%, 25%, 81%, 91%, 100% { transform: rotate(-16deg); } 35%, 70% { transform: none; } }
+@keyframes khaki-legs-b { 0%, 10%, 20%, 30%, 76%, 86%, 96% { transform: rotate(-16deg); } 5%, 15%, 25%, 81%, 91%, 100% { transform: rotate(16deg); } 35%, 70% { transform: none; } }
+.khaki-shine { animation: khaki-shine 8s infinite; }
+@keyframes khaki-shine { 0%, 36% { transform: scale(0); } 41% { transform: scale(1.4) rotate(45deg); } 47%, 100% { transform: scale(0) rotate(90deg); } }
+.khaki-card { animation: khaki-card 8s infinite; }
+.khaki-c1 { animation-delay: 0.2s; } .khaki-c2 { animation-delay: 0.4s; }
+@keyframes khaki-card { 0%, 44% { transform: translateY(40px); opacity: 0; } 49%, 74% { transform: none; opacity: 1; } 80%, 100% { transform: translateY(40px); opacity: 0; } }
+.khaki-say { animation: khaki-say 8s infinite; }
+@keyframes khaki-say { 0%, 52% { transform: scale(0); } 56%, 72% { transform: none; } 76%, 100% { transform: scale(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .toon * { animation: none !important; }
+}

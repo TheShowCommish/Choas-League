@@ -7,6 +7,7 @@ import {
   Scene, Reveal, Head, MoveRow, WeekDuo, WeekBars, WeekPairs, TradeRow, TeamGrid,
   pts, losses, record, ordinal, dollars, signed, surname, type Owner, without,
 } from "../ui";
+import { Cartoon } from "../cartoons";
 import { FaceBars, Headshot, OwnerFace, ProfitShape } from "../charts";
 import { americanLabel, betStat, buildBetsRecap, type BetStatus } from "@/lib/wrapped/bets/compute";
 import { draftBusts, draftSteals, draftGrade, draftVersus, type DraftPick, type WhatIf } from "@/lib/wrapped/espn/impact";
@@ -434,14 +435,10 @@ export default async function TeamWrappedPage({ params }: {
 
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0} className="verdict">
-            <span className="face">
-              <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={220} />
-              <span className="aw-icon" aria-hidden="true">{title.icon}</span>
-            </span>
-          </Reveal>
-          <Reveal i={1} className="verdict">
+            <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={150} />
             <h2>{title.title}</h2>
           </Reveal>
+          <Reveal i={1} className="verdict"><Cartoon teamId={t.id} /></Reveal>
           <Reveal i={2} className="verdict"><p>{title.why}</p></Reveal>
         </Scene>
 
