@@ -410,7 +410,7 @@ export function TeamGrid({ leagueId, teams, current }: {
         <Link key={t.id} href={`/wrapped/${leagueId}/${t.id}`} className={t.id === current ? "is-current" : ""}>
           <OwnerFace teamId={t.id} nick={t.nick} color={t.color} size={86} />
           <b>{t.nick}</b>
-          <small>{t.rec}</small>
+          <small>{t.rec} <i aria-hidden="true">›</i></small>
         </Link>
       ))}
     </Reveal>

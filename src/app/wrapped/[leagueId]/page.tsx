@@ -462,7 +462,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
         </Scene>
 
         <Scene wash1={ORANGE} wash2={NIGHT}>
-          <Head title="Get your own" />
+          <Head title="Tap a face" sub="Opens that manager's own Wrapped" />
           <TeamGrid leagueId={leagueId} teams={byRecord.map((t) => ({ ...owner(t.team.id), rec: record(t) }))} />
         </Scene>
       </Scenes>

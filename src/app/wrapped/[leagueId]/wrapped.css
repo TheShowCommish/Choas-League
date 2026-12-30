@@ -455,10 +455,13 @@
 .bets em { font-style: normal; font-weight: 700; font-size: 0.86rem; text-align: right; }
 .bets b { text-align: right; font-size: 0.88rem; }
 
-.tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem 0.4rem; }
-.tgrid a { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; color: inherit; text-decoration: none; }
+.tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; }
+.tgrid a { padding: 0.4rem 0.2rem 0.35rem; border-radius: 14px; background: rgba(255, 255, 255, 0.09); transition: transform 0.12s, background 0.12s; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; color: inherit; text-decoration: none; }
 .tgrid b { margin-top: 0.2rem; font-size: 0.86rem; }
 .tgrid small { font-size: 0.78rem; color: var(--scene-dim); }
+.tgrid a:hover, .tgrid a:active { background: rgba(255, 255, 255, 0.2); }
+.tgrid a:active { transform: scale(0.95); }
+.tgrid i { font-style: normal; font-size: 1.1rem; font-weight: 800; line-height: 0.8; color: var(--accent); }
 .tgrid .is-current { opacity: 0.45; }
 
 /* ---- bigger screens ---------------------------------------------------- */
