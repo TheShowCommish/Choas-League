@@ -357,6 +357,16 @@ describe("the real season", () => {
     assert.equal(draftVersus(impact.draft, 1), 451);
   });
 
+  test("nobody is told they passed up a player who went a round later", () => {
+    assert.ok(impact.misses.length > 0);
+    for (const m of impact.misses) {
+      assert.ok(m.pick.round <= 3 && m.passed.teamId !== m.pick.teamId);
+      assert.ok(m.passed.overall > m.pick.overall && m.passed.overall - m.pick.overall <= 12);
+      assert.ok([m.pick, m.passed].every((p) => p.pos === "RB" || p.pos === "WR"));
+      assert.notEqual(m.passed.name, "Chuba Hubbard");
+    }
+  });
+
   test("schedule luck names the games behind it", () => {
     for (const s of recap.league.scheduleLuck) {
       assert.ok(Math.abs(s.actualWins - s.expectedWins - s.luckWins) < 0.11);
@@ -364,6 +374,8 @@ describe("the real season", () => {
         const scores = recap.teams.filter((t) => t.team.id !== s.teamId).map((t) => game(t.team.id, g.week).pointsFor);
         assert.equal(g.beats, scores.filter((p) => p < g.points).length);
       }
+      const sum = s.weekly.reduce((n, g) => n + g.luck, 0);
+      assert.ok(s.weekly.length === 13 && Math.abs(sum - s.luckWins) < 0.12);
       assert.ok(s.luckyWins.every((g) => g.points > g.opponentPoints && g.beats < g.others / 2));
       assert.ok(s.unluckyLosses.every((g) => g.points < g.opponentPoints && g.beats > g.others / 2));
     }

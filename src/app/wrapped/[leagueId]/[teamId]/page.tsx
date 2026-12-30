@@ -9,7 +9,7 @@ import {
 } from "../ui";
 import { FaceBars, Headshot, OwnerFace } from "../charts";
 import { americanLabel, betStat, buildBetsRecap, type BetStatus } from "@/lib/wrapped/bets/compute";
-import { draftBusts, draftSteals, draftVersus, type DraftPick, type WhatIf } from "@/lib/wrapped/espn/impact";
+import { draftBusts, draftSteals, draftGrade, draftVersus, type DraftPick, type WhatIf } from "@/lib/wrapped/espn/impact";
 import { SEASON_NOTES } from "@/lib/wrapped/espn/notes";
 import { ownerAvatar } from "@/lib/wrapped/avatars";
 import type { TeamRecap } from "@/lib/wrapped/espn/compute";
@@ -105,6 +105,9 @@ export default async function TeamWrappedPage({ params }: {
   const grade = tr.draftTeam.postGrade;
 
   const versus = draftVersus(impact.draft, t.id);
+  const endGrade = draftGrade(versus);
+  const luck = tr.scheduleLuck;
+  const miss = impact.misses.find((m) => m.pick.teamId === t.id);
 
   return (
     <>
@@ -148,6 +151,32 @@ export default async function TeamWrappedPage({ params }: {
             />
           </Reveal>
         </Scene>
+
+        {luck && (
+          <Scene wash1={w1} wash2={w2}>
+            <Head
+              title="Your luck, week by week"
+              sub={<>You won {luck.actualWins} and earned {luck.expectedWins}, so your schedule {luck.luckWins === 0 ? "evened out" : <>{luck.luckWins > 0 ? "gave you" : "cost you"} <b className={luck.luckWins > 0 ? "good" : "bad"}>{Math.abs(luck.luckWins)} wins</b></>}. Each week you earn a share of a win for every team your score beats.</>}
+            />
+            <Reveal i={1}>
+              <FaceBars
+                mode="split"
+                sort={false}
+                rowH={38}
+                face={36}
+                rows={luck.weekly.map((g) => {
+                  const o = owner(g.opponentId);
+                  return {
+                    key: g.week, teamId: o.id, nick: o.nick, color: o.color,
+                    values: [g.luck],
+                    title: [`Week ${g.week}: ${g.result === "W" ? "Won" : g.result === "L" ? "Lost" : "Tied"}`],
+                    detail: `${signed(Math.round(g.luck * 10) / 10)} wins. Beats ${g.beats} of ${g.others}`,
+                  };
+                })}
+              />
+            </Reveal>
+          </Scene>
+        )}
 
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0} className="ledger-top">
@@ -206,14 +235,41 @@ export default async function TeamWrappedPage({ params }: {
         <Scene wash1={w1} wash2={w2}>
           <Reveal i={0} className="ledger-top">
             <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} />
-            <div className="head">
-              <h2>Your draft</h2>
-              <p>{grade ? `${grade} on draft day. ` : ""}Your picks scored <b className={versus < 0 ? "bad" : "good"}>{Math.abs(versus)} points {versus < 0 ? "less" : "more"}</b> than the next 3 players picked at each position.</p>
+            <div className="grades">
+              <div className="head"><h2>Your draft</h2></div>
+              {grade && <p className={`g-${grade[0].toLowerCase()}`}><small>Draft day</small><b>{grade}</b></p>}
+              <p className={`g-${endGrade[0].toLowerCase()}`}><small>End of season</small><b>{endGrade}</b></p>
             </div>
+          </Reveal>
+          <Reveal i={0} className="grade-why">
+            <b className={versus < 0 ? "bad" : "good"}>{Math.abs(versus)} points {versus < 0 ? "less" : "more"}</b> than the next 3 picked at each position
           </Reveal>
           <Picks title="Steals" rows={steals} tone="good" none="No steals." i={1} whatIf={impact.whatIf} actual={record(tr)} />
           <Picks title="Busts" rows={busts} tone="bad" none="No busts." i={2} whatIf={impact.whatIf} actual={record(tr)} />
         </Scene>
+
+        {miss && (
+          <Scene wash1={w1} wash2="rgba(60,16,16,0.6)">
+            <Head title="Who you passed up" />
+            <div className="duo">
+              {([["You took", miss.pick, "bad"], ["Still there", miss.passed, "good"]] as const).map(([tag, p, tone], i) => (
+                <Reveal i={i + 1} className="hero" key={tag}>
+                  <p className={`hero-tag ${tone}`}>{tag}</p>
+                  <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={136} />
+                  <p className="hero-name">{p.name}</p>
+                  <p className="hero-line">{p.pos} · Pick {p.overall}</p>
+                  <p className={`hero-val ${tone}`}>{Math.round(p.points)}</p>
+                  <p className="hero-line">points</p>
+                </Reveal>
+              ))}
+            </div>
+            {miss.season.wins > tr.wins && (
+              <Reveal i={3}>
+                <p className="ph-alt miss-end">With {surname(miss.passed.name)} you go <b className="good">{record(miss.season)}</b> instead of {record(tr)}.</p>
+              </Reveal>
+            )}
+          </Scene>
+        )}
 
         <Scene wash1={w1} wash2={w2}>
           <Head title="Every pick" sub="Points compared to the average of the next 3 players picked at that position" />

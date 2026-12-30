@@ -296,6 +296,20 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
           </Reveal>
         </Scene>
 
+        {impact.misses.length > 0 && (
+          <Scene wash1={RED} wash2={NIGHT}>
+            <Head title="Who they passed up" sub="RBs and WRs in the first 3 rounds, against one who went within the next 12 picks" />
+            <Reveal i={1} className="stack">
+              {impact.misses.slice(0, 6).map((m) => (
+                <MoveRow key={m.pick.teamId} o={owner(m.pick.teamId)} player={m.passed} value={`−${Math.round(m.points)}`} unit="points" tone="bad">
+                  Took {m.pick.name} at {m.pick.overall} ({Math.round(m.pick.points)}). <b className="miss">{m.passed.name}</b> went at {m.passed.overall} ({Math.round(m.passed.points)}).
+                  {m.season.wins > recap.teams.find((t) => t.team.id === m.pick.teamId)!.wins && <> <span className="nb">Goes <b className="good">{record(m.season)}</b>, not {recordOf(m.pick.teamId)}.</span></>}
+                </MoveRow>
+              ))}
+            </Reveal>
+          </Scene>
+        )}
+
         {most.tried > 0 && (
           <Scene wash1={BLUE} wash2={NIGHT}>
             <Head title="Waiver wire money" />

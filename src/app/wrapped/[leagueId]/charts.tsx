@@ -129,7 +129,7 @@ export function FaceBars({ rows, mode, steps, rowH = 42, face = 38, sort = true,
               {r.marks && r.marks.some((m) => m.step < step) && (
                 <small>{r.marks.filter((m) => m.step < step).map((m) => <span key={m.step}>{m.label}</span>)}</small>
               )}
-              {r.detail && <small style={mode === "split" ? { color: at(r.values, r.values.length - 1) < 0 ? "var(--bad)" : "var(--good)" } : undefined}>{r.detail}</small>}
+              {r.detail && <small style={mode === "split" ? { color: at(r.values, r.values.length - 1) < 0 ? "var(--bad)" : at(r.values, r.values.length - 1) > 0 ? "var(--good)" : "var(--scene-dim)" } : undefined}>{r.detail}</small>}
             </span>
             <span className="fb-face"><OwnerFace teamId={r.teamId} nick={r.nick} color={r.color} size={face} /></span>
             {r.tip && <span className="fb-tip" style={mode === "split" ? { color: tone } : undefined}>{step === 0 ? "" : at(r.tip, i)}</span>}

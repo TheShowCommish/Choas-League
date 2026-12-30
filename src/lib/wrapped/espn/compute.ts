@@ -337,6 +337,8 @@ export interface ScheduleLuck {
   luckyWins: LuckGame[];
   /** Losses with a score that beat most of the league that week, unluckiest first. */
   unluckyLosses: LuckGame[];
+  /** Every week: the result, minus the share of a win the score earned. */
+  weekly: (LuckGame & { result: "W" | "L" | "T"; luck: number })[];
 }
 
 /**
@@ -1671,9 +1673,9 @@ function draftTeamRecap(team: SnapTeam, report: DraftReportRow[], endScore: numb
 // ---------------------------------------------------------------------------
 
 function scheduleLuck(ix: Index): ScheduleLuck[] {
-  type Acc = { apW: number; apL: number; apT: number; exp: number; lucky: LuckGame[]; unlucky: LuckGame[]; actW: number; actL: number; actT: number };
+  type Acc = { apW: number; apL: number; apT: number; exp: number; lucky: LuckGame[]; unlucky: LuckGame[]; weekly: ScheduleLuck["weekly"]; actW: number; actL: number; actT: number };
   const acc = new Map<number, Acc>();
-  for (const t of ix.snap.teams) acc.set(t.id, { apW: 0, apL: 0, apT: 0, exp: 0, lucky: [], unlucky: [], actW: 0, actL: 0, actT: 0 });
+  for (const t of ix.snap.teams) acc.set(t.id, { apW: 0, apL: 0, apT: 0, exp: 0, lucky: [], unlucky: [], weekly: [], actW: 0, actL: 0, actT: 0 });
 
   for (const w of ix.weeks) {
     const rows: { teamId: number; pts: number; oppId: number; oppPts: number; result: "W" | "L" | "T" | "-" }[] = [];
@@ -1699,6 +1701,10 @@ function scheduleLuck(ix: Index): ScheduleLuck[] {
       else if (me.result === "T") a.actT++;
       const half = (n - 1) / 2;
       const game: LuckGame = { week: w, opponentId: me.oppId, points: me.pts, opponentPoints: me.oppPts, beats: beaten, others: n - 1 };
+      if (me.result !== "-") {
+        const won = me.result === "W" ? 1 : me.result === "T" ? 0.5 : 0;
+        a.weekly.push({ ...game, result: me.result, luck: r2(won - (beaten + 0.5 * tied) / (n - 1)) });
+      }
       if (me.result === "W" && beaten < half) a.lucky.push(game);
       if (me.result === "L" && beaten > half) a.unlucky.push(game);
     }
@@ -1716,6 +1722,7 @@ function scheduleLuck(ix: Index): ScheduleLuck[] {
         expectedWins: r1(a.exp),
         luckWins: r1(a.actW - a.exp),
         luckyWins: a.lucky.sort((x, y) => x.beats - y.beats || x.week - y.week),
+        weekly: a.weekly,
         unluckyLosses: a.unlucky.sort((x, y) => y.beats - x.beats || x.week - y.week),
       };
     })

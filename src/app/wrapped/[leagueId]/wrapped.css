@@ -328,6 +328,9 @@
 .mv-body { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .mv-body b { font-size: 1.05rem; }
 .mv-body span { font-size: 0.86rem; color: var(--scene-dim); }
+.mv-body span b, .mv-body span .nb { font-size: inherit; }
+.mv-body span .miss { color: var(--scene-ink); }
+.miss-end { font-size: 1.05rem; text-align: center; }
 .mv-body .mv-line { display: block; font-size: 0.82rem; }
 .mv-val { flex: none; min-width: 3.4rem; text-align: center; line-height: 1; }
 .mv-val b { display: block; font-family: var(--font-display); font-size: 1.75rem; }
@@ -375,6 +378,13 @@
 .g-a { background: #1c8f57; }
 .g-b { background: #2f6fd0; }
 .g-c { background: #a87411; }
+.g-d, .g-f { background: #b32f2f; }
+.grades { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.grades .head { grid-column: 1 / -1; }
+.grades p { padding: 0.35rem 0.2rem 0.3rem; border-radius: 10px; text-align: center; line-height: 1; }
+.grades small { display: block; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.grades b { font-family: var(--font-display); font-size: 2.5rem; line-height: 1.05; }
+.grade-why { margin: -0.2rem 0 0.4rem; font-size: 0.86rem; color: var(--scene-dim); }
 
 /* ---- team pages -------------------------------------------------------- */
 

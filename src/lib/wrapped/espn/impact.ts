@@ -118,6 +118,16 @@ export interface WhatIf {
   ties: number;
 }
 
+/** An early back or receiver, and the better one who was still there. */
+export interface DraftMiss {
+  pick: DraftPick;
+  passed: DraftPick;
+  /** Season points left on the board. */
+  points: number;
+  /** The season with the other player drafted. */
+  season: WhatIf;
+}
+
 /** A player's season for the MVP and all-league teams. */
 export interface PlayerSeason extends PlayerRef {
   /** The team that got the most out of him. */
@@ -148,6 +158,8 @@ export interface Impact {
   /** Kickers and defenses, most points first. They sit out the MVP race. */
   specialists: PlayerSeason[];
   whatIf: (pick: DraftPick) => WhatIf | null;
+  /** Each manager's costliest early miss, biggest first. */
+  misses: DraftMiss[];
   /** What the team paid for a player off waivers. 0 for a free agent. */
   paid: (teamId: number, playerId: string) => number;
   /** The three biggest scores, or the three furthest under projection. */
@@ -156,6 +168,10 @@ export interface Impact {
 
 /** The last startable player at each position in a 12-team league. */
 const REPLACEMENT: Partial<Record<Pos, number>> = { QB: 13, RB: 31, WR: 31, TE: 13 };
+
+/** Passing somebody up only matters on the big picks, and by a lot. */
+const MISS_ROUNDS = 3;
+const MISS_POINTS = 75;
 
 export function buildImpact(snap: ShowSnapshot): Impact {
   const ix = new Index(snap);
@@ -338,9 +354,7 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     };
   });
 
-  const whatIf = (pick: DraftPick): WhatIf | null => {
-    const next = draft.find((d) => d.overall > pick.overall && d.pos === pick.pos && d.teamId !== pick.teamId);
-    if (!next) return null;
+  const withInstead = (pick: DraftPick, next: DraftPick): WhatIf => {
     const out = { wins: 0, losses: 0, ties: 0 };
     for (const w of ix.weeks) {
       const g = game(pick.teamId, w);
@@ -353,6 +367,25 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     }
     return { next: { playerId: next.playerId, name: next.name, pos: next.pos, proTeam: next.proTeam }, overall: next.overall, points: next.points, ...out };
   };
+  const whatIf = (pick: DraftPick): WhatIf | null => {
+    const next = draft.find((d) => d.overall > pick.overall && d.pos === pick.pos && d.teamId !== pick.teamId);
+    return next ? withInstead(pick, next) : null;
+  };
+
+  // Backs and receivers are one pool here, because early on you choose between
+  // them. Only a player who went within a round counts: any later and nobody
+  // expected him to be this good, so nobody passed him up.
+  const flex = (d: DraftPick) => d.pos === "RB" || d.pos === "WR";
+  const misses = snap.teams.flatMap((t): DraftMiss[] => {
+    const all = draft.filter((d) => d.teamId === t.id && d.round <= MISS_ROUNDS && flex(d)).flatMap((pick) => {
+      const passed = draft
+        .filter((d) => flex(d) && d.teamId !== t.id && d.overall > pick.overall && d.overall <= pick.overall + snap.teams.length)
+        .sort((a, b) => b.points - a.points)[0];
+      return passed ? [{ pick, passed, points: r1(passed.points - pick.points) }] : [];
+    });
+    const worst = all.sort((a, b) => b.points - a.points)[0];
+    return worst && worst.points >= MISS_POINTS ? [{ ...worst, season: withInstead(worst.pick, worst.passed) }] : [];
+  }).sort((a, b) => b.points - a.points);
 
   const startedFor = new Map<string, Map<number, number>>();
   for (const w of snap.weeks) if (w.week <= ix.lastWeek) for (const e of w.entries) {
@@ -393,7 +426,7 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       .sort((a, b) => (kind === "best" ? b.points - a.points : a.points - a.proj - (b.points - b.proj)))
       .slice(0, 3);
 
-  return { playerWins, smartStarts, winnable, trades: tradeImpacts, dropCosts, draft, seasons, specialists, whatIf, paid, performances };
+  return { playerWins, smartStarts, winnable, trades: tradeImpacts, dropCosts, draft, seasons, specialists, whatIf, misses, paid, performances };
 }
 
 const skill = (d: DraftPick) => d.pos !== "K" && d.pos !== "DEF";
@@ -411,4 +444,13 @@ export function draftBusts(draft: DraftPick[]): DraftPick[] {
 /** A whole draft against the next three taken at each position. */
 export function draftVersus(draft: DraftPick[], teamId: number): number {
   return Math.round(draft.filter((d) => d.teamId === teamId && skill(d)).reduce((n, d) => n + d.versus, 0));
+}
+
+/** The end-of-season grade, from the same total "who drafted best" ranks by. */
+export function draftGrade(versus: number): string {
+  const scale: [number, string][] = [
+    [400, "A+"], [300, "A"], [225, "A-"], [150, "B+"], [100, "B"], [50, "B-"],
+    [0, "C+"], [-75, "C"], [-150, "C-"], [-300, "D"],
+  ];
+  return scale.find(([min]) => versus >= min)?.[1] ?? "F";
 }
