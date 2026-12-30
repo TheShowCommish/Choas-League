@@ -46,6 +46,7 @@ export interface OwnerBets {
   pct: number; // w / (w + l), 0..1
   avgDecimal: number | null; // risk score
   profit: number; // dollars up or down staking $10 on every leg
+  running: number[]; // that profit after each week, Week 1 first
   bestHit: BetHit | null; // longest-odds win
   rankPct: number; // 1 = best record
   rankRisk: number; // 1 = riskiest
@@ -147,10 +148,12 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
       }
     }
     const graded = w + l + p;
-    const profit = log.reduce(
-      (sum, b) => sum + (b.status === "win" ? 10 * ((b.decimal ?? 2) - 1) : b.status === "loss" ? -10 : 0),
+    const profitThrough = (week: number) => log.reduce(
+      (sum, b) => sum + (b.week > week ? 0 : b.status === "win" ? 10 * ((b.decimal ?? 2) - 1) : b.status === "loss" ? -10 : 0),
       0,
     );
+    const profit = profitThrough(Infinity);
+    const running = Array.from({ length: betsData.throughWeek }, (_, i) => profitThrough(i + 1));
     return {
       teamId: t.id,
       nick: t.nick,
@@ -164,6 +167,7 @@ export function buildBetsRecap(teams: BetTeam[]): BetsRecap {
       pct: w + l > 0 ? w / (w + l) : 0,
       avgDecimal: decs.length ? decs.reduce((a, c) => a + c, 0) / decs.length : null,
       profit,
+      running,
       bestHit,
       rankPct: 0,
       rankRisk: 0,

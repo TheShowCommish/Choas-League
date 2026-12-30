@@ -5,7 +5,7 @@ import {
   Scene, Reveal, Head, Face, MoveRow, WeekDuo, WeekBars, Margins, CloseCalls, TradeRow, TeamGrid,
   PlayerRow, PickHero, LuckHero, RosterTag, onePerTeam, pts, surname, record, dollars, signed, type Owner,
 } from "./ui";
-import { FaceBars, Headshot, OwnerFace, RaceLines, RiskPlot } from "./charts";
+import { FaceBars, Headshot, OwnerFace, ProfitLines, RaceLines, RiskPlot } from "./charts";
 import { buildBetsRecap } from "@/lib/wrapped/bets/compute";
 import { draftBusts, draftSteals, draftVersus, type PlayerSeason } from "@/lib/wrapped/espn/impact";
 import type { Pos } from "@/lib/wrapped/espn/types";
@@ -435,6 +435,13 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             </Reveal>
           </Scene>
         )}
+
+        <Scene wash1={GREEN} wash2="rgba(8,20,30,0.72)">
+          <Head title="Betting profit by week" sub="Running total on a $10 bet each week" />
+          <Reveal i={1}>
+            <ProfitLines teams={bettors.map((o) => ({ teamId: o.teamId, nick: o.nick, color: o.color, values: o.running }))} />
+          </Reveal>
+        </Scene>
 
         <Scene wash1={GREEN} wash2="rgba(8,24,16,0.72)">
           <Head title="Betting superlatives" />

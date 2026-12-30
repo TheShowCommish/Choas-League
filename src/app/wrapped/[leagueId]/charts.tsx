@@ -250,6 +250,99 @@ function RacePlot({ teams, weeks, n, follow, setFollow }: {
   );
 }
 
+export interface ProfitTeam {
+  teamId: number;
+  nick: string;
+  color: string;
+  /** Dollars up or down after each week, Week 1 first. */
+  values: number[];
+}
+
+const money = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}$${Math.abs(Math.round(v))}`;
+
+/**
+ * Betting profit after each week, drawn finished. Faces wait in a column on the
+ * right, best at the top, each tied to the end of its line. Tapping one dims
+ * the rest.
+ */
+export function ProfitLines({ teams }: { teams: ProfitTeam[] }) {
+  const [follow, setFollow] = useState<number | null>(null);
+  const n = teams[0].values.length;
+  const all = teams.flatMap((t) => t.values);
+  const hi = Math.max(0, ...all) + 4, lo = Math.min(0, ...all) - 4;
+  const L = 12, END = 70, FACE = 80;
+  const x = (i: number) => L + (i / (n - 1)) * (END - L);
+  const y = (v: number) => 3 + ((hi - v) / (hi - lo)) * 94;
+  const last = (t: ProfitTeam) => t.values[n - 1];
+
+  // Spread the faces just enough that none overlap, staying inside the plot.
+  const GAP = 8.3;
+  const rows = [...teams].sort((a, b) => last(b) - last(a));
+  const spots = rows.map((t) => y(last(t)));
+  for (let i = 0; i < spots.length; i++) spots[i] = Math.max(spots[i], i ? spots[i - 1] + GAP : 4);
+  for (let i = spots.length - 1; i >= 0; i--) spots[i] = Math.min(spots[i], i === spots.length - 1 ? 96 : spots[i + 1] - GAP);
+
+  const grid = Array.from({ length: Math.floor(hi / 20) - Math.ceil(lo / 20) + 1 }, (_, i) => (Math.ceil(lo / 20) + i) * 20);
+  const dim = (t: ProfitTeam) => follow != null && follow !== t.teamId;
+  return (
+    <div className="race">
+      <div className="race-plot pl-plot">
+        {grid.map((v) => (
+          <span key={v} className={`race-grid${v === 0 ? " is-even" : ""}`} style={{ top: `${y(v)}%` }}><small>{money(v)}</small></span>
+        ))}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {rows.map((t, i) => (
+            <g key={t.teamId} fill="none" stroke={t.color} strokeOpacity={dim(t) ? 0.12 : follow === t.teamId ? 1 : 0.8} strokeLinejoin="round">
+              <polyline points={t.values.map((v, w) => `${x(w)},${y(v)}`).join(" ")} strokeWidth={follow === t.teamId ? 5 : 3} vectorEffect="non-scaling-stroke" />
+              <line x1={END} y1={y(last(t))} x2={FACE} y2={spots[i]} strokeWidth={1.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+            </g>
+          ))}
+        </svg>
+        {rows.map((t, i) => (
+          <button
+            key={t.teamId}
+            type="button"
+            className={`pl-face${dim(t) ? " is-dim" : ""}`}
+            style={{ left: `${FACE}%`, top: `${spots[i]}%` }}
+            aria-label={`Follow ${t.nick}, ${money(last(t))}`}
+            aria-pressed={follow === t.teamId}
+            onClick={() => setFollow(follow === t.teamId ? null : t.teamId)}
+          >
+            <OwnerFace teamId={t.teamId} nick={t.nick} color={t.color} size={36} />
+            <b className={last(t) < 0 ? "bad" : "good"}>{money(last(t))}</b>
+          </button>
+        ))}
+      </div>
+      <p className="pl-weeks" style={{ marginLeft: `${L}%`, width: `${END - L}%` }}><span>Week 1</span><span>Week {n}</span></p>
+      <p className="race-foot"><span>{follow == null ? "Tap a face to follow one manager" : teams.find((t) => t.teamId === follow)!.nick}</span></p>
+    </div>
+  );
+}
+
+/** One manager's betting profit by week: green above $0, red below. */
+export function ProfitShape({ values }: { values: number[] }) {
+  const hi = Math.max(0, ...values), lo = Math.min(0, ...values);
+  const y = (v: number) => 5 + ((hi - v) / Math.max(1, hi - lo)) * 90;
+  const zero = y(0);
+  const line = values.map((v, i) => `${(i / (values.length - 1)) * 100},${y(v)}`).join(" ");
+  return (
+    <div className="shape" role="img" aria-label={`Betting profit by week, ending at ${money(values[values.length - 1])}`}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="shape-tone" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+            <stop offset={`${zero}%`} style={{ stopColor: "var(--good)" }} />
+            <stop offset={`${zero}%`} style={{ stopColor: "var(--bad)" }} />
+          </linearGradient>
+        </defs>
+        <polygon points={`0,${zero} ${line} 100,${zero}`} fill="url(#shape-tone)" fillOpacity={0.22} />
+        <line x1="0" x2="100" y1={zero} y2={zero} stroke="rgba(255,255,255,0.4)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <polyline points={line} fill="none" stroke="url(#shape-tone)" strokeWidth={3} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <small style={{ top: `${zero}%` }}>$0</small>
+    </div>
+  );
+}
+
 /** Win rate up the side, average odds along the bottom, faces as the dots. */
 export function RiskPlot({ owners }: {
   owners: { teamId: number; nick: string; color: string; pct: number; decimal: number }[];

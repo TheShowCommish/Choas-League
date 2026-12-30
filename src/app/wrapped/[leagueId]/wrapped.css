@@ -196,6 +196,15 @@
 .race-face.is-dim { opacity: 0.22; }
 .race-face.is-on { z-index: 2; }
 .race-face b { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 0.85rem; white-space: nowrap; text-shadow: 0 1px 4px #000; }
+.pl-plot { height: 460px; }
+.pl-face { position: absolute; display: flex; align-items: center; gap: 0.3rem; margin: -18px 0 0 -18px; cursor: pointer; }
+.pl-face.is-dim { opacity: 0.22; }
+.pl-face b { font-size: 0.92rem; white-space: nowrap; }
+.pl-weeks { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--scene-dim); }
+.has-shape { flex: 1; min-width: 0; }
+.shape { position: relative; height: 58px; margin: 0.45rem 0 0 1.5rem; }
+.shape svg { width: 100%; height: 100%; overflow: visible; }
+.shape small { position: absolute; right: 100%; margin-right: 0.35rem; transform: translateY(-50%); font-size: 0.78rem; line-height: 1; color: var(--scene-dim); }
 .race-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.3rem; font-size: 0.85rem; color: var(--scene-dim); }
 .race-foot.is-end { justify-content: flex-end; }
 .race-foot button { padding: 0.35rem 0.8rem; border-radius: 99px; background: rgba(255, 255, 255, 0.12); color: var(--scene-ink); font-weight: 700; cursor: pointer; }

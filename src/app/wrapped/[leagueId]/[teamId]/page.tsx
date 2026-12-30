@@ -7,7 +7,7 @@ import {
   Scene, Reveal, Head, MoveRow, WeekDuo, WeekBars, WeekPairs, TradeRow, TeamGrid,
   pts, losses, record, ordinal, dollars, signed, surname, type Owner,
 } from "../ui";
-import { FaceBars, Headshot, OwnerFace } from "../charts";
+import { FaceBars, Headshot, OwnerFace, ProfitShape } from "../charts";
 import { americanLabel, betStat, buildBetsRecap, type BetStatus } from "@/lib/wrapped/bets/compute";
 import { draftBusts, draftSteals, draftGrade, draftVersus, type DraftPick, type WhatIf } from "@/lib/wrapped/espn/impact";
 import { SEASON_NOTES } from "@/lib/wrapped/espn/notes";
@@ -410,9 +410,10 @@ export default async function TeamWrappedPage({ params }: {
           <Scene wash1={w1} wash2={w2}>
             <Reveal i={0} className="ledger-top">
               <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} />
-              <div className="head">
+              <div className="head has-shape">
                 <h2>{myBets.w}-{myBets.l}{myBets.p ? `-${myBets.p}` : ""} betting</h2>
                 <p>$10 on every leg: <b className={myBets.profit < 0 ? "bad" : "good"}>{dollars(myBets.profit)}</b></p>
+                <ProfitShape values={myBets.running} />
               </div>
             </Reveal>
             <Reveal i={1} className="bets">

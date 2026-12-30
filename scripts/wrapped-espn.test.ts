@@ -321,6 +321,10 @@ describe("the real season", () => {
     assert.equal(team(11).pointsRank, 12);
     const bets = buildBetsRecap(snap.teams.map((t) => ({ id: t.id, nick: t.nickname, color: t.color })));
     assert.equal([...bets.owners].sort((a, b) => b.profit - a.profit)[0].teamId, 11);
+    for (const o of bets.owners) {
+      assert.equal(o.running.length, bets.throughWeek);
+      assert.ok(Math.abs(o.running.at(-1)! - o.profit) < 1e-9);
+    }
 
     const stroud = impact.playerWins.find((p) => p.name === "C.J. Stroud" && p.teamId === 12)!;
     assert.equal(stroud.wins, 3);
