@@ -26,7 +26,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 session = new_session("u2net")
 # Slower, but keeps dark detail (sunglasses, tuxedos, dark hair) that u2net eats.
-FINE = {"jack.jpeg", "mike.jpg", "kyle.jpeg", "vetter.jpeg", "barone.jpeg", "coos"}
+FINE = {"jack.jpeg", "mike.jpg", "kyle.jpeg", "vetter.jpeg", "barone.jpeg", "coos", "don",
+        "pointous.jpeg"}
 
 # filename -> teamId (owner name confirmed from the ESPN snapshot)
 SINGLES = {
@@ -57,6 +58,16 @@ ERASE = {
                   (148, 342), (140, 348), (0, 348)],
 }
 KEEP = {
+    # the photo came with bits of pillow stuck to his hair
+    "don": [(87, 286), (80, 277), (72, 266), (62, 253), (53, 240), (48, 228), (46, 212), (48, 198), (53, 185),
+        (56, 170), (57, 155), (59, 140), (61, 126), (65, 113), (70, 102), (76, 93), (85, 86), (96, 83),
+        (109, 81), (123, 77), (137, 72), (149, 68), (161, 66), (173, 66), (185, 67), (196, 70), (208, 75),
+        (219, 81), (229, 88), (237, 96), (244, 105), (253, 111), (264, 116), (275, 121), (286, 127), (296,
+        135), (304, 145), (310, 157), (314, 171), (315, 187), (315, 204), (313, 221), (310, 236), (305,
+        250), (299, 261), (292, 270), (286, 277), (283, 288), (282, 300), (280, 315), (278, 330), (274,
+        345), (269, 358), (262, 371), (258, 384), (255, 397), (245, 408), (231, 419), (215, 429), (199,
+        437), (180, 441), (165, 442), (150, 438), (136, 431), (125, 421), (116, 409), (108, 396), (103,
+        380), (100, 362), (95, 345), (92, 325), (90, 308)],
     # head and collar only: a friend beside him, a hand on his shoulder
     "barone.jpeg": [(230, 520), (255, 300), (290, 200), (500, 110), (800, 110), (880, 160), (950, 250), (972, 340),
         (966, 400), (954, 450), (936, 505), (918, 560), (910, 610), (916, 650), (908, 690), (888, 740),
@@ -79,11 +90,14 @@ KEEP = {
                  (121, 247), (111, 235), (93, 220), (80, 204), (74.5, 183), (61, 162), (52, 146), (43, 130),
                  (34, 119)],
 }
-WHOLE_HEAD = {3, 10, 13}  # already just a head: the face crop is the whole cut-out
+WHOLE_HEAD = {3, 5, 10, 13}  # already just a head: the face crop is the whole cut-out
+
+# hand-set face crops (cut-out px): all of his hair, and enough blanket to read as one
+FACE_BOX = {4: (0, 30, 819, 930)}
 
 # combined snapshot: Don top-left, Papa John ("coos") top-middle (crop boxes in original px)
 COMBINED = ("don top left coos top middle.png", [
-    (5, (70, 470, 430, 985), ""),        # Don       -> teamId 5
+    (5, (70, 470, 430, 985), "don"),        # Don       -> teamId 5
     (3, (450, 480, 815, 965), "coos"),   # Papa John -> teamId 3
 ])
 
@@ -143,7 +157,9 @@ def finish(img: Image.Image, team_id: int):
 
     # face crop: expand the detected face box to include hair + chin
     face = None if team_id in WHOLE_HEAD else detect_face(subj)
-    if face:
+    if team_id in FACE_BOX:
+        fimg, tag = subj.crop(FACE_BOX[team_id]), "box"
+    elif face:
         fx, fy, fw, fh = face
         cx, cy = fx + fw / 2, fy + fh / 2
         half = max(fw, fh) * 0.95
@@ -160,7 +176,7 @@ def finish(img: Image.Image, team_id: int):
         s = min(w, h)
         fimg = subj.crop(((w - s) // 2, 0, (w - s) // 2 + s, s))
         tag = "top"
-    square(fimg, FACE_SIZE, 0.04).save(OUT / f"{team_id}-face.png")
+    square(fimg, FACE_SIZE, 0 if tag == "box" else 0.04).save(OUT / f"{team_id}-face.png")
     print(f"  wrote {team_id}.png + {team_id}-face.png  ({w}x{h} subj, {tag})")
 
 
