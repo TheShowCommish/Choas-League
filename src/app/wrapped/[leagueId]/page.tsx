@@ -350,6 +350,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
               {pickups.map((p) => (
                 <MoveRow key={p.teamId} o={owner(p.teamId)} player={p} value={p.wins} unit={p.wins === 1 ? "win" : "wins"} tone="good">
                   {p.name}. {Math.round(p.startedPoints)} points for ${impact.paid(p.teamId, p.playerId)} FAB.
+                  {" "}<span className="nb">Won <b className="good">{p.weeks.length === 1 ? "Week" : "Weeks"} {new Intl.ListFormat("en-US").format(p.weeks.map(String))}</b>.</span>
                 </MoveRow>
               ))}
             </Reveal>
