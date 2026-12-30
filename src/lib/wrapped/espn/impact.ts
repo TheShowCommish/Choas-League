@@ -104,9 +104,12 @@ export interface DraftPick extends PlayerRef {
   points: number;
   /** The next three players drafted at the position, whoever took them. */
   next: (PlayerRef & { overall: number; points: number })[];
-  /** Their average season points. */
+  /** The one of the three left out of the average, when he alone would make
+   *  this pick look like a steal or a bust. */
+  skipped: string | null;
+  /** The average season points of the rest. */
   peerPoints: number;
-  /** points - peerPoints. */
+  /** points - peerPoints, or even when leaving one out would flip the sign. */
   versus: number;
 }
 
@@ -183,6 +186,25 @@ export interface Impact {
 
 /** The last startable player at each position in a 12-team league. */
 const REPLACEMENT: Partial<Record<Pos, number>> = { QB: 13, RB: 31, WR: 31, TE: 13 };
+
+/** One of three is an outlier when he is this many points from the nearer of
+ *  the other two, and more than twice as far as those two are apart. */
+const OUTLIER_POINTS = 60;
+
+/**
+ * Who to leave out of a pick's comparison: one bust can't make him a steal,
+ * and one breakout can't make him a bust. An outlier the other way stays in,
+ * because leaving him out would only exaggerate the pick.
+ */
+function outlier<T extends { points: number }>(points: number, next: T[]): T | null {
+  if (next.length < 3) return null;
+  const [low, mid, high] = [...next].sort((a, b) => a.points - b.points);
+  const alone = (gap: number, rest: number) => gap >= OUTLIER_POINTS && gap > 2 * rest;
+  const versus = points - next.reduce((n, x) => n + x.points, 0) / next.length;
+  if (versus > 0 && alone(mid.points - low.points, high.points - mid.points)) return low;
+  if (versus < 0 && alone(high.points - mid.points, mid.points - low.points)) return high;
+  return null;
+}
 
 /** Passing somebody up only matters on the big picks, and by a lot. */
 const MISS_ROUNDS = 3;
@@ -365,10 +387,15 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       .map((x) => ({ ...ix.player(x.playerId), overall: x.overall, points: r1(season(x.playerId)) }));
     const points = season(p.playerId);
     // The last pick at a position has nobody after him, so he counts as even.
-    const peerPoints = next.length ? next.reduce((n, x) => n + x.points, 0) / next.length : points;
+    const skipped = outlier(points, next);
+    const peers = next.filter((x) => x !== skipped);
+    const peerPoints = peers.length ? peers.reduce((n, x) => n + x.points, 0) / peers.length : points;
+    // Leaving one out can cancel a steal or a bust, not turn it into the other.
+    const versus = points - peerPoints;
+    const flipped = skipped != null && versus * (points - next.reduce((n, x) => n + x.points, 0) / next.length) < 0;
     return {
       ...ix.player(p.playerId), teamId: p.teamId, overall: p.overall, round: p.round,
-      points: r1(points), peerPoints: r1(peerPoints), versus: r1(points - peerPoints), next,
+      points: r1(points), peerPoints: r1(peerPoints), versus: flipped ? 0 : r1(versus), next, skipped: skipped?.playerId ?? null,
     };
   });
 
@@ -398,11 +425,12 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       .filter((d) => d.teamId === t.id && skill(d) && d.next.length === 3 && d.versus > 0)
       .sort((a, b) => b.versus - a.versus)[0];
     const season = pick && whatIf(pick);
+    const peers = pick?.next.filter((x) => x.playerId !== pick.skipped) ?? [];
     return season ? [{
       pick, season,
       weekly: {
         pick: weeklyOf(pick.playerId),
-        next: ix.weeks.map((w) => r1(pick.next.reduce((n, x) => n + ix.pointsOf(x.playerId, w), 0) / pick.next.length)),
+        next: ix.weeks.map((w) => r1(peers.reduce((n, x) => n + ix.pointsOf(x.playerId, w), 0) / peers.length)),
       },
     }] : [];
   }).sort((a, b) => b.pick.versus - a.pick.versus);

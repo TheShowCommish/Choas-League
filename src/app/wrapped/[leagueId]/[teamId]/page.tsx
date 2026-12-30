@@ -5,7 +5,7 @@ import { loadWrapped } from "../data";
 import { Scenes } from "../scenes";
 import {
   Scene, Reveal, Head, MoveRow, WeekDuo, WeekBars, WeekPairs, TradeRow, TeamGrid,
-  pts, losses, record, ordinal, dollars, signed, surname, type Owner,
+  pts, losses, record, ordinal, dollars, signed, surname, type Owner, without,
 } from "../ui";
 import { FaceBars, Headshot, OwnerFace, ProfitShape } from "../charts";
 import { americanLabel, betStat, buildBetsRecap, type BetStatus } from "@/lib/wrapped/bets/compute";
@@ -269,7 +269,7 @@ export default async function TeamWrappedPage({ params }: {
                 <p className="hero-name trio-names">{hit.pick.next.map((n) => surname(n.name)).join(", ")}</p>
                 <p className="hero-line">Picks {hit.pick.next.map((n) => n.overall).join(", ")}</p>
                 <p className="hero-val bad">{Math.round(hit.pick.peerPoints)}</p>
-                <p className="hero-line">points on average</p>
+                <p className="hero-line">points on average{without(hit.pick)}</p>
               </Reveal>
             </div>
             <Reveal i={3}><WeekPairs left={hit.weekly.pick} right={hit.weekly.next} good="left" per="week" /></Reveal>
@@ -306,7 +306,7 @@ export default async function TeamWrappedPage({ params }: {
         )}
 
         <Scene wash1={w1} wash2={w2}>
-          <Head title="Every pick" sub="Points compared to the average of the next 3 players picked at that position" />
+          <Head title="Every pick" sub="Points compared to the average of the next 3 picked at that position, minus any big outlier" />
           <Reveal i={1} className="board">
             {draft.map((d) => (
               <div key={d.overall} className={steals.includes(d) ? "is-good" : busts.includes(d) ? "is-bad" : ""}>
@@ -460,7 +460,7 @@ function Picks({ title, rows, tone, none, i, whatIf, actual }: {
           <span>
             {d.name}{" "}
             <small className="is-inline"><b>{Math.round(d.points)} points</b> Pick {d.overall}</small>
-            <small>Next {d.next.length} {d.pos}s: {d.next.map((n) => `${surname(n.name)} ${Math.round(n.points)}`).join(", ")}</small>
+            <small>Next {d.next.length} {d.pos}s: {d.next.map((n) => `${surname(n.name)} ${Math.round(n.points)}`).join(", ")}{d.skipped && `, averaged${without(d)}`}</small>
           </span>
           <b className={tone}>{signed(Math.round(d.versus))}</b>
         </div>

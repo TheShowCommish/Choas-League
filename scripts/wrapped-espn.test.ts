@@ -29,7 +29,7 @@ import {
   Index,
 } from "../src/lib/wrapped/espn/compute.ts";
 import type { ShowSnapshot, SnapSlot } from "../src/lib/wrapped/espn/types.ts";
-import { buildImpact, draftVersus } from "../src/lib/wrapped/espn/impact.ts";
+import { buildImpact, draftBusts, draftSteals, draftVersus } from "../src/lib/wrapped/espn/impact.ts";
 import { SEASON_NOTES } from "../src/lib/wrapped/espn/notes.ts";
 import { betStat, buildBetsRecap } from "../src/lib/wrapped/bets/compute.ts";
 import { buildInjuries } from "../src/lib/wrapped/espn/injuries.ts";
@@ -357,10 +357,19 @@ describe("the real season", () => {
     for (const d of impact.draft) {
       const after = impact.draft.filter((x) => x.pos === d.pos && x.overall > d.overall).slice(0, 3);
       assert.deepEqual(d.next.map((n) => n.overall), after.map((x) => x.overall));
-      const average = after.length ? after.reduce((n, x) => n + x.points, 0) / after.length : d.points;
-      assert.ok(Math.abs(d.points - average - d.versus) < 0.11);
+      const mean = (xs: { points: number }[]) => (xs.length ? xs.reduce((n, x) => n + x.points, 0) / xs.length : d.points);
+      const all = d.points - mean(after);
+      const kept = d.points - mean(after.filter((x) => x.playerId !== d.skipped));
+      // Leaving one out only ever pulls a pick toward even, never past it.
+      if (d.skipped) assert.ok(Math.abs(d.versus) < Math.abs(all) && d.versus * all >= 0, d.name);
+      assert.ok(Math.abs((kept * all < 0 ? 0 : kept) - d.versus) < 0.11, d.name);
     }
-    assert.equal(draftVersus(impact.draft, 1), 451);
+    // The next two backs matched Stevenson. Only Lloyd made him look like a steal.
+    const pick = (name: string) => impact.draft.find((d) => d.name === name)!;
+    assert.equal(pick(pick("Rhamondre Stevenson").next[2].name).playerId, pick("Rhamondre Stevenson").skipped);
+    assert.ok(!draftSteals(impact.draft).includes(pick("Rhamondre Stevenson")));
+    assert.ok(!draftBusts(impact.draft).includes(pick("Jonathan Taylor")));
+    assert.equal(draftVersus(impact.draft, 1), 418);
   });
 
   test("the next best and worst weeks follow the first", () => {

@@ -295,6 +295,12 @@ export function PlayerRow({ p, o, slot }: { p: PlayerSeason; o: Owner; slot: str
   );
 }
 
+/** " without Brown", when one of the next three is left out of the average. */
+export function without(pick: DraftPick): string {
+  const out = pick.next.find((n) => n.playerId === pick.skipped);
+  return out ? ` without ${surname(out.name)}` : "";
+}
+
 /** A pick against its position and spot, and the season with the next man up. */
 export function PickHero({ pick, o, tag, tone, alt, actual }: {
   pick: DraftPick; o: Owner; tag: string; tone: "good" | "bad"; alt: WhatIf | null; actual: string;
@@ -308,7 +314,7 @@ export function PickHero({ pick, o, tag, tone, alt, actual }: {
       <p className="hero-line"><b>{Math.round(pick.points)} points</b> Pick {pick.overall}</p>
       <p className={`hero-val ${tone}`}>{signed(Math.round(pick.versus))}</p>
       <div className="ph-alt ph-next">
-        <p>Next {pick.next.length} {pick.pos}s picked:</p>
+        <p>Next {pick.next.length} {pick.pos}s picked{pick.skipped && `, averaged${without(pick)}`}:</p>
         {pick.next.map((n) => (
           <p key={n.playerId}><b>{n.name}</b>Pick {n.overall} · {Math.round(n.points)} points</p>
         ))}

@@ -3,7 +3,7 @@ import { loadWrapped } from "./data";
 import { Scenes } from "./scenes";
 import {
   Scene, Reveal, Head, Face, MoveRow, WeekDuo, WeekBars, InjuryRows, Margins, CloseCalls, TradeRow, TeamGrid,
-  PlayerRow, PickHero, LuckHero, RosterTag, onePerTeam, pts, surname, record, dollars, signed, type Owner,
+  PlayerRow, PickHero, without, LuckHero, RosterTag, onePerTeam, pts, surname, record, dollars, signed, type Owner,
 } from "./ui";
 import { FaceBars, Headshot, OwnerFace, ProfitLines, RaceLines, RiskPlot } from "./charts";
 import { buildBetsRecap } from "@/lib/wrapped/bets/compute";
@@ -266,7 +266,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
         )}
 
         <Scene wash1={BLUE} wash2={NIGHT}>
-          <Head title="Who drafted best" sub="Points their picks scored, compared to the average of the next 3 players picked at that position" />
+          <Head title="Who drafted best" sub="Points their picks scored, compared to the average of the next 3 picked at that position, minus any big outlier" />
           <Reveal i={1}>
             <FaceBars
               mode="split"
@@ -284,7 +284,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             <Reveal i={1} className="stack">
               {impact.hits.slice(0, 6).map(({ pick, season }) => (
                 <MoveRow key={pick.teamId} o={owner(pick.teamId)} player={pick} value={signed(Math.round(pick.versus))} unit="points" tone="good">
-                  Took <b className="miss">{pick.name}</b> at {pick.overall} ({Math.round(pick.points)}). Next 3 {pick.pos}s averaged {Math.round(pick.peerPoints)}.
+                  Took <b className="miss">{pick.name}</b> at {pick.overall} ({Math.round(pick.points)}). Next 3 {pick.pos}s averaged {Math.round(pick.peerPoints)}{without(pick)}.
                   {season.wins < recap.teams.find((t) => t.team.id === pick.teamId)!.wins && <> <span className="nb">Without him, <b className="bad">{record(season)}</b>, not {recordOf(pick.teamId)}.</span></>}
                 </MoveRow>
               ))}
