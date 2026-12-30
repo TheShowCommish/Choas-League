@@ -59,7 +59,7 @@ async function get(url: string, filter?: unknown): Promise<any> {
 // everywhere in place of team abbreviations.
 const NICKNAME: Record<string, string> = {
   James: "Don", Andrew: "Prince Andrew", Travis: "Tringus", Brad: "Bingus",
-  Kyle: "Karl", Jack: "Daddy6k", Carson: "Coos", Brandon: "Jetpack Joyride",
+  Kyle: "Karl", Jack: "Daddy6k", Carson: "Papa John", Brandon: "Jetpack Joyride",
   Baroner: "Jetpack Joyride", Mike: "Dirty Mig", Anthony: "Pointous",
 };
 function nicknameFor(manager: string): string {

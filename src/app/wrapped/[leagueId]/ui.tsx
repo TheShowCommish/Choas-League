@@ -149,20 +149,20 @@ function Versus({ a, b, size }: { a: Owner; b: Owner | null; size: number }) {
 }
 
 /** Best and worst single weeks, side by side, with who made them that way. */
-export function WeekDuo({ best, worst, owner, performances, solo = false }: {
-  best: WeekPerf; worst: WeekPerf; owner: (id: number) => Owner;
+export function WeekDuo({ best, worst, bestNext, worstNext, owner, performances, solo = false }: {
+  best: WeekPerf; worst: WeekPerf; bestNext: WeekPerf[]; worstNext: WeekPerf[]; owner: (id: number) => Owner;
   performances: (teamId: number, week: number, kind: "best" | "worst") => Performance[];
   /** On a manager's own page: only the opponent is pictured. */
   solo?: boolean;
 }) {
   return (
     <div className="duo">
-      {([["best", best, "good"], ["worst", worst, "bad"]] as const).map(([kind, w, tone], i) => {
+      {([["best", best, bestNext, "good"], ["worst", worst, worstNext, "bad"]] as const).map(([kind, w, next, tone], i) => {
         const opp = w.opponentId != null ? owner(w.opponentId) : null;
         return (
           <Reveal i={i + 1} key={kind} className="wk">
             <p className={`wk-tag ${tone}`}>{kind === "best" ? "Best" : "Worst"}: Week {w.week}</p>
-            {solo && opp ? <Face o={opp} size={112} /> : <Versus a={owner(w.teamId)} b={opp} size={112} />}
+            {solo && opp ? <Face o={opp} size={96} /> : <Versus a={owner(w.teamId)} b={opp} size={96} />}
             <p className={`hero-val ${tone}`}>{pts(w.points)}</p>
             {!solo && <p className="wk-line"><b>{owner(w.teamId).team}</b></p>}
             <p className="wk-line is-game">{w.result === "W" ? "beat" : "lost to"} {opp?.team}, {pts(w.opponentPoints)}</p>
@@ -175,6 +175,21 @@ export function WeekDuo({ best, worst, owner, performances, solo = false }: {
                   <b className={tone}>{pts(p.points)}</b>
                 </div>
               ))}
+            </div>
+            <div className="wk-next">
+              {next.map((n, k) => {
+                const foe = n.opponentId != null ? owner(n.opponentId) : null;
+                return (
+                  <div key={`${n.teamId}-${n.week}`}>
+                    <Face o={solo && foe ? foe : owner(n.teamId)} size={40} />
+                    <span>
+                      <b>{ordinal(k + 2)}: <b className={tone}>{pts(n.points)}</b></b>
+                      {!solo && <small className="wk-who">{owner(n.teamId).nick}</small>}
+                      <small>Week {n.week} vs {foe?.nick}</small>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </Reveal>
         );

@@ -1,7 +1,7 @@
 """Cut owner photos out of their backgrounds into square transparent avatars.
 
 Run once when new owner photos arrive:
-    python scripts/process-avatars.py
+    python scripts/process-avatars.py [source dir] [team ids to redo, e.g. 3 7]
 
 Reads the source photos (passed as the DL dir below), removes the background
 with rembg (u2net, fully local), auto-crops to the subject, squares it on a
@@ -10,6 +10,7 @@ transparent canvas, and writes public/wrapped/avatars/<teamId>.png.
 import sys
 from pathlib import Path
 import numpy as np
+from scipy import ndimage
 import cv2
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from rembg import remove, new_session
@@ -18,12 +19,13 @@ _FRONTAL = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalfac
 _PROFILE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_profileface.xml")
 
 DL = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "Downloads"
+ONLY = {int(a) for a in sys.argv[2:]}  # empty = everyone
 OUT = Path(__file__).resolve().parent.parent / "public" / "wrapped" / "avatars"
 OUT.mkdir(parents=True, exist_ok=True)
 
 session = new_session("u2net")
-# Slower, but keeps dark detail (sunglasses, tuxedos) that u2net eats.
-FINE = {"jack.jpeg", "mike.jpg"}
+# Slower, but keeps dark detail (sunglasses, tuxedos, dark hair) that u2net eats.
+FINE = {"jack.jpeg", "mike.jpg", "kyle.jpeg", "vetter.jpeg", "barone.jpeg", "coos"}
 
 # filename -> teamId (owner name confirmed from the ESPN snapshot)
 SINGLES = {
@@ -54,6 +56,20 @@ ERASE = {
                   (148, 342), (140, 348), (0, 348)],
 }
 KEEP = {
+    # head and collar only: a friend beside him, a hand on his shoulder
+    "barone.jpeg": [(230, 520), (255, 300), (290, 200), (500, 110), (800, 110), (880, 160), (950, 250), (972, 340),
+        (966, 400), (954, 450), (936, 505), (918, 560), (910, 610), (916, 650), (908, 690), (888, 740),
+        (855, 792), (838, 860), (803, 950), (742, 1030), (716, 1055), (712, 1075), (728, 1120), (744, 1190),
+        (735, 1245), (700, 1285), (600, 1310), (480, 1285), (385, 1210), (328, 1110), (312, 1000), (310,
+        900), (310, 850), (290, 790), (250, 760), (230, 680)],
+    # the photo came with scraps of other people around his head
+    "coos": [(74, 211), (80, 208.5), (87, 209), (84, 195), (83, 170), (85, 145), (91, 130), (98, 112), (104,
+        100), (109, 88), (113, 79), (120, 72), (131, 66), (146, 60), (160, 55), (175, 54), (190, 57), (202,
+        57), (214, 59), (224, 62), (236, 66), (248, 71), (258, 78), (265, 86), (269, 95), (269, 106), (270,
+        116), (275, 126), (280, 138), (282, 150), (281, 166), (278, 180), (277.5, 240), (276, 262), (269,
+        295), (261, 325), (249, 350), (234, 369), (219, 378), (200, 381), (170, 381), (145, 385), (125,
+        386), (113, 379), (107, 365), (106, 340), (103, 318), (101, 300), (101, 284), (95, 278), (92, 270),
+        (88, 258), (82, 245), (77, 232), (73.5, 220)],
     # head and neck only: he is leaning on a couch
     "mike.jpg": [(20, 113), (18, 91), (26, 78), (38, 69), (42, 56), (56, 42), (71, 29), (92, 22),
                  (123, 19), (142, 25), (165, 28), (183, 41), (201, 59), (214, 76), (221, 94), (226, 108),
@@ -62,12 +78,12 @@ KEEP = {
                  (121, 247), (111, 235), (93, 220), (80, 204), (74.5, 183), (61, 162), (52, 146), (43, 130),
                  (34, 119)],
 }
-WHOLE_HEAD = {10}  # already just a head: the face crop is the whole cut-out
+WHOLE_HEAD = {3, 10, 13}  # already just a head: the face crop is the whole cut-out
 
-# combined snapshot: Don top-left, Coos top-middle (crop boxes in original px)
+# combined snapshot: Don top-left, Papa John ("coos") top-middle (crop boxes in original px)
 COMBINED = ("don top left coos top middle.png", [
-    (5, (70, 470, 430, 985)),    # Don  -> teamId 5
-    (3, (450, 480, 815, 965)),   # Coos -> teamId 3
+    (5, (70, 470, 430, 985), ""),        # Don       -> teamId 5
+    (3, (450, 480, 815, 965), "coos"),   # Papa John -> teamId 3
 ])
 
 SIZE = 512       # full cut-out (hero slides)
@@ -82,6 +98,16 @@ def square(img: Image.Image, size: int, pad_frac: float) -> Image.Image:
     canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     canvas.paste(img, ((side - w) // 2, (side - h) // 2), img)
     return canvas.resize((size, size), Image.LANCZOS)
+
+
+def biggest_piece(alpha: Image.Image) -> Image.Image:
+    """Drop loose scraps: only the largest solid shape stays."""
+    a = np.array(alpha)
+    pieces, n = ndimage.label(a > 24)
+    if n > 1:
+        big = 1 + int(np.argmax(ndimage.sum(a > 24, pieces, range(1, n + 1))))
+        a[~ndimage.binary_dilation(pieces == big, iterations=2)] = 0
+    return Image.fromarray(a)
 
 
 def detect_face(subj: Image.Image):
@@ -125,6 +151,7 @@ def finish(img: Image.Image, team_id: int):
         l, t = max(0, l), max(0, t)
         r, b = min(w, r), min(h, b)
         fimg = subj.crop((l, t, r, b))
+        fimg.putalpha(biggest_piece(fimg.split()[3]))  # e.g. a raised fist beside the head
         tag = "face"
     elif team_id in WHOLE_HEAD:
         fimg, tag = subj, "whole"
@@ -151,12 +178,16 @@ def cut(img: Image.Image, fname: str = "") -> Image.Image:
         alpha = ImageChops.multiply(alpha, ImageChops.invert(outline(out.size, ERASE[fname])))
     if fname in KEEP:
         alpha = ImageChops.multiply(alpha, outline(out.size, KEEP[fname]))
+    if fname in FINE:
+        alpha = biggest_piece(alpha)
     out.putalpha(alpha)
     return out
 
 
 print(f"source: {DL}")
 for fname, tid in SINGLES.items():
+    if ONLY and tid not in ONLY:
+        continue
     src = DL / fname
     if not src.exists():
         print(f"  MISSING {fname}")
@@ -173,9 +204,11 @@ cf, crops = COMBINED
 src = DL / cf
 if src.exists():
     base = Image.open(src).convert("RGBA")
-    for tid, box in crops:
+    for tid, box, name in crops:
+        if ONLY and tid not in ONLY:
+            continue
         print(f"{cf} crop -> team {tid}")
-        finish(cut(base.crop(box)), tid)
+        finish(cut(base.crop(box), name), tid)
 else:
     print(f"  MISSING {cf}")
 

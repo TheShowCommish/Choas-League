@@ -184,7 +184,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
         {L.topWeek && L.lowWeek && (
           <Scene wash1={GREEN} wash2="rgba(60,16,16,0.6)">
             <Head title="Best and worst week" />
-            <WeekDuo best={L.topWeek} worst={L.lowWeek} owner={owner} performances={impact.performances} />
+            <WeekDuo best={L.topWeek} worst={L.lowWeek} bestNext={L.topNext} worstNext={L.lowNext} owner={owner} performances={impact.performances} />
           </Scene>
         )}
 

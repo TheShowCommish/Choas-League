@@ -204,7 +204,7 @@ export default async function TeamWrappedPage({ params }: {
         {tr.bestWeek && tr.worstWeek && (
           <Scene wash1={w1} wash2={w2}>
             <Head title="Best and worst week" />
-            <WeekDuo best={tr.bestWeek} worst={tr.worstWeek} owner={owner} performances={impact.performances} solo />
+            <WeekDuo best={tr.bestWeek} worst={tr.worstWeek} bestNext={tr.bestNext} worstNext={tr.worstNext} owner={owner} performances={impact.performances} solo />
           </Scene>
         )}
 

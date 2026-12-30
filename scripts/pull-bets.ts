@@ -27,7 +27,7 @@ const OWNER_TO_TEAM: Record<string, number> = {
   "anthony bozzelli": 4, // Pointous
   "brandon barone": 13, // Jetpack Joyride (Baroner Baroner)
   "brad walentukonis": 9, // Bingus
-  "carson gastineau": 3, // Coos
+  "carson gastineau": 3, // Papa John
   "don sawyer": 5, // Don (James Sawyer)
   "jack auteri": 1, // Daddy6k
   "kyle self": 12, // Karl

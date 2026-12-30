@@ -361,6 +361,18 @@ describe("the real season", () => {
     assert.equal(draftVersus(impact.draft, 1), 451);
   });
 
+  test("the next best and worst weeks follow the first", () => {
+    const L = recap.league;
+    for (const [first, next, sign] of [
+      [L.topWeek, L.topNext, 1], [L.lowWeek, L.lowNext, -1],
+      ...recap.teams.flatMap((t) => [[t.bestWeek, t.bestNext, 1], [t.worstWeek, t.worstNext, -1]] as const),
+    ] as const) {
+      assert.equal(next.length, 2);
+      assert.ok((first!.points - next[0].points) * sign >= 0 && (next[0].points - next[1].points) * sign >= 0);
+      assert.ok(next.every((n) => n.week !== first!.week || n.teamId !== first!.teamId));
+    }
+  });
+
   test("a pickup joined before the wins he decided, a cut came before the losses", () => {
     for (const p of impact.playerWins.filter((x) => x.arrival === "pickup" && x.wins > 0)) {
       assert.ok(p.joined != null && p.joined <= p.weeks[0], p.name);

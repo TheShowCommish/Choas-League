@@ -449,6 +449,9 @@ export interface TeamRecap {
   weekly: TeamWeekLine[];
   bestWeek: WeekPerf | null;
   worstWeek: WeekPerf | null;
+  /** The next two best and worst weeks after those. */
+  bestNext: WeekPerf[];
+  worstNext: WeekPerf[];
   mvp: MvpLine | null;
   steal: DraftValue | null;
   bust: DraftValue | null;
@@ -493,6 +496,9 @@ export interface LeagueRecap {
   scoreboard: ScoreSeries[];
   topWeek: WeekPerf | null;
   lowWeek: WeekPerf | null;
+  /** The next two highest and lowest weeks after those. */
+  topNext: WeekPerf[];
+  lowNext: WeekPerf[];
   /** Full story behind the lowest single week. */
   lowWeekDetail: LowWeekDetail | null;
   biggestBlowout: { winnerTeamId: number; loserTeamId: number; winnerScore: number; loserScore: number; margin: number; total: number; week: number } | null;
@@ -1175,6 +1181,11 @@ function scoreOutliers(perfs: WeekPerf[]): ScoreOutlier[] {
 }
 
 /** The full autopsy of the league's lowest single week. */
+/** Second and third best (or worst) of these weeks. */
+function nextTwo(perfs: WeekPerf[], kind: "best" | "worst"): WeekPerf[] {
+  return [...perfs].sort((a, b) => (kind === "best" ? b.points - a.points : a.points - b.points)).slice(1, 3);
+}
+
 function lowWeekDetail(ix: Index, perf: WeekPerf): LowWeekDetail {
   const { teamId, week } = perf;
   const totals = new Map<string, number>();
@@ -1891,7 +1902,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
       pointsFor: rec.pointsFor, pointsAgainst: rec.pointsAgainst,
       pointsRank: pointsRank.get(team.id)!,
       weekly: weekly.get(team.id)!,
-      bestWeek, worstWeek, mvp, steal, bust,
+      bestWeek, worstWeek, bestNext: nextTwo(myWeeks, "best"), worstNext: nextTwo(myWeeks, "worst"), mvp, steal, bust,
       draftPickCount: snap.draft.filter((p) => p.teamId === team.id).length,
       bestWaiver, worstPickup, waiverCount: myWaivers.length,
       trades: myTrades,
@@ -2010,7 +2021,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     weeks: ix.weeks,
     totalPoints: r1([...recs.values()].reduce((s, r) => s + r.pointsFor, 0)),
     scoreboard,
-    topWeek, lowWeek,
+    topWeek, lowWeek, topNext: nextTwo(allWeekPerf, "best"), lowNext: nextTwo(allWeekPerf, "worst"),
     lowWeekDetail: lowDetail,
     biggestBlowout, closestGame,
     blowouts, nailbiters,

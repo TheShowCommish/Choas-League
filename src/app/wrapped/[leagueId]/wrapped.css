@@ -268,6 +268,11 @@
 .wk-line.is-game { min-height: 2.4em; }
 .nb { white-space: nowrap; }
 .wk-line b { color: var(--scene-ink); }
+.wk-next { width: 100%; margin-top: 0.7rem; text-align: left; }
+.wk-next > div { display: flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0; border-top: 1px solid rgba(255, 255, 255, 0.14); line-height: 1.15; }
+.wk-next span > b { font-family: var(--font-display); font-size: 1.05rem; }
+.wk-next small { display: block; font-size: 0.78rem; color: var(--scene-dim); }
+.wk-next .wk-who { font-weight: 700; color: var(--scene-ink); }
 .perf { width: 100%; margin-top: 0.7rem; text-align: left; }
 .perf h3 { font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; }
 .perf > div { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.3rem; line-height: 1.1; }
