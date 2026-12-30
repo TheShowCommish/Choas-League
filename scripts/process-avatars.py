@@ -6,6 +6,7 @@ Run once when new owner photos arrive:
 Reads the source photos (passed as the DL dir below), removes the background
 with rembg (u2net, fully local), auto-crops to the subject, squares it on a
 transparent canvas, and writes public/wrapped/avatars/<teamId>.png.
+Then bump PHOTO_VERSION in src/lib/wrapped/avatars.ts so browsers refetch.
 """
 import sys
 from pathlib import Path
