@@ -1,7 +1,9 @@
 import type { ShowSnapshot } from "./types";
 import { buildRecap, type ShowRecap } from "./compute";
 import { buildImpact, type Impact } from "./impact";
+import { buildInjuries, type InjuryToll, type Played } from "./injuries";
 import theShow2026 from "./the-show-2026.json";
+import theShow2026Played from "./the-show-2026-played.json";
 
 /**
  * Which app leagues have a frozen ESPN snapshot, and therefore a full
@@ -12,6 +14,11 @@ import theShow2026 from "./the-show-2026.json";
  */
 const SNAPSHOTS: Record<string, ShowSnapshot> = {
   "10f6b4dd-cc0a-4833-bcb0-2427dc48c06a": tidy(theShow2026 as ShowSnapshot),
+};
+
+/** Who took the field each week, for the same leagues. */
+const PLAYED: Record<string, Played> = {
+  "10f6b4dd-cc0a-4833-bcb0-2427dc48c06a": theShow2026Played,
 };
 
 /** ESPN keeps stray spaces on the end of team names. */
@@ -33,6 +40,17 @@ export function getShowImpact(appLeagueId: string): Impact | null {
   if (!snap) return null;
   let r = impacts.get(appLeagueId);
   if (!r) impacts.set(appLeagueId, (r = buildImpact(snap)));
+  return r;
+}
+
+const tolls = new Map<string, InjuryToll[]>();
+
+/** What injuries cost each manager, hardest hit first. */
+export function getShowInjuries(appLeagueId: string): InjuryToll[] {
+  const snap = SNAPSHOTS[appLeagueId], played = PLAYED[appLeagueId];
+  if (!snap || !played) return [];
+  let r = tolls.get(appLeagueId);
+  if (!r) tolls.set(appLeagueId, (r = buildInjuries(snap, played)));
   return r;
 }
 

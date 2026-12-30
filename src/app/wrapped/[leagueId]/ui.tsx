@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { ScoringLuck, MarginGame, PlayerRef, ScheduleLuck, WeekPerf } from "@/lib/wrapped/espn/compute";
+import type { MarginGame, PlayerRef, ScheduleLuck, WeekPerf } from "@/lib/wrapped/espn/compute";
+import type { InjuryToll } from "@/lib/wrapped/espn/injuries";
 import type { DraftPick, Performance, PlayerSeason, TradeImpact, WhatIf } from "@/lib/wrapped/espn/impact";
 import { Headshot, OwnerFace } from "./charts";
 
@@ -100,30 +101,6 @@ export function Face({ o, size, player }: { o: Owner; size: number; player?: Pla
   );
 }
 
-/** Managers' scoring luck: the breaks that set them apart. */
-export function BreakRows({ rows, owner, kind }: { rows: ScoringLuck[]; owner: (id: number) => Owner; kind: "lucky" | "unlucky" }) {
-  const games = (weeks: number[]) => `${weeks.length} game${weeks.length === 1 ? "" : "s"}`;
-  return (
-    <>
-      {rows.map((s) => {
-        const names = s.missed.slice(0, 2).map((p) => surname(p.name)).join(", ");
-        const lines: [string, string, string?][] = kind === "lucky"
-          ? [["Opponent cold", games(s.foeCold)], ["Hot themselves", games(s.hot)]]
-          : [["Opponent hot", games(s.foeHot)], ["Hurt", games(s.hurt), names], ["Cold while healthy", games(s.cold)]];
-        const other = kind === "lucky" ? s.foeHot.length + s.hurt.length + s.cold.length : s.foeCold.length + s.hot.length;
-        return (
-          <MoveRow key={s.teamId} o={owner(s.teamId)} value={signed(s.net)} unit={Math.abs(s.net) === 1 ? "break" : "breaks"} tone={s.net > 0 ? "good" : s.net < 0 ? "bad" : undefined}>
-            {lines.filter(([, n]) => !n.startsWith("0")).map(([label, n, who]) => (
-              <span key={label} className="mv-line">{label}: <b className={kind === "lucky" ? "good" : "bad"}>{n}</b>{who && ` (${who})`}</span>
-            ))}
-            <span className="mv-line">{kind === "lucky" ? "Bad" : "Good"} breaks: <b className={kind === "lucky" ? "bad" : "good"}>{other}</b></span>
-          </MoveRow>
-        );
-      })}
-    </>
-  );
-}
-
 /** One manager, one decision, what it did to their record. */
 export function MoveRow({ o, player, foe, title, children, value, unit, tone, size = 68 }: {
   o: Owner; player?: PlayerRef; foe?: Owner; title?: string; children: React.ReactNode;
@@ -142,6 +119,25 @@ export function MoveRow({ o, player, foe, title, children, value, unit, tone, si
           {unit && <small>{unit}</small>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Every manager, the points injuries cost, and who was hurt. */
+export function InjuryRows({ tolls, owner }: { tolls: InjuryToll[]; owner: (id: number) => Owner }) {
+  const most = Math.max(1, ...tolls.map((t) => t.cost));
+  return (
+    <div className="inj">
+      {tolls.map((t) => {
+        const o = owner(t.teamId);
+        return (
+          <div key={t.teamId} style={{ ["--c" as string]: o.color, ["--f" as string]: t.cost / most }}>
+            <Face o={o} size={40} />
+            <span className="inj-who"><b>{o.nick}</b><small>{t.players.slice(0, 3).map((p) => surname(p.name)).join(", ")}</small></span>
+            <span className="inj-val"><b>{Math.round(t.cost)}</b><small>points</small></span>
+          </div>
+        );
+      })}
     </div>
   );
 }

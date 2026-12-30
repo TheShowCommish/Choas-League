@@ -32,7 +32,9 @@ import type { ShowSnapshot, SnapSlot } from "../src/lib/wrapped/espn/types.ts";
 import { buildImpact, draftVersus } from "../src/lib/wrapped/espn/impact.ts";
 import { SEASON_NOTES } from "../src/lib/wrapped/espn/notes.ts";
 import { betStat, buildBetsRecap } from "../src/lib/wrapped/bets/compute.ts";
+import { buildInjuries } from "../src/lib/wrapped/espn/injuries.ts";
 import theShow from "../src/lib/wrapped/espn/the-show-2026.json" with { type: "json" };
+import thePlayed from "../src/lib/wrapped/espn/the-show-2026-played.json" with { type: "json" };
 
 const SLOTS: SnapSlot[] = [
   { slotId: 0, label: "QB", count: 1, eligible: ["QB"] },
@@ -373,24 +375,21 @@ describe("the real season", () => {
     }
   });
 
-  test("scoring luck counts scores a standard deviation from a team's own average", () => {
-    const { scoringLuck, unluckyWeeks } = recap.league;
-    const breaks = (id: number) => scoringLuck.find((s) => s.teamId === id)!;
-    assert.equal(scoringLuck.length, recap.teams.length);
-    assert.equal(scoringLuck[0].teamId, 11);
-    assert.equal(scoringLuck.at(-1)!.teamId, 2);
-    assert.equal(breaks(2).missed[0].name, "Puka Nacua");
-    assert.deepEqual(breaks(4).foeHot, [2, 4, 5, 8, 9, 10]);
-    // One team's hot week is its opponent's bad break, so both counts agree.
-    const total = (k: "hot" | "cold" | "foeHot" | "foeCold") => scoringLuck.reduce((n, s) => n + s[k].length, 0);
-    assert.equal(total("hot"), total("foeHot"));
-    // A cold week with injuries is filed under hurt, never under both.
-    assert.ok(total("cold") <= total("foeCold"));
-    for (const s of scoringLuck) {
-      assert.ok(s.cold.every((w) => !s.hurt.includes(w)));
-      assert.equal(s.net, s.foeCold.length + s.hot.length - s.foeHot.length - s.hurt.length - s.cold.length);
+  test("injury cost follows the manager who had him when he got hurt", () => {
+    const tolls = buildInjuries(theShow as ShowSnapshot, thePlayed);
+    const player = (teamId: number, name: string) => tolls.find((t) => t.teamId === teamId)!.players.find((p) => p.name === name);
+    assert.equal(tolls.length, recap.teams.length);
+    assert.equal(tolls[0].teamId, 2);
+    assert.equal(tolls[0].players[0].name, "Puka Nacua");
+    // Cut after his ACL tear in Week 3, and still counted for the whole season.
+    assert.deepEqual(player(5, "De'Von Achane")!.left, [3]);
+    assert.equal(player(5, "De'Von Achane")!.out.at(-1), 13);
+    // Six weeks on the exempt list is not an injury; the finger in Week 9 is.
+    assert.deepEqual(player(3, "Josh Jacobs")!.out, [10, 12]);
+    for (const t of tolls) {
+      assert.ok(t.missed >= 0 && t.midGame >= 0);
+      assert.ok(Math.abs(t.players.reduce((n, p) => n + p.cost, 0) - t.cost) < 1);
     }
-    for (let i = 1; i < unluckyWeeks.length; i++) assert.ok(unluckyWeeks[i - 1].swing >= unluckyWeeks[i].swing);
   });
 
   test("a pickup joined before the wins he decided, a cut came before the losses", () => {
