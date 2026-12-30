@@ -3,7 +3,7 @@ import { loadWrapped } from "./data";
 import { Scenes } from "./scenes";
 import {
   Scene, Reveal, Head, Face, MoveRow, WeekDuo, WeekBars, Margins, CloseCalls, TradeRow, TeamGrid,
-  PlayerRow, PickHero, LuckHero, RosterTag, onePerTeam, pts, losses, record, dollars, signed, type Owner,
+  PlayerRow, PickHero, LuckHero, RosterTag, onePerTeam, pts, surname, record, dollars, signed, type Owner,
 } from "./ui";
 import { FaceBars, Headshot, OwnerFace, RaceLines, RiskPlot } from "./charts";
 import { buildBetsRecap } from "@/lib/wrapped/bets/compute";
@@ -36,6 +36,10 @@ const SLOTS: [string, Pos[]][] = [
   ["QB", ["QB"]], ["RB", ["RB"]], ["RB", ["RB"]], ["WR", ["WR"]], ["WR", ["WR"]],
   ["TE", ["TE"]], ["FLEX", ["RB", "WR", "TE"]], ["D/ST", ["DEF"]], ["K", ["K"]],
 ];
+
+/** "Week 5", or "Weeks 5, 8, and 11". */
+const weekList = (weeks: number[]) =>
+  `${weeks.length === 1 ? "Week" : "Weeks"} ${new Intl.ListFormat("en-US").format(weeks.map(String))}`;
 
 export default async function LeagueWrappedPage({ params }: { params: Promise<{ leagueId: string }> }) {
   const { leagueId } = await params;
@@ -349,8 +353,9 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             <Reveal i={1} className="stack">
               {pickups.map((p) => (
                 <MoveRow key={p.teamId} o={owner(p.teamId)} player={p} value={p.wins} unit={p.wins === 1 ? "win" : "wins"} tone="good">
-                  {p.name}. {Math.round(p.startedPoints)} points for ${impact.paid(p.teamId, p.playerId)} FAB.
-                  {" "}<span className="nb">Won <b className="good">{p.weeks.length === 1 ? "Week" : "Weeks"} {new Intl.ListFormat("en-US").format(p.weeks.map(String))}</b>.</span>
+                  {p.name}, {Math.round(p.startedPoints)} points<br />
+                  Picked up <b>Week {p.joined}</b> for ${impact.paid(p.teamId, p.playerId)} FAB<br />
+                  Won <b className="good">{weekList(p.weeks)}</b>
                 </MoveRow>
               ))}
             </Reveal>
@@ -362,8 +367,10 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             <Head title="Cuts that cost games" />
             <Reveal i={1} className="stack">
               {cuts.map((d) => (
-                <MoveRow key={d.teamId} o={owner(d.teamId)} player={d.dropped} value={Math.round(d.points)} unit="points lost" tone="bad">
-                  Cut {d.dropped.name} for {d.added.name} in Week {d.week}. <span className="nb">Cost {losses(d.losses)}.</span>
+                <MoveRow key={d.teamId} o={owner(d.teamId)} player={d.dropped} value={d.weeks.length} unit={d.weeks.length === 1 ? "loss" : "losses"} tone="bad">
+                  {d.dropped.name}, {Math.round(d.points)} points lost<br />
+                  Cut <b>Week {d.week}</b> for {surname(d.added.name)}<br />
+                  Lost <b className="bad">{weekList(d.weeks)}</b>
                 </MoveRow>
               ))}
             </Reveal>

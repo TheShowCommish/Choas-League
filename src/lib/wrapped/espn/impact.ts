@@ -26,6 +26,8 @@ export type Arrival = "draft" | "pickup" | "trade";
 export interface PlayerWins extends PlayerRef {
   teamId: number;
   arrival: Arrival;
+  /** Week he joined, for the first win he decided. Null if drafted or no such win. */
+  joined: number | null;
   /** Weeks the win depended on him. */
   weeks: number[];
   wins: number;
@@ -88,8 +90,8 @@ export interface DropCost {
   week: number;
   dropped: PlayerRef;
   added: PlayerRef;
-  /** Losses that starting the dropped player would have flipped. */
-  losses: number;
+  /** Weeks lost that starting the dropped player would have won. */
+  weeks: number[];
   /** Points he scored after the cut, minus the ones his replacement gave. */
   points: number;
 }
@@ -196,10 +198,11 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     return g && g.oppId != null ? { ...g, oppId: g.oppId } : null;
   };
 
+  const joinedBy = (playerId: string, teamId: number, w: number) => snap.moves
+    .filter((m) => m.playerId === playerId && m.teamId === teamId && m.week <= w && m.kind !== "drop")
+    .sort((a, b) => b.week - a.week)[0];
   const arrival = (playerId: string, teamId: number, w: number): Arrival => {
-    const last = snap.moves
-      .filter((m) => m.playerId === playerId && m.teamId === teamId && m.week <= w && m.kind !== "drop")
-      .sort((a, b) => b.week - a.week)[0];
+    const last = joinedBy(playerId, teamId, w);
     return !last ? "draft" : last.kind === "trade" ? "trade" : "pickup";
   };
 
@@ -248,7 +251,7 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     for (const e of started) {
       const how = arrival(e.playerId, t.id, w);
       const key = `${t.id}:${e.playerId}:${how}`;
-      const row = byPlayer.get(key) ?? { ...ix.player(e.playerId), teamId: t.id, arrival: how, weeks: [], wins: 0, startedPoints: 0, weekly: ix.weeks.map(() => null) };
+      const row = byPlayer.get(key) ?? { ...ix.player(e.playerId), teamId: t.id, arrival: how, joined: null, weeks: [], wins: 0, startedPoints: 0, weekly: ix.weeks.map(() => null) };
       byPlayer.set(key, row);
       row.startedPoints += e.points;
       row.weekly[ix.weeks.indexOf(w)] = r1(e.points);
@@ -256,6 +259,7 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       const ok = elig.get(e.slotId) ?? [];
       const sub = Math.max(0, ...bench.filter((b) => ok.includes(ix.posOf(b.playerId))).map((b) => b.points));
       if (g.myPts - e.points + sub > g.oppPts) continue;
+      row.joined ??= joinedBy(e.playerId, t.id, w)?.week ?? null;
       row.weeks.push(w);
       row.wins++;
     }
@@ -334,7 +338,8 @@ export function buildImpact(snap: ShowSnapshot): Impact {
   for (const m of waiverMoves(ix)) {
     if (!m.dropped || m.dropped.pos === "K" || m.dropped.pos === "DEF") continue;
     const id = m.dropped.playerId;
-    let losses = 0, points = 0;
+    const weeks: number[] = [];
+    let points = 0;
     for (const w of ix.weeks) {
       const g = w >= m.week ? game(m.teamId, w) : null;
       if (!g || ix.roster(m.teamId, w).includes(id)) continue;
@@ -342,10 +347,10 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       points += pts - (ix.roster(m.teamId, w).includes(m.playerId) ? ix.pointsOf(m.playerId, w) : 0);
       const worst = Math.min(...ix.entries(m.teamId, w)
         .filter((e) => e.started && (elig.get(e.slotId) ?? []).includes(m.dropped!.pos)).map((e) => e.points));
-      if (g.result === "L" && pts - worst > g.oppPts - g.myPts) losses++;
+      if (g.result === "L" && pts - worst > g.oppPts - g.myPts) weeks.push(w);
     }
-    if (losses && points > 0) dropCosts.push({
-      teamId: m.teamId, week: m.week, dropped: m.dropped, losses, points: r1(points),
+    if (weeks.length && points > 0) dropCosts.push({
+      teamId: m.teamId, week: m.week, dropped: m.dropped, weeks, points: r1(points),
       added: { playerId: m.playerId, name: m.name, pos: m.pos, proTeam: m.proTeam },
     });
   }

@@ -357,6 +357,14 @@ describe("the real season", () => {
     assert.equal(draftVersus(impact.draft, 1), 451);
   });
 
+  test("a pickup joined before the wins he decided, a cut came before the losses", () => {
+    for (const p of impact.playerWins.filter((x) => x.arrival === "pickup" && x.wins > 0)) {
+      assert.ok(p.joined != null && p.joined <= p.weeks[0], p.name);
+      assert.equal(p.weeks.length, p.wins);
+    }
+    for (const d of impact.dropCosts) assert.ok(d.weeks.length > 0 && d.week <= d.weeks[0], d.dropped.name);
+  });
+
   test("a best pick beats the average of the next three", () => {
     assert.equal(impact.hits.length, recap.teams.length);
     for (const h of impact.hits) {
