@@ -149,9 +149,11 @@ function Versus({ a, b, size }: { a: Owner; b: Owner | null; size: number }) {
 }
 
 /** Best and worst single weeks, side by side, with who made them that way. */
-export function WeekDuo({ best, worst, owner, performances }: {
+export function WeekDuo({ best, worst, owner, performances, solo = false }: {
   best: WeekPerf; worst: WeekPerf; owner: (id: number) => Owner;
   performances: (teamId: number, week: number, kind: "best" | "worst") => Performance[];
+  /** On a manager's own page: only the opponent is pictured. */
+  solo?: boolean;
 }) {
   return (
     <div className="duo">
@@ -160,10 +162,10 @@ export function WeekDuo({ best, worst, owner, performances }: {
         return (
           <Reveal i={i + 1} key={kind} className="wk">
             <p className={`wk-tag ${tone}`}>{kind === "best" ? "Best" : "Worst"}: Week {w.week}</p>
-            <Versus a={owner(w.teamId)} b={opp} size={112} />
+            {solo && opp ? <Face o={opp} size={112} /> : <Versus a={owner(w.teamId)} b={opp} size={112} />}
             <p className={`hero-val ${tone}`}>{pts(w.points)}</p>
-            <p className="wk-line"><b>{owner(w.teamId).team}</b></p>
-            <p className="wk-line">{w.result === "W" ? "beat" : "lost to"} {opp?.team}, {pts(w.opponentPoints)}</p>
+            {!solo && <p className="wk-line"><b>{owner(w.teamId).team}</b></p>}
+            <p className="wk-line is-game">{w.result === "W" ? "beat" : "lost to"} {opp?.team}, {pts(w.opponentPoints)}</p>
             <div className="perf">
               <h3>{kind === "best" ? "Top performances" : "Biggest letdowns"}</h3>
               {performances(w.teamId, w.week, kind).map((p) => (
@@ -234,16 +236,18 @@ export function PickHero({ pick, o, tag, tone, alt, actual }: {
       <p className={`hero-tag ${tone}`}>{tag}</p>
       <Face o={o} player={pick} size={136} />
       <p className="hero-name" style={{ color: o.color }}>{o.nick}</p>
-      <p className="ph-name">{pick.name}<small>Pick {pick.overall}</small></p>
+      <p className="ph-name">{pick.name}</p>
+      <p className="hero-line"><b>{Math.round(pick.points)} points</b> Pick {pick.overall}</p>
       <p className={`hero-val ${tone}`}>{signed(Math.round(pick.versus))}</p>
-      <p className="hero-line">
-        <b>{Math.round(pick.points)} points</b>. {pick.pos}s picked near him averaged {Math.round(pick.peerPoints)}.
-      </p>
+      <div className="ph-alt ph-next">
+        <p>Next {pick.next.length} {pick.pos}s picked:</p>
+        {pick.next.map((n) => (
+          <p key={n.playerId}><b>{n.name}</b>Pick {n.overall} · {Math.round(n.points)} points</p>
+        ))}
+      </div>
       {alt && (
-        <p className="ph-alt">
-          Next {pick.pos} picked: <b>{alt.next.name}</b>, {Math.round(alt.points)} points.
-          <br />
-          {record(alt) === actual ? <>{o.nick} is still <b>{actual}</b>.</> : <>{o.nick} goes <b>{record(alt)}</b> instead of {actual}.</>}
+        <p className="ph-if">
+          With {surname(alt.next.name)}, {record(alt) === actual ? <>{o.nick} is still <b>{actual}</b>.</> : <>{o.nick} goes <b>{record(alt)}</b> instead of {actual}.</>}
         </p>
       )}
     </div>

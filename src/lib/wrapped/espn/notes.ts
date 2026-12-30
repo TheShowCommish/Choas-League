@@ -17,5 +17,5 @@ export const SEASON_NOTES: Record<number, string> = {
   10: "You lost to Daddy6k by 49, then beat Daddy6k by 64.",
   11: "Last in points. First in betting. You might be in the wrong league.",
   12: "You picked up C.J. Stroud for $0. He won you three games.",
-  13: "The only draft in the league without a bust, and one of two teams to beat Karl.",
+  13: "One of only two teams to beat Karl. Then Karl beat you in the semifinal.",
 };

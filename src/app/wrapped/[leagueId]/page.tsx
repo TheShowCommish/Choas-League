@@ -284,7 +284,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
         )}
 
         <Scene wash1={BLUE} wash2={NIGHT}>
-          <Head title="Who drafted best" sub="Points their picks scored, compared to the same position picked in the same spot" />
+          <Head title="Who drafted best" sub="Points their picks scored, compared to the average of the next 3 players picked at that position" />
           <Reveal i={1}>
             <FaceBars
               mode="split"
@@ -365,7 +365,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             <Reveal i={1} className="stack">
               {cuts.map((d) => (
                 <MoveRow key={d.teamId} o={owner(d.teamId)} player={d.dropped} value={Math.round(d.points)} unit="points lost" tone="bad">
-                  Cut {d.dropped.name} for {d.added.name}. Cost {losses(d.losses)}.
+                  Cut {d.dropped.name} for {d.added.name} in Week {d.week}. <span className="nb">Cost {losses(d.losses)}.</span>
                 </MoveRow>
               ))}
             </Reveal>
@@ -429,7 +429,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             <div className="tbl-row tbl-head">
               <span /><span /><span />
               <span className="slant"><i>Record</i></span>
-              <span className="slant is-long"><i>If you bet $10 on your leg every week you&apos;d profit</i></span>
+              <span className="slant is-long"><i>A $10 bet on only your leg each week had a full season profit of...</i></span>
               <span className="slant"><i>Did not bet</i></span>
               <span className="slant"><i>Paid for bet</i></span>
             </div>

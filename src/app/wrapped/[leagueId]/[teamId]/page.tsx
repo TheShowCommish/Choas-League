@@ -82,7 +82,7 @@ export default async function TeamWrappedPage({ params }: {
     line("Points against", (x) => x.pointsAgainst, whole, true),
     line("Best week", (x) => x.bestWeek?.points ?? 0, (n) => `${pts(n)} points`),
     line("Worst week", (x) => x.worstWeek?.points ?? 0, (n) => `${pts(n)} points`),
-    line("Draft vs similar picks", (x) => draftVersus(impact.draft, x.team.id), (n) => `${signed(n)} points`),
+    line("Draft vs next 3 picks", (x) => draftVersus(impact.draft, x.team.id), (n) => `${signed(n)} points`),
     line("From pickups", pickedUp, whole),
     line("Lost on the bench", thrown, losses, true),
     line("Schedule luck", (x) => Math.round((x.scheduleLuck?.luckWins ?? 0) * 10) / 10, (n) => `${signed(n)} wins`),
@@ -174,7 +174,7 @@ export default async function TeamWrappedPage({ params }: {
         {tr.bestWeek && tr.worstWeek && (
           <Scene wash1={w1} wash2={w2}>
             <Head title="Best and worst week" />
-            <WeekDuo best={tr.bestWeek} worst={tr.worstWeek} owner={owner} performances={impact.performances} />
+            <WeekDuo best={tr.bestWeek} worst={tr.worstWeek} owner={owner} performances={impact.performances} solo />
           </Scene>
         )}
 
@@ -208,7 +208,7 @@ export default async function TeamWrappedPage({ params }: {
             <OwnerFace teamId={t.id} nick={t.nickname} color={t.color} size={104} />
             <div className="head">
               <h2>Your draft</h2>
-              <p>{grade ? `${grade} on draft day. ` : ""}Your picks scored <b className={versus < 0 ? "bad" : "good"}>{Math.abs(versus)} points {versus < 0 ? "less" : "more"}</b> than the same position picked in the same spots.</p>
+              <p>{grade ? `${grade} on draft day. ` : ""}Your picks scored <b className={versus < 0 ? "bad" : "good"}>{Math.abs(versus)} points {versus < 0 ? "less" : "more"}</b> than the next 3 players picked at each position.</p>
             </div>
           </Reveal>
           <Picks title="Steals" rows={steals} tone="good" none="No steals." i={1} whatIf={impact.whatIf} actual={record(tr)} />
@@ -216,7 +216,7 @@ export default async function TeamWrappedPage({ params }: {
         </Scene>
 
         <Scene wash1={w1} wash2={w2}>
-          <Head title="Every pick" sub="Points compared to the same position picked in the same spot" />
+          <Head title="Every pick" sub="Points compared to the average of the next 3 players picked at that position" />
           <Reveal i={1} className="board">
             {draft.map((d) => (
               <div key={d.overall} className={steals.includes(d) ? "is-good" : busts.includes(d) ? "is-bad" : ""}>
@@ -366,7 +366,11 @@ function Picks({ title, rows, tone, none, i, whatIf, actual }: {
       {rows.map((d) => (
         <div key={d.overall}>
           <Headshot playerId={d.playerId} pos={d.pos} name={d.name} size={44} />
-          <span>{d.name}<small>Round {d.round}. {Math.round(d.points)} points, similar {d.pos}s had {Math.round(d.peerPoints)}.</small></span>
+          <span>
+            {d.name}{" "}
+            <small className="is-inline"><b>{Math.round(d.points)} points</b> Pick {d.overall}</small>
+            <small>Next {d.next.length} {d.pos}s: {d.next.map((n) => `${surname(n.name)} ${Math.round(n.points)}`).join(", ")}</small>
+          </span>
           <b className={tone}>{signed(Math.round(d.versus))}</b>
         </div>
       ))}

@@ -100,9 +100,10 @@ export interface DraftPick extends PlayerRef {
   round: number;
   /** Season points, whoever's roster he was on. */
   points: number;
-  /** Average season points of the same position drafted in the same spot. */
+  /** The next three players drafted at the position, whoever took them. */
+  next: (PlayerRef & { overall: number; points: number })[];
+  /** Their average season points. */
   peerPoints: number;
-  peers: PlayerRef[];
   /** points - peerPoints. */
   versus: number;
 }
@@ -324,15 +325,16 @@ export function buildImpact(snap: ShowSnapshot): Impact {
   const season = (id: string) => ix.weeks.reduce((n, w) => n + ix.pointsOf(id, w), 0);
   const picks = [...snap.draft].sort((a, b) => a.overall - b.overall);
   const draft = picks.map((p): DraftPick => {
-    const peers = picks
-      .filter((x) => x !== p && ix.posOf(x.playerId) === ix.posOf(p.playerId))
-      .sort((a, b) => Math.abs(a.overall - p.overall) - Math.abs(b.overall - p.overall))
-      .slice(0, 4);
+    const next = picks
+      .filter((x) => x.overall > p.overall && ix.posOf(x.playerId) === ix.posOf(p.playerId))
+      .slice(0, 3)
+      .map((x) => ({ ...ix.player(x.playerId), overall: x.overall, points: r1(season(x.playerId)) }));
     const points = season(p.playerId);
-    const peerPoints = peers.length ? peers.reduce((n, x) => n + season(x.playerId), 0) / peers.length : points;
+    // The last pick at a position has nobody after him, so he counts as even.
+    const peerPoints = next.length ? next.reduce((n, x) => n + x.points, 0) / next.length : points;
     return {
       ...ix.player(p.playerId), teamId: p.teamId, overall: p.overall, round: p.round,
-      points: r1(points), peerPoints: r1(peerPoints), versus: r1(points - peerPoints), peers: peers.map((x) => ix.player(x.playerId)),
+      points: r1(points), peerPoints: r1(peerPoints), versus: r1(points - peerPoints), next,
     };
   });
 
@@ -396,17 +398,17 @@ export function buildImpact(snap: ShowSnapshot): Impact {
 
 const skill = (d: DraftPick) => d.pos !== "K" && d.pos !== "DEF";
 
-/** Picks from round 5 on that far outscored their position in the same spot. */
+/** Picks from round 5 on that far outscored the next three at their position. */
 export function draftSteals(draft: DraftPick[]): DraftPick[] {
   return draft.filter((d) => skill(d) && d.round >= 5 && d.versus >= 40).sort((a, b) => b.versus - a.versus);
 }
 
-/** Early picks that fell far short of their position in the same spot. */
+/** Early picks that fell far short of the next three at their position. */
 export function draftBusts(draft: DraftPick[]): DraftPick[] {
   return draft.filter((d) => skill(d) && d.round <= 6 && d.versus <= -40).sort((a, b) => a.versus - b.versus);
 }
 
-/** A whole draft against the same positions taken in the same spots. */
+/** A whole draft against the next three taken at each position. */
 export function draftVersus(draft: DraftPick[], teamId: number): number {
   return Math.round(draft.filter((d) => d.teamId === teamId && skill(d)).reduce((n, d) => n + d.versus, 0));
 }

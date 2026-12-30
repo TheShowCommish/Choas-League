@@ -29,7 +29,7 @@ import {
   Index,
 } from "../src/lib/wrapped/espn/compute.ts";
 import type { ShowSnapshot, SnapSlot } from "../src/lib/wrapped/espn/types.ts";
-import { buildImpact, draftBusts } from "../src/lib/wrapped/espn/impact.ts";
+import { buildImpact, draftVersus } from "../src/lib/wrapped/espn/impact.ts";
 import { SEASON_NOTES } from "../src/lib/wrapped/espn/notes.ts";
 import { betStat, buildBetsRecap } from "../src/lib/wrapped/bets/compute.ts";
 import theShow from "../src/lib/wrapped/espn/the-show-2026.json" with { type: "json" };
@@ -326,8 +326,7 @@ describe("the real season", () => {
     assert.equal(stroud.wins, 3);
     assert.equal(impact.paid(12, stroud.playerId), 0);
 
-    const busts = new Set(draftBusts(impact.draft).map((d) => d.teamId));
-    assert.deepEqual(recap.teams.map((t) => t.team.id).filter((id) => !busts.has(id)), [13]);
+    assert.ok(snap.playoffs!.some((g) => g.round === "Semifinal" && g.homeId === 12 && g.awayId === 13 && g.winner === "home"));
     assert.deepEqual(team(12).weekly.filter((g) => g.result === "L").map((g) => g.opponentId).sort(), [13, 7]);
   });
 
@@ -346,6 +345,16 @@ describe("the real season", () => {
     const [closest] = recap.league.nailbiters;
     assert.deepEqual([closest.round, closest.winnerTeamId, closest.loserTeamId, closest.margin], ["Semifinal", 7, 9, 0.42]);
     assert.ok(recap.league.blowouts.every((g) => !g.round));
+  });
+
+  test("a pick is judged against the next three at his position", () => {
+    for (const d of impact.draft) {
+      const after = impact.draft.filter((x) => x.pos === d.pos && x.overall > d.overall).slice(0, 3);
+      assert.deepEqual(d.next.map((n) => n.overall), after.map((x) => x.overall));
+      const average = after.length ? after.reduce((n, x) => n + x.points, 0) / after.length : d.points;
+      assert.ok(Math.abs(d.points - average - d.versus) < 0.11);
+    }
+    assert.equal(draftVersus(impact.draft, 1), 451);
   });
 
   test("schedule luck names the games behind it", () => {
