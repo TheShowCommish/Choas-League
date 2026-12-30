@@ -293,7 +293,8 @@ export function LuckHero({ s, owner, tone }: { s: ScheduleLuck; owner: (id: numb
       <OwnerFace teamId={o.id} nick={o.nick} color={o.color} size={112} />
       <p className="hero-name" style={{ color: o.color }}>{o.nick}</p>
       <p className={`hero-val ${tone}`}>{signed(s.luckWins)}</p>
-      <p className="hero-line">wins. Won <b>{s.actualWins}</b>, earned <b>{s.expectedWins}</b>.</p>
+      <p className="hero-line">wins</p>
+      <p className="hero-line lk-sum">Won <b>{s.actualWins}</b>, earned <b>{s.expectedWins}</b></p>
       {games.map((g) => (
         <p className="ph-alt lk-game" key={g.week}>
           <b>Week {g.week}: {pts(g.points)} points</b>

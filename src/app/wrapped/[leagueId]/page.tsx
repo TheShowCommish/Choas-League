@@ -175,38 +175,12 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
         {luckiest && unluckiest && (
           <Scene wash1={GREEN} wash2="rgba(60,16,16,0.6)">
             <Head title="Luckiest and unluckiest" />
-            <div className="duo">
+            <div className="duo is-even">
               <Reveal i={1}><LuckHero s={luckiest} owner={owner} tone="good" /></Reveal>
               <Reveal i={2}><LuckHero s={unluckiest} owner={owner} tone="bad" /></Reveal>
             </div>
           </Scene>
         )}
-
-        <Scene wash1={GOLD} wash2={NIGHT}>
-          <Head
-            title="The games that did it"
-            sub={<><b className="good">Won</b> when most teams scored more. <b className="bad">Lost</b> when most teams scored less. Small faces are who they played.</>}
-          />
-          <Reveal i={1}>
-            {L.scheduleLuck.map((s) => (
-              <div className="lk" key={s.teamId}>
-                <Face o={owner(s.teamId)} size={40} />
-                <div className="lk-games">
-                  {[
-                    ...s.luckyWins.map((g) => ({ g, won: true })).sort((a, b) => a.g.week - b.g.week),
-                    ...s.unluckyLosses.map((g) => ({ g, won: false })).sort((a, b) => a.g.week - b.g.week),
-                  ].map(({ g, won }) => (
-                    <span key={g.week} className={won ? "is-won" : "is-lost"}>
-                      <OwnerFace teamId={g.opponentId} nick={owner(g.opponentId).nick} color={won ? "var(--good)" : "var(--bad)"} size={27} />
-                      <small>Week {g.week}</small>
-                    </span>
-                  ))}
-                </div>
-                <b className={s.luckWins < 0 ? "bad" : s.luckWins > 0 ? "good" : undefined}>{signed(s.luckWins)}<small>wins</small></b>
-              </div>
-            ))}
-          </Reveal>
-        </Scene>
 
         {L.topWeek && L.lowWeek && (
           <Scene wash1={GREEN} wash2="rgba(60,16,16,0.6)">
