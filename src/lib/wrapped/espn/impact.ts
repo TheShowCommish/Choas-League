@@ -126,6 +126,8 @@ export interface DraftMiss {
   points: number;
   /** The season with the other player drafted. */
   season: WhatIf;
+  /** Points by week for each. Null for a bye or a missed week. */
+  weekly: { pick: (number | null)[]; passed: (number | null)[] };
 }
 
 /** A player's season for the MVP and all-league teams. */
@@ -354,6 +356,9 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     };
   });
 
+  const weeklyOf = (id: string) =>
+    ix.weeks.map((w) => (projOf(id, w) > 0 || ix.pointsOf(id, w) !== 0 ? r1(ix.pointsOf(id, w)) : null));
+
   const withInstead = (pick: DraftPick, next: DraftPick): WhatIf => {
     const out = { wins: 0, losses: 0, ties: 0 };
     for (const w of ix.weeks) {
@@ -384,7 +389,10 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       return passed ? [{ pick, passed, points: r1(passed.points - pick.points) }] : [];
     });
     const worst = all.sort((a, b) => b.points - a.points)[0];
-    return worst && worst.points >= MISS_POINTS ? [{ ...worst, season: withInstead(worst.pick, worst.passed) }] : [];
+    return worst && worst.points >= MISS_POINTS ? [{ ...worst, 
+      season: withInstead(worst.pick, worst.passed),
+      weekly: { pick: weeklyOf(worst.pick.playerId), passed: weeklyOf(worst.passed.playerId) },
+    }] : [];
   }).sort((a, b) => b.points - a.points);
 
   const startedFor = new Map<string, Map<number, number>>();
@@ -394,7 +402,7 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     m.set(w.teamId, (m.get(w.teamId) ?? 0) + (e.started ? e.points : 0));
   }
   const totals = [...startedFor].map(([id, byTeam]) => {
-    const weekly = ix.weeks.map((w) => (projOf(id, w) > 0 || ix.pointsOf(id, w) !== 0 ? r1(ix.pointsOf(id, w)) : null));
+    const weekly = weeklyOf(id);
     const played = weekly.filter((x) => x != null);
     const points = season(id);
     return {

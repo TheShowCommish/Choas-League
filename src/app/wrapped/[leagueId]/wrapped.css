@@ -292,6 +292,17 @@
 .wb-avg { position: absolute; left: 0; right: 0; z-index: 1; border-top: 2px dashed #fff; }
 .wb-key { text-align: right; font-size: 0.85rem; font-weight: 700; }
 .wb-key::before { content: ""; display: inline-block; width: 1.8rem; margin-right: 0.4rem; border-top: 2px dashed #fff; vertical-align: middle; }
+.wb-pairs .wb-plot, .wb-pairs .wb-weeks { gap: 5px; }
+.wb-pair { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; gap: 1px; }
+.wb-pairs .wb-bar { border-radius: 3px 3px 0 0; }
+.wb-pairs .wb-bar b { top: -0.95rem; font-family: var(--font-display); font-size: 0.7rem; }
+.wb-bar.is-bad { background: var(--bad); }
+.wb-bar.is-good { background: var(--good); }
+.wb-avg.is-bad, .wb-key.is-bad::before { border-color: var(--bad); }
+.wb-avg.is-good, .wb-key.is-good::before { border-color: var(--good); }
+.wb-pairs .wb-avg { z-index: 0; }
+.wb-keys { display: flex; justify-content: space-between; }
+.wb-axis { margin-top: 0.1rem; text-align: center; font-size: 0.78rem; color: var(--scene-dim); }
 .wb-weeks { display: flex; gap: 4px; }
 .wb-weeks small { flex: 1; text-align: center; font-size: 0.72rem; color: var(--scene-dim); }
 

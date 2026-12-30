@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { loadWrapped } from "../data";
 import { Scenes } from "../scenes";
 import {
-  Scene, Reveal, Head, MoveRow, WeekDuo, WeekBars, TradeRow, TeamGrid,
+  Scene, Reveal, Head, MoveRow, WeekDuo, WeekBars, WeekPairs, TradeRow, TeamGrid,
   pts, losses, record, ordinal, dollars, signed, surname, type Owner,
 } from "../ui";
 import { FaceBars, Headshot, OwnerFace } from "../charts";
@@ -255,7 +255,7 @@ export default async function TeamWrappedPage({ params }: {
               {([["You took", miss.pick, "bad"], ["Still there", miss.passed, "good"]] as const).map(([tag, p, tone], i) => (
                 <Reveal i={i + 1} className="hero" key={tag}>
                   <p className={`hero-tag ${tone}`}>{tag}</p>
-                  <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={136} />
+                  <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={104} />
                   <p className="hero-name">{p.name}</p>
                   <p className="hero-line">{p.pos} · Pick {p.overall}</p>
                   <p className={`hero-val ${tone}`}>{Math.round(p.points)}</p>
@@ -263,8 +263,9 @@ export default async function TeamWrappedPage({ params }: {
                 </Reveal>
               ))}
             </div>
+            <Reveal i={3}><WeekPairs pick={miss.weekly.pick} passed={miss.weekly.passed} /></Reveal>
             {miss.season.wins > tr.wins && (
-              <Reveal i={3}>
+              <Reveal i={4}>
                 <p className="ph-alt miss-end">With {surname(miss.passed.name)} you go <b className="good">{record(miss.season)}</b> instead of {record(tr)}.</p>
               </Reveal>
             )}

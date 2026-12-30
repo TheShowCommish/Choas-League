@@ -17,25 +17,27 @@ function useStepOnView(max: number, ms: number) {
     const el = ref.current;
     if (!el) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    let timer: ReturnType<typeof setInterval> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
         if (reduce) return setStep(max);
         let s = 0;
-        timer = setInterval(() => {
+        const tick = () => {
           s += 1;
           setStep(s);
-          if (s >= max) clearInterval(timer);
-        }, ms);
+          if (s < max) timer = setTimeout(tick, ms);
+        };
+        // Move at once; the short wait only lets the starting frame paint.
+        timer = setTimeout(tick, 50);
       },
       { threshold: 0.2 },
     );
     io.observe(el);
     return () => {
       io.disconnect();
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [max, ms]);
   return { ref, step };

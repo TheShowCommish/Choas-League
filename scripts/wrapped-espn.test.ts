@@ -364,6 +364,10 @@ describe("the real season", () => {
       assert.ok(m.passed.overall > m.pick.overall && m.passed.overall - m.pick.overall <= 12);
       assert.ok([m.pick, m.passed].every((p) => p.pos === "RB" || p.pos === "WR"));
       assert.notEqual(m.passed.name, "Chuba Hubbard");
+      for (const side of ["pick", "passed"] as const) {
+        const total = m.weekly[side].reduce((n: number, x) => n + (x ?? 0), 0);
+        assert.ok(m.weekly[side].length === 13 && Math.abs(total - m[side].points) < 0.7);
+      }
     }
   });
 
