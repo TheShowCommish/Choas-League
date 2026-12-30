@@ -24,6 +24,7 @@ import type {
   SnapTeamWeek,
   SnapGame,
   SnapPick,
+  SnapPlayoffGame,
   SnapMove,
   SnapFaabMove,
   SnapWaiverBid,
@@ -293,6 +294,29 @@ for (let w = 1; w <= latest; w++) {
   process.stdout.write(`  week ${w} ✓\n`);
 }
 
+// ---- playoffs: finished matchups only -----------------------------------
+const periods: Record<string, number[]> = core.settings?.scheduleSettings?.matchupPeriods ?? {};
+const lastPeriod = Math.max(regWeeks, ...Object.keys(periods).map(Number));
+const roundOf = (tier: string, period: number): SnapPlayoffGame["round"] =>
+  tier === "WINNERS_BRACKET" ? (period === lastPeriod ? "Championship" : "Semifinal")
+    : tier === "WINNERS_CONSOLATION_LADDER" ? "Third place" : "Consolation";
+const playoffs: SnapPlayoffGame[] = [];
+for (const g of core.schedule ?? []) {
+  if (g.matchupPeriodId <= regWeeks || g.home?.teamId == null || g.away?.teamId == null) continue;
+  if (g.winner !== "HOME" && g.winner !== "AWAY") continue; // still being played
+  if (!g.home.totalPoints || !g.away.totalPoints) continue; // nobody set a lineup
+  playoffs.push({
+    week: g.matchupPeriodId,
+    weeks: periods[g.matchupPeriodId] ?? [g.matchupPeriodId],
+    round: roundOf(g.playoffTierType, g.matchupPeriodId),
+    homeId: g.home.teamId,
+    homePts: Math.round(g.home.totalPoints * 100) / 100,
+    awayId: g.away.teamId,
+    awayPts: Math.round(g.away.totalPoints * 100) / 100,
+    winner: g.winner === "HOME" ? "home" : "away",
+  });
+}
+
 // The last week that actually scored (the in-progress week sits at 0).
 completedThroughWeek = schedule.reduce(
   (max, g) => (g.homePts > 0 || g.awayPts > 0 ? Math.max(max, g.week) : max),
@@ -472,6 +496,7 @@ const snapshot: ShowSnapshot = {
   moves,
   faabMoves,
   waiverBids,
+  playoffs,
 };
 
 const out = join(here, "..", "src", "lib", "wrapped", "espn", "the-show-2026.json");

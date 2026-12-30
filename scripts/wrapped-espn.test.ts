@@ -283,7 +283,7 @@ describe("the real season", () => {
   test("every closing line is still true", () => {
     assert.equal(Object.keys(SEASON_NOTES).length, recap.teams.length);
 
-    const close = recap.league.nailbiters.slice(0, 3);
+    const close = recap.league.nailbiters.filter((g) => !g.round).slice(0, 3);
     assert.ok(close.every((g) => g.winnerTeamId === 1 || g.loserTeamId === 1));
     assert.equal(close.filter((g) => g.loserTeamId === 1).length, 2);
 
@@ -339,6 +339,24 @@ describe("the real season", () => {
       assert.ok(faab.bidsWon <= faab.bidsTried);
       assert.notEqual(faab.topMiss?.wonBy, t.id);
       if (faab.topMiss) assert.ok(faab.topMiss.wonFor >= faab.topMiss.bid);
+    }
+  });
+
+  test("closest calls include the playoffs, beatdowns do not", () => {
+    const [closest] = recap.league.nailbiters;
+    assert.deepEqual([closest.round, closest.winnerTeamId, closest.loserTeamId, closest.margin], ["Semifinal", 7, 9, 0.42]);
+    assert.ok(recap.league.blowouts.every((g) => !g.round));
+  });
+
+  test("schedule luck names the games behind it", () => {
+    for (const s of recap.league.scheduleLuck) {
+      assert.ok(Math.abs(s.actualWins - s.expectedWins - s.luckWins) < 0.11);
+      for (const g of [...s.luckyWins, ...s.unluckyLosses]) {
+        const scores = recap.teams.filter((t) => t.team.id !== s.teamId).map((t) => game(t.team.id, g.week).pointsFor);
+        assert.equal(g.beats, scores.filter((p) => p < g.points).length);
+      }
+      assert.ok(s.luckyWins.every((g) => g.points > g.opponentPoints && g.beats < g.others / 2));
+      assert.ok(s.unluckyLosses.every((g) => g.points < g.opponentPoints && g.beats > g.others / 2));
     }
   });
 

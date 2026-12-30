@@ -144,6 +144,8 @@ export interface Impact {
   draft: DraftPick[];
   /** Best season first. */
   seasons: PlayerSeason[];
+  /** Kickers and defenses, most points first. They sit out the MVP race. */
+  specialists: PlayerSeason[];
   whatIf: (pick: DraftPick) => WhatIf | null;
   /** What the team paid for a player off waivers. 0 for a free agent. */
   paid: (teamId: number, playerId: string) => number;
@@ -374,6 +376,11 @@ export function buildImpact(snap: ShowSnapshot): Impact {
     })
     .sort((a, b) => b.value - a.value);
 
+  const specialists = totals
+    .filter((p) => p.pos === "K" || p.pos === "DEF")
+    .map((p): PlayerSeason => ({ ...p, value: 0 }))
+    .sort((a, b) => b.points - a.points);
+
   const paid = (teamId: number, playerId: string) =>
     Math.max(0, ...(snap.waiverBids ?? []).filter((b) => b.won && b.teamId === teamId && b.playerId === playerId).map((b) => b.bid));
 
@@ -384,7 +391,7 @@ export function buildImpact(snap: ShowSnapshot): Impact {
       .sort((a, b) => (kind === "best" ? b.points - a.points : a.points - a.proj - (b.points - b.proj)))
       .slice(0, 3);
 
-  return { playerWins, smartStarts, winnable, trades: tradeImpacts, dropCosts, draft, seasons, whatIf, paid, performances };
+  return { playerWins, smartStarts, winnable, trades: tradeImpacts, dropCosts, draft, seasons, specialists, whatIf, paid, performances };
 }
 
 const skill = (d: DraftPick) => d.pos !== "K" && d.pos !== "DEF";

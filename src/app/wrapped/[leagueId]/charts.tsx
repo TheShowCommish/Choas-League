@@ -279,6 +279,19 @@ export function Headshot({ playerId, pos, name, size = 40 }: {
 }) {
   const [failed, setFailed] = useState(false);
   const isDst = playerId.startsWith("DST_") || pos === "DEF";
+  if (isDst && !failed && playerId.startsWith("DST_")) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        className="headshot is-logo"
+        src={`https://a.espncdn.com/i/teamlogos/nfl/500/${encodeURIComponent(playerId.slice(4).toLowerCase())}.png`}
+        referrerPolicy="no-referrer"
+        alt={name}
+        style={{ width: size, height: size, padding: size * 0.12 }}
+        onError={() => setFailed(true)}
+      />
+    );
+  }
   if (isDst || failed) {
     return (
       <span className="headshot headshot-fallback" role="img" aria-label={name} style={{ width: size, height: size, fontSize: size * 0.3 }}>

@@ -69,6 +69,13 @@ export interface SnapGame {
   winner: "home" | "away" | "tie" | "none";
 }
 
+/** A decided playoff or consolation matchup. ESPN adds up every week it spans. */
+export interface SnapPlayoffGame extends SnapGame {
+  /** Weeks the matchup covered, e.g. [14, 15]. */
+  weeks: number[];
+  round: "Semifinal" | "Championship" | "Third place" | "Consolation";
+}
+
 export interface SnapPick {
   overall: number;
   round: number;
@@ -160,4 +167,6 @@ export interface ShowSnapshot {
    * Optional so hand-built test fixtures can omit it; engine treats missing
    * as none. */
   waiverBids?: SnapWaiverBid[];
+  /** Finished games after the regular season. Only the closest calls use these. */
+  playoffs?: SnapPlayoffGame[];
 }

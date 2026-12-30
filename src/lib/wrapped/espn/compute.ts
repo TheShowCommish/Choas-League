@@ -18,6 +18,7 @@ import type {
   ShowSnapshot,
   SnapSlot,
   SnapTeam,
+  SnapPlayoffGame,
   SnapWaiverBid,
   Pos,
 } from "./types.ts";
@@ -224,6 +225,9 @@ export interface ManagerLine {
 
 /** One finished game, for the blowout / nailbiter rankings. */
 export interface MarginGame {
+  /** Set for a playoff game, whose score covers `weeks`. */
+  round?: SnapPlayoffGame["round"];
+  weeks?: number[];
   week: number;
   winnerTeamId: number;
   loserTeamId: number;
@@ -303,6 +307,17 @@ export interface DepthLine {
  * (unlucky) is separated from one that scored little but kept drawing the
  * week's bottom teams (lucky).
  */
+/** A result that hinged on the opponent: who it was, and how the score stacked up. */
+export interface LuckGame {
+  week: number;
+  opponentId: number;
+  points: number;
+  opponentPoints: number;
+  /** Other teams this score would have beaten that week, out of `others`. */
+  beats: number;
+  others: number;
+}
+
 export interface ScheduleLuck {
   teamId: number;
   actualWins: number;
@@ -318,10 +333,10 @@ export interface ScheduleLuck {
   expectedWins: number;
   /** actualWins - expectedWins. Positive = the schedule did them favors. */
   luckWins: number;
-  /** Weeks they won despite scoring in the league's bottom half that week. */
-  stolenWins: number;
-  /** Weeks they lost despite scoring in the league's top half that week. */
-  robbedLosses: number;
+  /** Wins with a score most of the league beat that week, luckiest first. */
+  luckyWins: LuckGame[];
+  /** Losses with a score that beat most of the league that week, unluckiest first. */
+  unluckyLosses: LuckGame[];
 }
 
 /**
@@ -480,7 +495,7 @@ export interface LeagueRecap {
   lowWeekDetail: LowWeekDetail | null;
   biggestBlowout: { winnerTeamId: number; loserTeamId: number; winnerScore: number; loserScore: number; margin: number; total: number; week: number } | null;
   closestGame: { winnerTeamId: number; loserTeamId: number; winnerScore: number; loserScore: number; margin: number; total: number; week: number } | null;
-  /** Top blowouts and nailbiters of the year, for the two margin graphs. */
+  /** Biggest margins of the regular season, and the closest games of the year, playoffs included. */
   blowouts: MarginGame[];
   nailbiters: MarginGame[];
   /** Winning margin, week by week. */
@@ -1451,6 +1466,23 @@ function marginGames(ix: Index): MarginGame[] {
   return out;
 }
 
+/** Finished playoff games, in the same shape as the regular season's. */
+function playoffGames(ix: Index): MarginGame[] {
+  return (ix.snap.playoffs ?? []).flatMap((g): MarginGame[] => {
+    if (g.awayId == null) return [];
+    const homeWon = g.winner === "home";
+    return [{
+      round: g.round, weeks: g.weeks, week: g.weeks[0],
+      winnerTeamId: homeWon ? g.homeId : g.awayId,
+      loserTeamId: homeWon ? g.awayId : g.homeId,
+      winnerScore: homeWon ? g.homePts : g.awayPts,
+      loserScore: homeWon ? g.awayPts : g.homePts,
+      margin: r2(Math.abs(g.homePts - g.awayPts)),
+      total: r2(g.homePts + g.awayPts),
+    }];
+  });
+}
+
 /** Per week: the team's highest starter, their points, and the team total. */
 function weeklyPeaks(ix: Index, teamId: number): TeamRecap["weeklyPeaks"] {
   const out: TeamRecap["weeklyPeaks"] = [];
@@ -1639,16 +1671,16 @@ function draftTeamRecap(team: SnapTeam, report: DraftReportRow[], endScore: numb
 // ---------------------------------------------------------------------------
 
 function scheduleLuck(ix: Index): ScheduleLuck[] {
-  type Acc = { apW: number; apL: number; apT: number; exp: number; stolen: number; robbed: number; actW: number; actL: number; actT: number };
+  type Acc = { apW: number; apL: number; apT: number; exp: number; lucky: LuckGame[]; unlucky: LuckGame[]; actW: number; actL: number; actT: number };
   const acc = new Map<number, Acc>();
-  for (const t of ix.snap.teams) acc.set(t.id, { apW: 0, apL: 0, apT: 0, exp: 0, stolen: 0, robbed: 0, actW: 0, actL: 0, actT: 0 });
+  for (const t of ix.snap.teams) acc.set(t.id, { apW: 0, apL: 0, apT: 0, exp: 0, lucky: [], unlucky: [], actW: 0, actL: 0, actT: 0 });
 
   for (const w of ix.weeks) {
-    const rows: { teamId: number; pts: number; result: "W" | "L" | "T" | "-" }[] = [];
+    const rows: { teamId: number; pts: number; oppId: number; oppPts: number; result: "W" | "L" | "T" | "-" }[] = [];
     for (const t of ix.snap.teams) {
       const o = ix.oppByWeek.get(`${t.id}:${w}`);
       if (!o || o.oppId == null) continue;
-      rows.push({ teamId: t.id, pts: o.myPts, result: o.result });
+      rows.push({ teamId: t.id, pts: o.myPts, oppId: o.oppId, oppPts: o.oppPts, result: o.result });
     }
     const n = rows.length;
     if (n < 2) continue;
@@ -1666,8 +1698,9 @@ function scheduleLuck(ix: Index): ScheduleLuck[] {
       else if (me.result === "L") a.actL++;
       else if (me.result === "T") a.actT++;
       const half = (n - 1) / 2;
-      if (me.result === "W" && beaten < half) a.stolen++;
-      if (me.result === "L" && beaten > half) a.robbed++;
+      const game: LuckGame = { week: w, opponentId: me.oppId, points: me.pts, opponentPoints: me.oppPts, beats: beaten, others: n - 1 };
+      if (me.result === "W" && beaten < half) a.lucky.push(game);
+      if (me.result === "L" && beaten > half) a.unlucky.push(game);
     }
   }
 
@@ -1682,8 +1715,8 @@ function scheduleLuck(ix: Index): ScheduleLuck[] {
         allPlayPct: apGames ? r2((a.apW + 0.5 * a.apT) / apGames) : 0,
         expectedWins: r1(a.exp),
         luckWins: r1(a.actW - a.exp),
-        stolenWins: a.stolen,
-        robbedLosses: a.robbed,
+        luckyWins: a.lucky.sort((x, y) => x.beats - y.beats || x.week - y.week),
+        unluckyLosses: a.unlucky.sort((x, y) => y.beats - x.beats || x.week - y.week),
       };
     })
     .sort((x, y) => y.luckWins - x.luckWins);
@@ -1942,7 +1975,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
   const lowDetail = lowWeek ? lowWeekDetail(ix, lowWeek) : null;
   const allMargins = marginGames(ix);
   const blowouts = [...allMargins].sort((a, b) => b.margin - a.margin).slice(0, 5);
-  const nailbiters = [...allMargins].sort((a, b) => a.margin - b.margin).slice(0, 5);
+  const nailbiters = [...allMargins, ...playoffGames(ix)].sort((a, b) => a.margin - b.margin).slice(0, 5);
   const posMvps = positionMvps(ix);
   const lineupTeams = positionLineup(ix, 2);
   const optStandings = optimalStandings(ix);

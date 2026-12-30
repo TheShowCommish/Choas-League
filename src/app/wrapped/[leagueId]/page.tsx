@@ -3,7 +3,7 @@ import { loadWrapped } from "./data";
 import { Scenes } from "./scenes";
 import {
   Scene, Reveal, Head, Face, MoveRow, WeekDuo, WeekBars, Margins, CloseCalls, TradeRow, TeamGrid,
-  PlayerRow, PickHero, RosterTag, onePerTeam, pts, losses, record, dollars, signed, type Owner,
+  PlayerRow, PickHero, LuckHero, RosterTag, onePerTeam, pts, losses, record, dollars, signed, type Owner,
 } from "./ui";
 import { FaceBars, Headshot, OwnerFace, RaceLines, RiskPlot } from "./charts";
 import { buildBetsRecap } from "@/lib/wrapped/bets/compute";
@@ -34,7 +34,7 @@ const NIGHT = "rgba(16,18,40,0.66)";
 /** All-league slots, filled by season points. */
 const SLOTS: [string, Pos[]][] = [
   ["QB", ["QB"]], ["RB", ["RB"]], ["RB", ["RB"]], ["WR", ["WR"]], ["WR", ["WR"]],
-  ["TE", ["TE"]], ["FLEX", ["RB", "WR", "TE"]],
+  ["TE", ["TE"]], ["FLEX", ["RB", "WR", "TE"]], ["D/ST", ["DEF"]], ["K", ["K"]],
 ];
 
 export default async function LeagueWrappedPage({ params }: { params: Promise<{ leagueId: string }> }) {
@@ -72,7 +72,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
   };
 
   const [mvp, ...runners] = impact.seasons;
-  const byPoints = [...impact.seasons].sort((a, b) => b.points - a.points);
+  const byPoints = [...impact.seasons, ...impact.specialists].sort((a, b) => b.points - a.points);
   const used = new Set<string>();
   const lineups = [0, 1].map(() =>
     SLOTS.flatMap(([slot, pos]) => {
@@ -97,6 +97,9 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
     spent: spender.faabSpent, blocked: blocked.faabBlocked,
     won: Math.max(...wire.map((w) => w.bidsWon)), tried: Math.max(...wire.map((w) => w.bidsTried)),
   };
+
+  const luckiest = L.scheduleLuck.find((s) => s.luckWins > 0 && s.luckyWins.length > 0);
+  const unluckiest = [...L.scheduleLuck].reverse().find((s) => s.luckWins < 0 && s.unluckyLosses.length > 0);
 
   const isSkill = (pos: Pos) => pos !== "K" && pos !== "DEF";
   const pickups = onePerTeam(impact.playerWins.filter((p) => p.arrival === "pickup" && p.wins > 0 && isSkill(p.pos)), 6);
@@ -155,7 +158,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
         </Scene>
 
         <Scene wash1={GOLD} wash2={NIGHT}>
-          <Head title="Schedule luck" sub="Wins gained or lost to who you happened to play" />
+          <Head title="Schedule luck" sub="Each week we compare your score to all 11 other teams. Beat 6 of them and you earned 6/11 of a win. Luck is your real wins minus what you earned." />
           <Reveal i={1}>
             <FaceBars
               mode="split"
@@ -163,9 +166,45 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
                 ...face(s.teamId),
                 values: [s.luckWins],
                 title: [owner(s.teamId).team],
-                detail: `${signed(Math.round(s.luckWins * 10) / 10)} wins`,
+                detail: `${signed(s.luckWins)} wins. Won ${s.actualWins}, earned ${s.expectedWins}`,
               }))}
             />
+          </Reveal>
+        </Scene>
+
+        {luckiest && unluckiest && (
+          <Scene wash1={GREEN} wash2="rgba(60,16,16,0.6)">
+            <Head title="Luckiest and unluckiest" />
+            <div className="duo">
+              <Reveal i={1}><LuckHero s={luckiest} owner={owner} tone="good" /></Reveal>
+              <Reveal i={2}><LuckHero s={unluckiest} owner={owner} tone="bad" /></Reveal>
+            </div>
+          </Scene>
+        )}
+
+        <Scene wash1={GOLD} wash2={NIGHT}>
+          <Head
+            title="The games that did it"
+            sub={<><b className="good">Won</b> when most teams scored more. <b className="bad">Lost</b> when most teams scored less. Small faces are who they played.</>}
+          />
+          <Reveal i={1}>
+            {L.scheduleLuck.map((s) => (
+              <div className="lk" key={s.teamId}>
+                <Face o={owner(s.teamId)} size={40} />
+                <div className="lk-games">
+                  {[
+                    ...s.luckyWins.map((g) => ({ g, won: true })).sort((a, b) => a.g.week - b.g.week),
+                    ...s.unluckyLosses.map((g) => ({ g, won: false })).sort((a, b) => a.g.week - b.g.week),
+                  ].map(({ g, won }) => (
+                    <span key={g.week} className={won ? "is-won" : "is-lost"}>
+                      <OwnerFace teamId={g.opponentId} nick={owner(g.opponentId).nick} color={won ? "var(--good)" : "var(--bad)"} size={27} />
+                      <small>Week {g.week}</small>
+                    </span>
+                  ))}
+                </div>
+                <b className={s.luckWins < 0 ? "bad" : s.luckWins > 0 ? "good" : undefined}>{signed(s.luckWins)}<small>wins</small></b>
+              </div>
+            ))}
           </Reveal>
         </Scene>
 
@@ -211,7 +250,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
         {lineups.map((team, n) => (
           <Scene key={n} wash1={GOLD} wash2={NIGHT}>
             <Head title={n === 0 ? "All-league first team" : "All-league second team"} />
-            <Reveal i={1} className="stack">
+            <Reveal i={1} className="stack is-tight">
               {team.map(({ slot, p }) => <PlayerRow key={p.playerId} p={p} o={owner(p.teamId)} slot={slot} />)}
             </Reveal>
           </Scene>

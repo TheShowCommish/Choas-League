@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { MarginGame, PlayerRef, WeekPerf } from "@/lib/wrapped/espn/compute";
+import type { MarginGame, PlayerRef, ScheduleLuck, WeekPerf } from "@/lib/wrapped/espn/compute";
 import type { DraftPick, Performance, PlayerSeason, TradeImpact, WhatIf } from "@/lib/wrapped/espn/impact";
 import { Headshot, OwnerFace } from "./charts";
 
@@ -215,7 +215,7 @@ export function PlayerRow({ p, o, slot }: { p: PlayerSeason; o: Owner; slot: str
   return (
     <div className="pr">
       <b className="pr-slot">{slot}</b>
-      <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={62} />
+      <Headshot playerId={p.playerId} pos={p.pos} name={p.name} size={54} />
       <div>
         <b>{p.name}</b>
         <RosterTag o={o} />
@@ -250,6 +250,29 @@ export function PickHero({ pick, o, tag, tone, alt, actual }: {
   );
 }
 
+/** The manager the schedule helped or hurt most, and the games that did it. */
+export function LuckHero({ s, owner, tone }: { s: ScheduleLuck; owner: (id: number) => Owner; tone: "good" | "bad" }) {
+  const o = owner(s.teamId);
+  const games = (tone === "good" ? s.luckyWins : s.unluckyLosses).slice(0, 3);
+  return (
+    <div className="hero">
+      <p className={`hero-tag ${tone}`}>{tone === "good" ? "Luckiest" : "Unluckiest"}</p>
+      <OwnerFace teamId={o.id} nick={o.nick} color={o.color} size={112} />
+      <p className="hero-name" style={{ color: o.color }}>{o.nick}</p>
+      <p className={`hero-val ${tone}`}>{signed(s.luckWins)}</p>
+      <p className="hero-line">wins. Won <b>{s.actualWins}</b>, earned <b>{s.expectedWins}</b>.</p>
+      {games.map((g) => (
+        <p className="ph-alt lk-game" key={g.week}>
+          <b>Week {g.week}: {pts(g.points)} points</b>
+          {tone === "good"
+            ? <>{g.others - g.beats} of {g.others} teams scored more. {owner(g.opponentId).nick} had {pts(g.opponentPoints)}.</>
+            : <>Beats {g.beats} of {g.others} teams. {owner(g.opponentId).nick} had {pts(g.opponentPoints)}.</>}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /** Close games as a scoreboard: both scores, and the sliver between them. */
 export function CloseCalls({ games, owner, i }: { games: MarginGame[]; owner: (id: number) => Owner; i: number }) {
   return (
@@ -260,8 +283,8 @@ export function CloseCalls({ games, owner, i }: { games: MarginGame[]; owner: (i
         return (
           <Reveal i={i + n + 1} key={`${g.week}-${g.winnerTeamId}`} className="cc">
             <OwnerFace teamId={w.id} nick={w.nick} color={w.color} size={70} />
-            <p className="cc-side"><b>{pts(g.winnerScore)}</b><small>{w.team}</small></p>
-            <p className="cc-gap"><small>Week {g.week}</small><b>{pts(g.margin)}</b><small>{pts(g.margin) === "1" ? "point" : "points"}</small></p>
+            <p className="cc-side"><b>{pts(g.winnerScore)}</b><small>{w.team}</small>{(g.weeks?.length ?? 0) > 1 && <small>in {g.weeks!.length} weeks</small>}</p>
+            <p className="cc-gap"><small>{g.round ?? `Week ${g.week}`}</small><b>{pts(g.margin)}</b><small>{pts(g.margin) === "1" ? "point" : "points"}</small></p>
             <p className="cc-side is-l"><b>{pts(g.loserScore)}</b><small>{l.team}</small></p>
             <OwnerFace teamId={l.id} nick={l.nick} color={l.color} size={50} className="is-loser" />
           </Reveal>

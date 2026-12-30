@@ -6,7 +6,7 @@
  * refreshed snapshot that breaks one fails the tests.
  */
 export const SEASON_NOTES: Record<number, string> = {
-  1: "The three closest games of the season. You played in all of them and lost two.",
+  1: "The three closest games of the regular season. You played in all of them and lost two.",
   2: "You made 32 pickups, the most in the league. You lost nine games, also the most in the league.",
   3: "You won five in a row, then lost four in a row.",
   4: "You scored 156 in Week 5 and lost. That was your whole season.",
