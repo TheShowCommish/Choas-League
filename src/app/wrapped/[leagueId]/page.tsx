@@ -183,7 +183,7 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
 
         {injuries.length > 0 && (
           <Scene wash1={RED} wash2={NIGHT}>
-            <Head title="Hit hardest by injuries" sub="Points lost to missed games and leaving hurt" />
+            <Head title="Hit hardest by injuries" sub="Points lost when starters missed games or left hurt" />
             <Reveal i={1}>
               <InjuryRows tolls={injuries} owner={owner} />
             </Reveal>

@@ -123,7 +123,7 @@ export function MoveRow({ o, player, foe, title, children, value, unit, tone, si
   );
 }
 
-/** Every manager, the points injuries cost, and who was hurt. */
+/** Every manager, the points injuries cost, and who was hurt for how long. */
 export function InjuryRows({ tolls, owner }: { tolls: InjuryToll[]; owner: (id: number) => Owner }) {
   const most = Math.max(1, ...tolls.map((t) => t.cost));
   return (
@@ -133,7 +133,7 @@ export function InjuryRows({ tolls, owner }: { tolls: InjuryToll[]; owner: (id: 
         return (
           <div key={t.teamId} style={{ ["--c" as string]: o.color, ["--f" as string]: t.cost / most }}>
             <Face o={o} size={40} />
-            <span className="inj-who"><b>{o.nick}</b><small>{t.players.slice(0, 3).map((p) => surname(p.name)).join(", ")}</small></span>
+            <span className="inj-who"><b>{o.nick}</b><small>{t.players.slice(0, 2).map((p) => `${surname(p.name)} ${p.games} game${p.games === 1 ? "" : "s"}`).join(", ")}</small></span>
             <span className="inj-val"><b>{Math.round(t.cost)}</b><small>points</small></span>
           </div>
         );

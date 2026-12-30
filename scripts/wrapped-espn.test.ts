@@ -384,6 +384,10 @@ describe("the real season", () => {
     // Cut after his ACL tear in Week 3, and still counted for the whole season.
     assert.deepEqual(player(5, "De'Von Achane")!.left, [3]);
     assert.equal(player(5, "De'Von Achane")!.out.at(-1), 13);
+    // Lost for the year in Week 2: every game counts, even behind a better QB.
+    assert.equal(player(9, "Jaxson Dart")!.games, 11);
+    // A first-round pick lost in September is the costliest injury of them all.
+    assert.equal(tolls.flatMap((t) => t.players).sort((a, b) => b.cost - a.cost)[0].name, "De'Von Achane");
     // Six weeks on the exempt list is not an injury; the finger in Week 9 is.
     assert.deepEqual(player(3, "Josh Jacobs")!.out, [10, 12]);
     for (const t of tolls) {

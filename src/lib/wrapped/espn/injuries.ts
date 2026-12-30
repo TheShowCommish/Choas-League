@@ -2,9 +2,10 @@
  * What injuries cost each manager, in fantasy points, over the regular season.
  *
  * Two ways to lose points:
- *   - games missed: how much worse the best possible lineup got that week
- *     without him. Everyone is valued at what he usually scores, so losing a
- *     backup costs nothing and a good replacement softens the blow;
+ *   - games missed: what a starter usually scores, less what a waiver pickup
+ *     at his position does, for every game he was out. A manager who covered
+ *     well gets no discount, so a star lost in September costs the whole
+ *     season. Someone who would not have started costs nothing;
  *   - hurt mid-game: a starter who left early, short of what he usually scores.
  *
  * The cost follows the manager who had him when he got hurt, even after he is
@@ -19,9 +20,11 @@ export type Played = Record<string, (number | string)[]>;
 export interface InjuredPlayer extends PlayerRef {
   /** Points his injuries cost the manager. */
   cost: number;
-  /** Games missed that hurt the lineup, and games he left early. */
+  /** Games missed that he would have started, and games he left early. */
   out: number[];
   left: number[];
+  /** Every game he missed or left early, whether or not he would have started. */
+  games: number;
 }
 
 export interface InjuryToll {
@@ -30,8 +33,6 @@ export interface InjuryToll {
   cost: number;
   missed: number;
   midGame: number;
-  /** Losses by fewer points than injuries cost that week. */
-  losses: number[];
   /** Worst first. */
   players: InjuredPlayer[];
 }
@@ -78,8 +79,8 @@ export function buildInjuries(snap: ShowSnapshot, played: Played): InjuryToll[] 
   const rosters = new Map(snap.weeks.map((w) => [`${w.teamId}:${w.week}`, w.entries]));
   const holder = new Map(snap.weeks.flatMap((w) => w.entries.map((e) => [`${e.playerId}:${w.week}`, w.teamId] as const)));
 
-  // What he usually scores: his healthy games, topped up with his preseason
-  // projection when an injury left too few of them to go on.
+  // What he usually scores: his healthy games. When an injury left too few to
+  // go on, what he was drafted to do, unless he was already beating it.
   const usual = new Map(Object.keys(played).map((id) => {
     const xs = weeks.flatMap((w) => {
       const p = at(id, w);
@@ -87,7 +88,9 @@ export function buildInjuries(snap: ShowSnapshot, played: Played): InjuryToll[] 
     });
     const season = pick.get(id)?.projPoints;
     if (xs.length >= ENOUGH || (season == null && xs.length >= 3)) return [id, sum(xs) / xs.length];
-    return [id, season == null ? 0 : (sum(xs) + (season / 17) * (ENOUGH - xs.length)) / ENOUGH];
+    if (season == null) return [id, 0];
+    const projected = season / 17;
+    return [id, Math.max(projected, (sum(xs) + projected * (ENOUGH - xs.length)) / ENOUGH)];
   }));
   const worth = (id: string) => usual.get(id) ?? 0;
 
@@ -96,13 +99,22 @@ export function buildInjuries(snap: ShowSnapshot, played: Played): InjuryToll[] 
     .flatMap((s) => Array<Pos[]>(s.count).fill(s.eligible))
     .filter((e) => e.every((p) => SKILL.includes(p)))
     .sort((a, b) => a.length - b.length);
-  const best = (ids: string[]) => {
+  const lineup = (ids: string[]) => {
     const pool = [...ids].sort((a, b) => worth(b) - worth(a));
-    return sum(slots.map((elig) => {
-      const i = pool.findIndex((id) => elig.includes(snap.players[id]?.pos));
-      return i < 0 ? 0 : worth(pool.splice(i, 1)[0]);
-    }));
+    return slots.flatMap((elig) => {
+      const k = pool.findIndex((id) => elig.includes(snap.players[id]?.pos));
+      return k < 0 ? [] : pool.splice(k, 1);
+    });
   };
+
+  // What a waiver pickup scores when he is started, by position.
+  const added = new Set(snap.moves.filter((m) => m.kind === "add").map((m) => `${m.teamId}:${m.playerId}`));
+  const waiver = new Map(SKILL.map((pos) => {
+    const xs = snap.weeks.flatMap((w) => w.entries
+      .filter((e) => e.started && snap.players[e.playerId]?.pos === pos && added.has(`${w.teamId}:${e.playerId}`) && typeof at(e.playerId, w.week) === "number")
+      .map((e) => e.points));
+    return [pos, xs.length ? sum(xs) / xs.length : 0];
+  }));
 
   // Who carries each absence: `${teamId}:${week}` -> players out.
   const hurt = new Map<string, string[]>();
@@ -128,16 +140,17 @@ export function buildInjuries(snap: ShowSnapshot, played: Played): InjuryToll[] 
       byPlayer.set(id, row);
     };
     let missed = 0, midGame = 0;
-    const losses: number[] = [];
     for (const w of weeks) {
       const entries = rosters.get(`${t.id}:${w}`) ?? [];
       const live = entries.map((e) => e.playerId).filter((id) => typeof at(id, w) === "number");
       const out = hurt.get(`${t.id}:${w}`) ?? [];
-      const healthy = best([...live, ...out]);
-      const gone = healthy - best(live);
-      // Split the week's cost by how much each absence matters on its own.
-      const share = out.map((id) => healthy - best([...live, ...out.filter((x) => x !== id)]));
-      out.forEach((id, i) => { if (share[i] > 0) charge(id, "out", w, (gone * share[i]) / sum(share)); });
+      let gone = 0;
+      for (const id of lineup([...live, ...out]).filter((x) => out.includes(x))) {
+        const lost = worth(id) - (waiver.get(snap.players[id].pos) ?? 0);
+        if (lost <= 0) continue;
+        gone += lost;
+        charge(id, "out", w, lost);
+      }
 
       let short = 0;
       for (const e of entries) {
@@ -149,14 +162,10 @@ export function buildInjuries(snap: ShowSnapshot, played: Played): InjuryToll[] 
         charge(e.playerId, "left", w, lost);
       }
       missed += gone; midGame += short;
-      const g = snap.schedule.find((x) => x.week === w && (x.homeId === t.id || x.awayId === t.id));
-      if (!g || g.awayId == null) continue;
-      const margin = (g.homePts - g.awayPts) * (g.homeId === t.id ? 1 : -1);
-      if (margin < 0 && -margin < gone + short) losses.push(w);
     }
     const players = [...byPlayer]
-      .map(([id, r]) => ({ playerId: id, name: nameOf(id), pos: snap.players[id].pos, proTeam: snap.players[id].proTeam, ...r, cost: r1(r.cost) }))
+      .map(([id, r]) => ({ playerId: id, name: nameOf(id), pos: snap.players[id].pos, proTeam: snap.players[id].proTeam, ...r, cost: r1(r.cost), games: r.left.length + weeks.filter((w) => hurt.get(`${t.id}:${w}`)?.includes(id)).length }))
       .sort((a, b) => b.cost - a.cost);
-    return { teamId: t.id, cost: r1(missed + midGame), missed: r1(missed), midGame: r1(midGame), losses, players };
+    return { teamId: t.id, cost: r1(missed + midGame), missed: r1(missed), midGame: r1(midGame), players };
   }).sort((a, b) => b.cost - a.cost);
 }
