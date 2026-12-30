@@ -15,6 +15,7 @@
  * left rotting on your bench.
  */
 import type {
+  SnapEntry,
   ShowSnapshot,
   SnapSlot,
   SnapTeam,
@@ -522,6 +523,10 @@ export interface LeagueRecap {
   coaching: CoachLine[];
   /** Schedule luck, luckiest team first. */
   scheduleLuck: ScheduleLuck[];
+  /** Luck from hot and cold scores, luckiest first. */
+  scoringLuck: ScoringLuck[];
+  /** The games where scoring luck hurt most, worst first. */
+  unluckyWeeks: UnluckyWeek[];
   /** The biggest game-deciding roster calls across the whole league. */
   decisiveMoves: DecisiveMove[];
   /** Started players who smashed low projections, best first. */
@@ -1680,6 +1685,138 @@ function draftTeamRecap(team: SnapTeam, report: DraftReportRow[], endScore: numb
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
+// Scoring luck -- who ran into hot opponents, got hurt, or went cold.
+// ---------------------------------------------------------------------------
+
+/**
+ * Hot is a score at least one standard deviation above that team's own season
+ * average; cold is at least one below. Each one is a break, good or bad.
+ */
+export interface ScoringLuck {
+  teamId: number;
+  /** Good breaks, by week: the opponent was cold, or this team was hot. */
+  foeCold: number[];
+  hot: number[];
+  /** Bad breaks, by week: the opponent was hot, injuries bit, or this team
+   *  went cold. A cold week with injuries counts once, as hurt. */
+  foeHot: number[];
+  hurt: number[];
+  cold: number[];
+  /** The players whose absence cost most over the season, worst first. */
+  missed: PlayerRef[];
+  /** Good breaks minus bad ones. */
+  net: number;
+}
+
+export interface UnluckyWeek {
+  teamId: number;
+  opponentId: number;
+  week: number;
+  points: number;
+  opponentPoints: number;
+  result: "W" | "L" | "T";
+  /** Points against each team's own average. */
+  vsAverage: number;
+  foeVsAverage: number;
+  /** Points of bad luck: the shortfall plus the opponent's extra. */
+  swing: number;
+  /** Who was out, when injuries cost a real number of points. */
+  out: PlayerRef[];
+}
+
+/** Injuries are a break once they take this many points off the best lineup. */
+const HURT_POINTS = 10;
+
+/**
+ * What injuries took off a team's best lineup in a week, valuing everyone at
+ * his own average when healthy, so a hurt backup costs nothing. ESPN projects
+ * a player at 0 when he is out; a bye looks the same, except that his whole
+ * NFL team is idle.
+ */
+function injuryCosts(ix: Index) {
+  const up = (e: SnapEntry) => (e.proj ?? 0) > 0 || e.points !== 0;
+  const playing = new Set<string>();
+  const healthy = new Map<string, number[]>();
+  for (const w of ix.snap.weeks) for (const e of w.entries) {
+    if (!up(e)) continue;
+    playing.add(`${ix.player(e.playerId).proTeam}:${w.week}`);
+    healthy.set(e.playerId, [...(healthy.get(e.playerId) ?? []), e.points]);
+  }
+  const usual = (id: string) => {
+    const xs = healthy.get(id) ?? [];
+    return xs.length >= 3 ? xs.reduce((n, x) => n + x, 0) / xs.length : 0;
+  };
+  // Tightest slots first, so the flex takes the best of whoever is left.
+  const slots = ix.snap.starterSlots
+    .flatMap((s) => Array<Pos[]>(s.count).fill(s.eligible))
+    .filter((e) => !e.includes("K") && !e.includes("DEF"))
+    .sort((a, b) => a.length - b.length);
+  const best = (ids: string[]) => {
+    const pool = [...ids].sort((a, b) => usual(b) - usual(a));
+    return slots.flatMap((elig) => {
+      const i = pool.findIndex((id) => elig.includes(ix.posOf(id)));
+      return i < 0 ? [] : pool.splice(i, 1);
+    });
+  };
+  const total = (ids: string[]) => ids.reduce((n, id) => n + usual(id), 0);
+  return (teamId: number, week: number) => {
+    const entries = ix.entries(teamId, week);
+    const live = entries.filter(up).map((e) => e.playerId);
+    const out = entries.filter((e) => !up(e) && playing.has(`${ix.player(e.playerId).proTeam}:${week}`)).map((e) => e.playerId);
+    const full = best([...live, ...out]);
+    return {
+      points: total(full) - total(best(live)),
+      out: full.filter((id) => out.includes(id) && usual(id) > 0).map((id) => ({ id, usual: usual(id) })),
+    };
+  };
+}
+
+function scoringLuck(ix: Index): { scoringLuck: ScoringLuck[]; unluckyWeeks: UnluckyWeek[] } {
+  const { weekly } = standings(ix);
+  const usual = new Map(ix.snap.teams.map((t) => {
+    const xs = (weekly.get(t.id) ?? []).map((g) => g.pointsFor);
+    const mean = xs.reduce((n, x) => n + x, 0) / Math.max(1, xs.length);
+    const sd = Math.sqrt(xs.reduce((n, x) => n + (x - mean) ** 2, 0) / Math.max(1, xs.length - 1));
+    return [t.id, { mean, sd }];
+  }));
+  const injuries = injuryCosts(ix);
+  const unluckyWeeks: UnluckyWeek[] = [];
+  const teams = ix.snap.teams.map((t) => {
+    const mine = usual.get(t.id)!;
+    const out = { teamId: t.id, foeCold: [] as number[], hot: [] as number[], foeHot: [] as number[], hurt: [] as number[], cold: [] as number[] };
+    const lost = new Map<string, number>();
+    let foeExtra = 0;
+    for (const g of weekly.get(t.id) ?? []) {
+      if (g.opponentId == null || g.result === "-") continue;
+      const theirs = usual.get(g.opponentId)!;
+      const me = g.pointsFor - mine.mean, foe = g.pointsAgainst - theirs.mean;
+      foeExtra += foe;
+      if (me >= mine.sd) out.hot.push(g.week);
+      const injury = injuries(t.id, g.week);
+      const hurt = injury.points >= HURT_POINTS;
+      if (hurt) for (const p of injury.out) lost.set(p.id, (lost.get(p.id) ?? 0) + p.usual);
+      if (hurt) out.hurt.push(g.week);
+      else if (me <= -mine.sd) out.cold.push(g.week);
+      if (foe >= theirs.sd) out.foeHot.push(g.week);
+      if (foe <= -theirs.sd) out.foeCold.push(g.week);
+      if (me <= -mine.sd || foe >= theirs.sd) unluckyWeeks.push({
+        teamId: t.id, opponentId: g.opponentId, week: g.week, points: g.pointsFor, opponentPoints: g.pointsAgainst,
+        result: g.result, vsAverage: r1(me), foeVsAverage: r1(foe), swing: r1(foe - me),
+        out: hurt ? injury.out.map((p) => ix.player(p.id)) : [],
+      });
+    }
+    const missed = [...lost].sort((a, b) => b[1] - a[1]).map(([id]) => ix.player(id));
+    return { ...out, missed, net: out.foeCold.length + out.hot.length - out.foeHot.length - out.hurt.length - out.cold.length, foeExtra };
+  });
+  // Level on breaks: the one whose opponents scored less was luckier.
+  teams.sort((a, b) => b.net - a.net || a.foeExtra - b.foeExtra);
+  return {
+    scoringLuck: teams.map(({ teamId, foeCold, hot, foeHot, hurt, cold, missed, net }) => ({ teamId, foeCold, hot, foeHot, hurt, cold, missed, net })),
+    unluckyWeeks: unluckyWeeks.sort((a, b) => b.swing - a.swing),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Schedule luck -- real record vs an all-play (vs-the-whole-league) record.
 // ---------------------------------------------------------------------------
 
@@ -2036,6 +2173,7 @@ export function buildRecap(snap: ShowSnapshot): ShowRecap {
     bestManager, worstManager, biggestBlunder,
     coaching,
     scheduleLuck: schedLuck,
+    ...scoringLuck(ix),
     decisiveMoves: curateDecisive(allDecisive),
     heroStarts: heroes,
     draftReport: report,

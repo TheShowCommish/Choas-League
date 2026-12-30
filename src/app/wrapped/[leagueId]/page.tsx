@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { loadWrapped } from "./data";
 import { Scenes } from "./scenes";
 import {
-  Scene, Reveal, Head, Face, MoveRow, WeekDuo, WeekBars, Margins, CloseCalls, TradeRow, TeamGrid,
+  Scene, Reveal, Head, Face, MoveRow, BreakRows, WeekDuo, WeekBars, Margins, CloseCalls, TradeRow, TeamGrid,
   PlayerRow, PickHero, LuckHero, RosterTag, onePerTeam, pts, surname, record, dollars, signed, type Owner,
 } from "./ui";
 import { FaceBars, Headshot, OwnerFace, ProfitLines, RaceLines, RiskPlot } from "./charts";
@@ -36,6 +36,9 @@ const SLOTS: [string, Pos[]][] = [
   ["QB", ["QB"]], ["RB", ["RB"]], ["RB", ["RB"]], ["WR", ["WR"]], ["WR", ["WR"]],
   ["TE", ["TE"]], ["FLEX", ["RB", "WR", "TE"]], ["D/ST", ["DEF"]], ["K", ["K"]],
 ];
+
+/** "39 below", from the average. */
+const fromAverage = (n: number) => `${Math.abs(Math.round(n))} ${n < 0 ? "below" : "above"}`;
 
 /** "Week 5", or "Weeks 5, 8, and 11". */
 const weekList = (weeks: number[]) =>
@@ -180,6 +183,30 @@ export default async function LeagueWrappedPage({ params }: { params: Promise<{ 
             </div>
           </Scene>
         )}
+
+        <Scene wash1={GREEN} wash2={NIGHT}>
+          <Head title="Luckiest scoring" sub="Hot or cold is one standard deviation above or below a team's own average" />
+          <Reveal i={1} className="stack"><BreakRows rows={L.scoringLuck.filter((s) => s.net >= 0)} owner={owner} kind="lucky" /></Reveal>
+        </Scene>
+
+        <Scene wash1={RED} wash2={NIGHT}>
+          <Head title="Unluckiest scoring" sub="Hot opponents, cold weeks, and injuries that took 10+ points off their best lineup" />
+          <Reveal i={1} className="stack"><BreakRows rows={L.scoringLuck.filter((s) => s.net < 0).reverse()} owner={owner} kind="unlucky" /></Reveal>
+        </Scene>
+
+        <Scene wash1={RED} wash2={NIGHT}>
+          <Head title="Unluckiest weeks" sub="How far they fell below average, plus how far the opponent went above" />
+          <Reveal i={1} className="stack">
+            {L.unluckyWeeks.slice(0, 5).map((g) => (
+              <MoveRow key={`${g.teamId}-${g.week}`} o={owner(g.teamId)} foe={owner(g.opponentId)} value={`−${Math.round(g.swing)}`} unit="points" tone="bad">
+                Week {g.week}: <b className={g.result === "W" ? "good" : "bad"}>{g.result === "W" ? "won" : g.result === "L" ? "lost" : "tied"}</b> {Math.round(g.points)} to {Math.round(g.opponentPoints)}<br />
+                <b className="miss">{fromAverage(g.vsAverage)}</b> average<br />
+                {owner(g.opponentId).nick} {fromAverage(g.foeVsAverage)}
+                {g.out.length > 0 && <><br />Hurt: {g.out.slice(0, 2).map((p) => surname(p.name)).join(", ")}</>}
+              </MoveRow>
+            ))}
+          </Reveal>
+        </Scene>
 
         {L.topWeek && L.lowWeek && (
           <Scene wash1={GREEN} wash2="rgba(60,16,16,0.6)">
